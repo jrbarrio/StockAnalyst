@@ -205,6 +205,11 @@ def typed(code, error_type):
     return {'error': {'code': code, 'message': KEY, 'metadata': {'error_type': error_type}}}
 
 
+def finished(reason, **content):
+    return {'choices': [{'finish_reason': reason, 'message': {'role': 'assistant', **content}}]}
+
+
+GUARDRAIL = {'error_type': 'permission_denied', 'patterns': ['ignore all previous instructions']}
 OVER_CAPACITY = limit(metadata={'limit_source': 'openrouter_guardrail_rate_limit'})
 
 
@@ -218,6 +223,13 @@ OVER_CAPACITY = limit(metadata={'limit_source': 'openrouter_guardrail_rate_limit
         (answering(400, {'error': {'code': 400, 'message': KEY}}), 'model'),
         (answering(404, typed(404, 'not_found')), 'model'),
         (answering(403, typed(403, 'content_policy_violation')), 'refused'),
+        (answering(403, {'error': {'code': 403, 'metadata': GUARDRAIL}}), 'refused'),
+        (answering(403, typed(403, 'permission_denied')), 'not_allowed'),
+        (answering(200, finished('content_filter', content=None, refusal='I will not.')), 'refused'),
+        (answering(200, finished('stop', content=None, refusal='I will not.')), 'refused'),
+        (answering(200, finished('content_filter', content='')), 'refused'),
+        (answering(200, finished('length', content='It is worth 12')), 'too_long'),
+        (answering(200, finished('length', content='')), 'too_long'),
     ],
 )
 def test_a_request_that_would_fail_again_says_why(model, reason, caplog):
@@ -225,6 +237,24 @@ def test_a_request_that_would_fail_again_says_why(model, reason, caplog):
         model.reply([QUESTION], [TOOL])
     assert raised.value.reason == reason
     assert ('OPENROUTER_MODEL' in caplog.text) == (reason == 'model')
+    assert KEY not in caplog.text
+
+
+@pytest.mark.parametrize(
+    'model, solution',
+    [
+        (answering(401, {'error': {'code': 401, 'message': KEY}}), 'OPENROUTER_API_KEY'),
+        (answering(402, spent('openrouter_credits')), 'add credit'),
+        (answering(403, spent('openrouter_key_limit')), 'add credit'),
+        (answering(403, typed(403, 'permission_denied')), 'permissions'),
+        (answering(404, typed(404, 'not_found')), 'OPENROUTER_MODEL'),
+    ],
+)
+def test_the_log_says_what_the_owner_has_to_solve(model, solution, caplog):
+    with pytest.raises((CopilotNotConfigured, CopilotLimitReached, CopilotRejected)):
+        model.reply([QUESTION], [TOOL])
+    [error] = [record.message for record in caplog.records if record.levelno == logging.ERROR]
+    assert solution in error
     assert KEY not in caplog.text
 
 

@@ -151,6 +151,33 @@ test.each([
   expect(used().filter(request => request.includes('/api/portfolio'))).toHaveLength(1);
 });
 
+test('an answer cut off halfway can be asked for again', async () => {
+  const {ask, user, log} = await openCopilot([answer('Here it is.')]);
+  const api = globalThis.fetch;
+  let cut = true;
+  vi.stubGlobal('fetch', async (address: string, options: RequestInit) => {
+    if (address !== '/api/copilot' || !cut) return api(address, options);
+    cut = false;
+    return new Response('{"text": "Here');
+  });
+  await ask('How is it going?');
+  expect(await within(log).findByRole('alert')).toHaveTextContent('The app does not answer.');
+  const panel = within(screen.getByRole('region', {name: 'Copilot'}));
+  await user.click(panel.getByRole('button', {name: 'Try again'}));
+  expect(await within(log).findByText('Here it is.')).toBeVisible();
+});
+
+test('data cut off halfway is an outage, not an absence of data', async () => {
+  const {ask, asked, log} = await openCopilot([step({tool: 'get_alerts'})]);
+  const api = globalThis.fetch;
+  vi.stubGlobal('fetch', (address: string, options: RequestInit) =>
+    address === '/api/alerts' ? Promise.resolve(new Response('{"alerts": [')) : api(address, options),
+  );
+  await ask('Any alerts?');
+  expect(await within(log).findByRole('alert')).toHaveTextContent('The app does not answer.');
+  expect(asked()).toHaveLength(1);
+});
+
 test('a request that would be rejected again has no Try again, and another question can be asked', async () => {
   const rejected = new Failure(422, {code: 'copilot_rejected', message: 'This is too long.'});
   const {ask, asked, log} = await openCopilot([step({tool: 'get_alerts'}), rejected, answer('Here it is.')]);

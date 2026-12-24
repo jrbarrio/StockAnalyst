@@ -112,4 +112,4 @@ class ChatModel(Protocol):
 
     def reply(self, messages: Sequence[Message], tools: Sequence[Tool]) -> Reply:
         """The next step of the conversation, with text, calls or both. Raises CopilotNotConfigured,
-        CopilotLimitReached or CopilotUnavailable."""
+        CopilotLimitReached, CopilotRejected or CopilotUnavailable."""

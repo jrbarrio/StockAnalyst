@@ -35,6 +35,7 @@ class Call(BaseModel):
 
 class AnswerMessage(BaseModel):
     content: str | None = None
+    refusal: str | None = None  # why the model won't answer
     tool_calls: list[Call] | None = None
 
 
@@ -45,6 +46,7 @@ class Problem(BaseModel):
 
 class Choice(BaseModel):
     message: AnswerMessage
+    finish_reason: str | None = None
     error: Problem | None = None  # the model stopped halfway
 
 
@@ -124,6 +126,10 @@ def read(status, headers, body):
         raise CopilotUnavailable('unexpected answer') from None
     if choice.error:
         raise failure(choice.error.code, headers, choice.error.metadata or {})
+    if choice.message.refusal or choice.finish_reason == 'content_filter':
+        raise CopilotRejected('refused')
+    if choice.finish_reason == 'length':  # cut off: half an answer could be taken for a whole one
+        raise CopilotRejected('too_long')
     # With ids of our own: those of the models can be missing or repeated.
     calls = tuple(
         ToolCall(uuid4().hex[:9], call.function.name, call.function.arguments or '{}')
@@ -143,6 +149,7 @@ def failure(code, headers, metadata):
     log.warning('OpenRouter answered with the error %s', code)  # not its message, which may quote the conversation
     code = str(code)
     if code == '401':
+        log.error('OpenRouter rejects the key: check OPENROUTER_API_KEY')
         return CopilotNotConfigured('key rejected')
     should_retry = str(headers.get('x-should-retry')).lower()
     if code == '413' or metadata.get('error_type') in TOO_LONG or (code == '429' and should_retry == 'false'):
@@ -151,11 +158,14 @@ def failure(code, headers, metadata):
         log.error('OpenRouter rejects the requests for this model: check OPENROUTER_MODEL')
         return CopilotRejected('model')
     source = metadata.get('limit_source')
-    if code == '402' and source != IN_FLIGHT:  # no credit left, which stops the free models too
-        return CopilotLimitReached(spent=True)
-    if code == '403' and source in SPENT:
+    # Without credit, the free models stop too.
+    if (code == '402' and source != IN_FLIGHT) or (code == '403' and source in SPENT):
+        log.error('Nothing left to spend in OpenRouter: add credit, or raise the limit of the key or its budget')
         return CopilotLimitReached(instant(metadata.get('resets_at')), spent=True)
-    if code == '403':
+    if code == '403' and metadata.get('error_type') == 'permission_denied' and not metadata.get('patterns'):
+        log.error('OpenRouter does not allow this request: check the permissions and the guardrails of the key')
+        return CopilotRejected('not_allowed')
+    if code == '403':  # `patterns` are what a guardrail found in the question
         return CopilotRejected('refused')
     reset = headers.get(RESET) or reset_in(metadata)
     if code == '429' and reset is not None:

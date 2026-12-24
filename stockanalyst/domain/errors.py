@@ -59,7 +59,7 @@ class CopilotLimitReached(Exception):
 class CopilotRejected(Exception):
     """The language model will never answer this request: repeating it fails again."""
 
-    def __init__(self, reason: Literal['too_long', 'model', 'refused']):
+    def __init__(self, reason: Literal['too_long', 'model', 'not_allowed', 'refused']):
         super().__init__(f'request rejected: {reason}')
         self.reason = reason
 

@@ -58,9 +58,14 @@ export async function logOut() {
 }
 
 async function contentOf(response: Response) {
-  const content = response.status === 204 ? undefined : await response.json().catch(() => null);
-  if (!response.ok) throw new ApiError(content?.code ?? 'internal', content?.message ?? 'Something went wrong.');
-  return content;
+  if (!response.ok) {
+    const problem = await response.json().catch(() => null);
+    throw new ApiError(problem?.code ?? 'internal', problem?.message ?? 'Something went wrong.');
+  }
+  if (response.status === 204) return undefined;
+  return response.json().catch(() => {
+    throw unreachable(); // the connection was lost halfway
+  });
 }
 
 async function send(method: Method, address: string, body?: unknown, signal?: AbortSignal) {
@@ -75,8 +80,12 @@ async function send(method: Method, address: string, body?: unknown, signal?: Ab
       signal,
     });
   } catch {
-    throw new ApiError('unreachable', 'The app does not answer. Check that it is running, and try again.');
+    throw unreachable();
   }
+}
+
+function unreachable() {
+  return new ApiError('unreachable', 'The app does not answer. Check that it is running, and try again.');
 }
 
 function search(query: Record<string, unknown>) {

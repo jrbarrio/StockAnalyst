@@ -131,6 +131,8 @@ REJECTIONS = {
     'too_long': 'This is too long for the AI model or for the limits of its key. Ask for something simpler, or in parts.',
     'model': "The AI model can't be used. Check `OPENROUTER_MODEL` in `.env`: the model has to exist and support tools. "
     'Then restart the app.',
+    'not_allowed': "The OpenRouter key isn't allowed to do this: it lacks a permission, or one of its guardrails blocked "
+    'the question. Check the key in OpenRouter, or ask in another way.',
     'refused': 'The AI model, or OpenRouter, refused this question. Ask it in another way.',
 }
 

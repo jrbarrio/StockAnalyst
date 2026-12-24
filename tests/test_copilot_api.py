@@ -115,6 +115,7 @@ def test_the_longest_texts_are_accepted(sign_in):
         (CopilotLimitReached(spent=True), (429, 'copilot_limit'), 'Add credit or raise the limit'),
         (CopilotRejected('too_long'), (422, 'copilot_rejected'), 'simpler'),
         (CopilotRejected('model'), (422, 'copilot_rejected'), 'OPENROUTER_MODEL'),
+        (CopilotRejected('not_allowed'), (422, 'copilot_rejected'), 'Check the key'),
         (CopilotRejected('refused'), (422, 'copilot_rejected'), 'another way'),
         (CopilotUnavailable('SECRET'), (502, 'copilot_unavailable'), 'busy'),
         (RuntimeError('SECRET'), (500, 'internal'), 'Something went wrong'),
