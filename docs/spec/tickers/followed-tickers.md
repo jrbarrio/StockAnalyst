@@ -35,7 +35,7 @@ Recording a transaction for a ticker that isn't followed also adds it.
 ## My tickers page
 
 - **WAT-12** The sidebar has two collapsible lists, both closed at first, with their counts. Tickers are in alphabetical
-  order, with their day change in green (0 or more) or red.
+  order, with their day change in green (0 or more) or red. The selected one is framed.
 - **WAT-13** The main area shows the [details](ticker-details.md) of the selected ticker: by default the first of My
   tickers, else the first of Observation. With no tickers, a welcome message explains how to start.
 - **WAT-14** The sidebar shows when the selected ticker's data was loaded and the date of its latest price.

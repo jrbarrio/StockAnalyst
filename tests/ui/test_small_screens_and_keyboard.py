@@ -24,6 +24,24 @@ def test_on_a_phone_only_tables_scroll_sideways(sign_in, scenario, path, content
     app.page.screenshot(path=app.screenshots / f'phone-{path.strip("/") or "portfolio"}.png')
 
 
+@pytest.mark.spec('ARC-10')
+@pytest.mark.parametrize('scenario, path, tab', [
+    ('investor', '/', 'Value'), ('scrip', '/', 'Dividends'), ('watcher', '/stock', 'Chart'),
+    ('watcher', '/stock', 'Technical'), ('watcher', '/stock', 'Financials'), ('watcher', '/stock', 'Analysts')])
+def test_on_a_phone_legends_do_not_cover_the_charts(sign_in, scenario, path, tab):
+    app = sign_in(scenario, path=path)
+    app.page.set_viewport_size(PHONE)
+    app.open(path)
+    app.open_tab(tab)
+    app.chart()
+    for chart in app.panel.locator('.js-plotly-plot').all():
+        legend = chart.locator('.legend .bg').bounding_box()
+        axis_labels = [label.bounding_box() for label in chart.locator('[class^="x"][class$="tick"] text').all()]
+        assert max(box['y'] + box['height'] for box in axis_labels) <= legend['y'] + 2
+        assert legend['x'] + legend['width'] <= PHONE['width']
+        assert chart.locator('.gtitle').count() == 0  # it is above, as text
+
+
 @pytest.mark.spec('ARC-09', 'VAL-10')
 def test_open_a_tile_with_the_keyboard_only(sign_in):
     app = sign_in('investor')

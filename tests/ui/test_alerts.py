@@ -63,7 +63,7 @@ def test_select_a_ticker_in_the_ranking(sign_in):
     rows(app).nth(2).get_by_role('button', name='PEND.MC').click()
     expect(criteria(app)).to_have_text('PEND.MC, Pending Iberia')
     expect(in_grid(app, 'PEND.MC')).to_have_attribute('aria-pressed', 'true')
-    assert [symbol for symbol, *_ in ranking(app) if 'selected' in symbol] == ['PEND.MC · selected']
+    expect(rows(app).get_by_role('button').filter(has_text='selected')).to_have_text(['PEND.MC · selected'])
 
 
 @pytest.mark.spec('ALR-12')

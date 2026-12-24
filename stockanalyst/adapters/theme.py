@@ -51,8 +51,14 @@ def _rgb(color):
 # The little the theme settings can't do, all in one place because it relies on Streamlit's internal HTML.
 # Streamlit writes in white on the primary colour, which can't be read on this one.
 CSS = '''
-[data-testid^="stBaseButton-primary"], [data-testid^="stBaseButton-primary"] *, [data-testid="stMultiSelect"] [data-tag] * {
+[data-testid^="stBaseButton-primary"]:not(.st-key-owned_list *, .st-key-observation_list *),
+[data-testid^="stBaseButton-primary"]:not(.st-key-owned_list *, .st-key-observation_list *) *,
+[data-testid="stMultiSelect"] [data-tag] * {
     color: #23263b !important;
+}
+/* The selected ticker of the sidebar has a frame instead, as its day change is green or red. */
+:is(.st-key-owned_list, .st-key-observation_list) [data-testid="stBaseButton-primary"] {
+    background: transparent; border: 2px solid #f0c46a;
 }
 .stMainBlockContainer { padding-inline: 2rem; }
 /* The page's main figure is large. The others are in pairs in the sidebar: smaller, so that most amounts fit in a line. */

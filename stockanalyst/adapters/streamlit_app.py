@@ -128,6 +128,17 @@ def fmt_pct(value, already_percent=False):
     return f'{value if already_percent else value * 100:.2f}%'
 
 
+def show_chart(fig):
+    """Draw a chart with its title above and its legend below, so that neither covers it on a phone. Plotly doesn't
+    break titles in lines."""
+    if title := fig.layout.title.text:
+        st.markdown(f'**{title}**')
+        fig.layout.title = None
+    fig.update_layout(margin={'l': 10, 'r': 10, 't': 20, 'b': 10},
+                      legend={'orientation': 'h', 'yref': 'container', 'yanchor': 'bottom', 'y': 0, 'x': 0})
+    st.plotly_chart(fig, width='stretch')
+
+
 # ---------------------------------------------------------------------------
 # Sections
 # ---------------------------------------------------------------------------
@@ -262,9 +273,8 @@ def render_chart(symbol):
 
     fig.add_trace(go.Bar(x=visible.index, y=visible['volume'], name='Volume', marker_color=theme.VOLUME),
                   row=2, col=1)
-    fig.update_layout(height=620, xaxis_rangeslider_visible=False, margin={'l': 10, 'r': 10, 't': 10, 'b': 10},
-                      legend={'orientation': 'h', 'y': 1.02, 'x': 0})
-    st.plotly_chart(fig, width='stretch')
+    fig.update_layout(height=620, xaxis_rangeslider_visible=False)
+    show_chart(fig)
 
     first, last = visible['close'].iloc[0], visible['close'].iloc[-1]
     cols = st.columns(4)
@@ -336,9 +346,8 @@ def render_technical(symbol, currency):
         fig.add_hline(y=25, line={'dash': 'dot', 'width': 1, 'color': theme.NEUTRAL}, row=3, col=1)
         fig.update_yaxes(title_text='RSI', range=[0, 100], row=2, col=1)
         fig.update_yaxes(title_text='ADX', row=3, col=1)
-        fig.update_layout(height=760, margin={'l': 10, 'r': 10, 't': 10, 'b': 10},
-                          legend={'orientation': 'h', 'y': 1.03, 'x': 0})
-        st.plotly_chart(fig, width='stretch')
+        fig.update_layout(height=760)
+        show_chart(fig)
 
     if risk is not None:
         st.subheader('Risk (last 12 months)')
@@ -441,9 +450,8 @@ def render_financials(symbol):
         chart_df = df.loc[rows, ::-1].T.astype(float)
         fig = go.Figure([go.Bar(x=chart_df.index, y=chart_df[r], name=r, marker_color=color)
                          for r, color in zip(rows, theme.HOLDING_COLORS)])
-        fig.update_layout(barmode='group', height=380, xaxis_type='category', margin={'l': 10, 'r': 10, 't': 10, 'b': 10},
-                          legend={'orientation': 'h', 'y': 1.1, 'x': 0})
-        st.plotly_chart(fig, width='stretch')
+        fig.update_layout(barmode='group', height=380, xaxis_type='category')
+        show_chart(fig)
 
     st.dataframe(df.style.format(lambda v: fmt_big(v) if isinstance(v, (int, float)) and pd.notna(v) else '–'),
                  width='stretch', height=500)
@@ -526,8 +534,8 @@ def render_dividend_chart(symbol, dividends):
                                hovertemplate='%{x}: %{y:.4f}<extra></extra>'))
         fig.update_xaxes(dtick=1 if len(per_year) <= 20 else None)
         title = 'Dividends per share by year (grey = current year so far)'
-    fig.update_layout(height=360, margin={'l': 10, 'r': 10, 't': 30, 'b': 10}, title=title)
-    st.plotly_chart(fig, width='stretch')
+    fig.update_layout(height=360, title=title)
+    show_chart(fig)
 
 
 def render_analysts(symbol, info):
@@ -554,9 +562,8 @@ def render_analysts(symbol, info):
         go.Bar(x=x, y=[getattr(r, name) for r in trends], name=label, marker_color=theme.RATINGS[name])
         for name, label in RATINGS.items()
     ])
-    fig.update_layout(barmode='stack', height=360, margin={'l': 10, 'r': 10, 't': 30, 'b': 10},
-                      title='Analyst recommendations', legend={'orientation': 'h', 'y': -0.15, 'x': 0})
-    st.plotly_chart(fig, width='stretch')
+    fig.update_layout(barmode='stack', height=360, title='Analyst recommendations')
+    show_chart(fig)
 
 
 def render_holders(symbol):
@@ -833,8 +840,7 @@ def render_value_chart(history, period_label, colors, names):
         st.info(f'Your portfolio starts on {history.values.index[0]:%d %b %Y} (your first recorded purchase), so there '
                 'is almost no history to plot yet. If you bought earlier, record your real purchase dates and prices in '
                 'the Transactions tab.')
-    st.plotly_chart(portfolio_figure(history, values, PERIODS[period_label], view or 'Total value', by_value, colors,
-                                     names), width='stretch')
+    show_chart(portfolio_figure(history, values, PERIODS[period_label], view or 'Total value', by_value, colors, names))
 
 
 def render_holdings_table(history, period_label):
@@ -951,8 +957,7 @@ def portfolio_figure(history, values, period, view, by_value, colors, names):
                   with_dividends, invested, dividends]
         title = f'Value of your stocks ({currency})'
     fig = go.Figure(traces)
-    fig.update_layout(height=440, hovermode='x unified', margin={'l': 10, 'r': 10, 't': 60, 'b': 10}, title=title,
-                      legend={'orientation': 'h', 'yanchor': 'bottom', 'y': 1.02, 'xanchor': 'right', 'x': 1})
+    fig.update_layout(height=440, hovermode='x unified', title=title)
     if len(values.index) < 3:
         # One or two days can't form a visible line: draw the points and show a few days around them.
         for trace in fig.data:
@@ -1012,9 +1017,8 @@ def render_dividends_by_year(history, colors, names):
         title = f'Dividends received per year ({currency})'
         caption = 'All dividends received: cash (plain bars) and scrip shares (hatched /).'
     fig = go.Figure(traces)
-    fig.update_layout(barmode='stack', height=380, margin={'l': 10, 'r': 10, 't': 60, 'b': 10}, xaxis_type='category',
-                      title=title, legend={'orientation': 'h', 'yanchor': 'bottom', 'y': 1.02, 'xanchor': 'right', 'x': 1})
-    st.plotly_chart(fig, width='stretch')
+    fig.update_layout(barmode='stack', height=380, xaxis_type='category', title=title)
+    show_chart(fig)
     st.caption(caption + ' Only the cash ones count as dividends collected in the figures and the value chart.')
 
 
@@ -1112,10 +1116,9 @@ def render_future_dividends(history, colors, names):
     fig.add_trace(go.Scatter(x=x, y=frame.sum(axis=1), mode='text', text=[f'{v:,.0f}' if v else '' for v in
                                                                           frame.sum(axis=1)],
                              textposition='top center', showlegend=False, hoverinfo='skip'))
-    fig.update_layout(barmode='stack', height=380, margin={'l': 10, 'r': 10, 't': 60, 'b': 10}, xaxis_type='category',
-                      title=f'Expected dividends per {group_by.lower()} ({currency})',
-                      legend={'orientation': 'h', 'yanchor': 'bottom', 'y': 1.02, 'xanchor': 'right', 'x': 1})
-    st.plotly_chart(fig, width='stretch')
+    fig.update_layout(barmode='stack', height=380, xaxis_type='category',
+                      title=f'Expected dividends per {group_by.lower()} ({currency})')
+    show_chart(fig)
 
     with st.expander(f'Expected payments ({len(projected)})'):
         st.dataframe(pd.DataFrame({

@@ -49,6 +49,8 @@ def test_lists(tickers):
 
 def hue(text):
     red, green, _ = map(int, re.findall(r'\d+', text.evaluate('node => getComputedStyle(node).color'))[:3])
+    if abs(red - green) < 50:
+        return None  # neither: the colour of normal text, light or dark
     return RED if red > green else GREEN
 
 

@@ -58,3 +58,5 @@ Loader CLI ───┘            │                      └─ yfinance prov
   showing a page requests no fonts from other sites. Everything in `static/` can be read without signing in.
 - **ARC-09** On a phone the pages show one column with the sidebar closed, and only tables scroll sideways. Everything
   that can be pressed also works with touch and with the keyboard.
+- **ARC-10** Text has a contrast of at least 4.5:1 with its background. The title of a chart is above it and its legend
+  below, so that neither covers the other or the chart, whatever the width.
