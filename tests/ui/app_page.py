@@ -182,6 +182,31 @@ class AppPage:
         cells = self.panel.get_by_role('cell').filter(has_text=re.compile(r'^Split$'))
         return [self._help(cell) for cell in cells.all()]
 
+    # --- Copilot ------------------------------------------------------------------
+
+    @property
+    def copilot(self):
+        return self.page.get_by_role('region', name='Copilot')
+
+    @property
+    def copilot_button(self):
+        return self.page.get_by_role('button', name='Copilot', exact=True)
+
+    @property
+    def conversation(self):
+        return self.copilot.get_by_role('log')
+
+    @property
+    def copilot_tools_used(self):
+        return self.conversation.locator('.tool-used')
+
+    def ask_copilot(self, question):
+        """Opens the panel if it is closed."""
+        if not self.copilot.is_visible():
+            self.copilot_button.click()
+        self.copilot.get_by_label('Question', exact=True).fill(question)
+        self.copilot.get_by_role('button', name='Send', exact=True).click()
+
     # --- Parts of a page ----------------------------------------------------------
 
     @property
@@ -288,7 +313,7 @@ class AppPage:
     def capture(self, name):
         """Save a screenshot of the whole page. The page scrolls inside the window, so the window grows to fit it."""
         self.settle()
-        height = self.main.evaluate('main => main.scrollHeight')
+        height = self.main.evaluate('main => main.offsetTop + main.scrollHeight')
         self.page.set_viewport_size({**VIEWPORT, 'height': max(height, VIEWPORT['height'])})
         self.page.wait_for_timeout(400)  # charts redraw
         self.page.screenshot(path=self.screenshots / f'{name}.png')

@@ -28,7 +28,7 @@ function Page() {
   const problem = outage ?? error;
   if (session?.customer) {
     return (
-      <Layout customer={session.customer}>
+      <Layout customer={session.customer} copilotConfigured={session.copilot_configured}>
         <ErrorBoundary key={location.pathname}>
           {problem ? <Outage error={problem} /> : <Pages customer={session.customer} />}
         </ErrorBoundary>

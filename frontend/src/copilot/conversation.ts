@@ -1,0 +1,189 @@
+/** A conversation with the Copilot. It asks the API for each step, uses the tools that the step wants and sends their
+ * results, until there is an answer. */
+import {ApiError, request, type Schemas, stopsThePage} from '../api/client';
+import {noticeError} from '../api/queries';
+import {labelOf, read, type ReadingUse} from './tools';
+
+type Message = Schemas['Conversation']['messages'][number];
+type Call = Schemas['CheckedCall'];
+export type View = Pick<Schemas['Conversation'], 'page' | 'symbol'>;
+
+export type Entry = {id: number} & (
+  | {kind: 'question' | 'answer' | 'problem' | 'note'; text: string}
+  | {kind: 'tool'; label: string; state: 'running' | 'done' | 'failed'}
+);
+type Content<E = Entry> = E extends Entry ? Omit<E, 'id'> : never;
+
+export interface State {
+  entries: Entry[];
+  busy: boolean;
+  canRetry: boolean; // the last request to the model, which failed
+}
+
+const MOST_STEPS = 8; // requests to the model for a question
+const LONGEST_PAST = 60_000; // characters of earlier questions and answers
+const LONGEST_PENDING = 230_000; // both, with room to spare in what the API accepts
+
+export class Conversation {
+  private state: State = {entries: [], busy: false, canRetry: false};
+  private readonly listeners = new Set<() => void>();
+  private past: Message[] = []; // the questions answered, with only their answers
+  private pending: Message[] = []; // the last question, with the tools used for it
+  private view: View = {page: 'portfolio'};
+  private steps = 0;
+  private asking = false;
+  private running = new AbortController();
+
+  readonly subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => void this.listeners.delete(listener);
+  };
+
+  readonly current = () => this.state;
+
+  ask(question: string, view: View) {
+    if (this.state.busy) return;
+    this.view = view;
+    this.pending = [{role: 'user', text: question}];
+    this.steps = 0;
+    this.add({kind: 'question', text: question});
+    void this.run();
+  }
+
+  /** Repeats the request that failed, without using again the tools already used. */
+  retry() {
+    if (!this.state.canRetry) return;
+    this.update({entries: this.state.entries.slice(0, -1)}); // the problem
+    void this.run();
+  }
+
+  stop() {
+    if (!this.state.busy) return;
+    this.running.abort();
+    const entries = this.state.entries.map(entry =>
+      entry.kind === 'tool' && entry.state === 'running' ? {...entry, state: 'failed' as const} : entry,
+    );
+    this.update({entries});
+    this.end({kind: 'note', text: 'Stopped.'});
+  }
+
+  /** When nobody will see the rest. */
+  close() {
+    this.running.abort();
+  }
+
+  private async run() {
+    const {signal} = (this.running = new AbortController());
+    this.update({busy: true, canRetry: false});
+    try {
+      await this.answer(signal);
+    } catch (error) {
+      if (signal.aborted) return;
+      const text = error instanceof ApiError ? error.message : 'Something went wrong.';
+      this.end({kind: 'problem', text}, this.asking);
+    }
+  }
+
+  private async answer(signal: AbortSignal) {
+    while (this.steps < MOST_STEPS) {
+      const {text, calls} = await this.nextStep(signal);
+      if (signal.aborted) return;
+      this.steps += 1;
+      if (!calls.length) return this.finish(text);
+      if (this.steps === MOST_STEPS) break; // nobody would read the results
+      this.pending.push({
+        role: 'assistant',
+        text,
+        calls: calls.map(({id, name, arguments: written}) => ({id, name, arguments: written})),
+      });
+      for (const call of calls) {
+        const result = await this.use(call);
+        if (signal.aborted) return;
+        this.pending.push({role: 'tool', call_id: call.id, text: this.fitting(result)});
+      }
+    }
+    this.end({kind: 'problem', text: 'This needs too many steps. Ask for something simpler, or in parts.'});
+  }
+
+  private async nextStep(signal: AbortSignal) {
+    this.asking = true;
+    try {
+      const messages = [...this.past, ...this.pending];
+      const step = await request('post', '/api/copilot', {body: {messages, ...this.view}}, signal);
+      this.asking = false;
+      return step;
+    } catch (error) {
+      if (!signal.aborted) noticeError(error as Error);
+      throw error;
+    }
+  }
+
+  /** What to tell the model about a tool it wants to use, after using it. */
+  private async use({name, use, problem}: Call) {
+    if (!use) {
+      this.add({kind: 'tool', label: name, state: 'failed'});
+      return problem ?? 'It could not be used.';
+    }
+    return this.look(use as ReadingUse);
+  }
+
+  private async look(use: ReadingUse) {
+    const id = this.add({kind: 'tool', label: labelOf(use), state: 'running'});
+    try {
+      const result = await read(use);
+      this.change(id, {state: 'done'});
+      return result;
+    } catch (error) {
+      this.change(id, {state: 'failed'});
+      return refusal(error);
+    }
+  }
+
+  private fitting(result: string) {
+    const fits = lengthOf(this.pending) + result.length <= LONGEST_PENDING;
+    return fits ? result : 'There is no room for more data. Answer with what you have.';
+  }
+
+  private finish(text: string) {
+    this.past.push(this.pending[0]!, {role: 'assistant', text, calls: []});
+    while (lengthOf(this.past) > LONGEST_PAST) this.past.splice(0, 2);
+    this.end({kind: 'answer', text});
+  }
+
+  private end(entry: Content, canRetry = false) {
+    this.add(entry);
+    this.update({busy: false, canRetry});
+  }
+
+  private add(content: Content) {
+    const id = (this.state.entries.at(-1)?.id ?? 0) + 1;
+    this.update({entries: [...this.state.entries, {...content, id}]});
+    return id;
+  }
+
+  private change(id: number, changes: object) {
+    this.update({entries: this.state.entries.map(entry => (entry.id === id ? {...entry, ...changes} : entry))});
+  }
+
+  private update(changes: Partial<State>) {
+    this.state = {...this.state, ...changes};
+    this.listeners.forEach(notify => notify());
+  }
+}
+
+/** The message of an error that the model can do something about. The rest end the conversation. */
+function refusal(error: unknown) {
+  if (error instanceof ApiError && !stopsThePage(error) && error.code !== 'not_signed_in') {
+    return `It failed: ${error.message}`;
+  }
+  throw error;
+}
+
+function lengthOf(messages: Message[]) {
+  const written = (message: Message) => ('calls' in message ? (message.calls ?? []) : []);
+  return messages.reduce(
+    (total, message) =>
+      written(message).reduce((sum, call) => sum + call.arguments.length, total + message.text.length),
+    0,
+  );
+}

@@ -65,7 +65,8 @@ React client ─► HTTP API ─┐                                  ┌─ Post
 - **ARC-08** Every page has the same dark theme, whatever the browser prefers; there is no light one. The
   colours of the page are in `frontend/src/styles.css`, and those of the charts in `theme.ts`. The app serves its own
   font, so showing a page requests no fonts from other sites.
-- **ARC-09** On a phone the pages show one column with the sidebar closed, and only tables and the row of tabs scroll
+- **ARC-09** A bar at the top of the main area has the Copilot button and, on a phone, the one that opens the sidebar.
+  On a phone the pages show one column with the sidebar closed, the [Copilot](../copilot/copilot.md) covers the screen, and only tables and the row of tabs scroll
   sideways. Everything that can be pressed also works with touch and with the keyboard.
 - **ARC-10** Text has a contrast of at least 4.5:1 with its background. The title of a chart is above it and its legend
   below, so that neither covers the other or the chart, whatever the width.

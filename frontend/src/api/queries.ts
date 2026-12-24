@@ -14,7 +14,7 @@ export const queryClient = new QueryClient({
 });
 
 /** Errors that concern the whole page, whatever part of it asked. */
-function noticeError(error: Error) {
+export function noticeError(error: Error) {
   if (!(error instanceof ApiError)) return;
   if (stopsThePage(error)) setOutage(error);
   if (error.code === 'not_signed_in') void queryClient.invalidateQueries({queryKey: sessionQuery.queryKey});

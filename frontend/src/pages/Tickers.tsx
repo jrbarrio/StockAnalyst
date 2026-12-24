@@ -1,6 +1,6 @@
 import {useQuery} from '@tanstack/react-query';
 import {useNavigate, useSearchParams} from 'react-router';
-import {tickerAddress} from '../addresses';
+import {shownTicker, tickerAddress} from '../addresses';
 import type {Schemas} from '../api/client';
 import {ApiError, request} from '../api/client';
 import {queryClient, useChange, watchlistQuery} from '../api/queries';
@@ -24,8 +24,7 @@ function Followed({tickers}: {tickers: Ticker[]}) {
     request('delete', '/api/watchlist/{symbol}', {path: {symbol}, query: {transactions}}),
   );
   const asked = parameters.get('symbol');
-  const first = tickers.find(ticker => ticker.owned) ?? tickers[0];
-  const selected = tickers.find(ticker => ticker.symbol === asked) ?? first;
+  const selected = shownTicker(tickers, asked);
 
   async function stopFollowing(ticker: Ticker) {
     try {

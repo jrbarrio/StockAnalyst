@@ -41,6 +41,7 @@ export async function request<M extends Method, P extends PathsWith<M>>(
   method: M,
   path: P,
   options: Options<paths[P][M]>,
+  signal?: AbortSignal,
 ): Promise<Result<paths[P][M]>> {
   const {
     path: names = {},
@@ -48,7 +49,7 @@ export async function request<M extends Method, P extends PathsWith<M>>(
     body,
   } = options as {path?: Record<string, string>; query?: Record<string, unknown>; body?: unknown};
   const address = (path as string).replace(/{(\w+)}/g, (_, name) => encodeURIComponent(names[name]!));
-  const response = await send(method, address + search(query), body);
+  const response = await send(method, address + search(query), body, signal);
   return contentOf(response);
 }
 
@@ -62,7 +63,7 @@ async function contentOf(response: Response) {
   return content;
 }
 
-async function send(method: Method, address: string, body?: unknown) {
+async function send(method: Method, address: string, body?: unknown, signal?: AbortSignal) {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (shownCustomer !== undefined) headers['X-Customer'] = String(shownCustomer);
@@ -71,6 +72,7 @@ async function send(method: Method, address: string, body?: unknown) {
       method: method.toUpperCase(),
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     });
   } catch {
     throw new ApiError('unreachable', 'The app does not answer. Check that it is running, and try again.');

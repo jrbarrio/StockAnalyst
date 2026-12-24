@@ -4,6 +4,7 @@ import {createPortal} from 'react-dom';
 import {NavLink, useLocation} from 'react-router';
 import {type ApiError, logOut, type Schemas} from '../api/client';
 import {setOutage} from '../api/outage';
+import {CopilotPanel} from '../copilot/CopilotPanel';
 import {Icon, type IconName} from './Icon';
 
 const SidebarSlot = createContext<HTMLElement | null>(null);
@@ -14,9 +15,17 @@ export function InSidebar({children}: {children: ReactNode}) {
   return slot && createPortal(children, slot);
 }
 
-export function Layout({customer, children}: {customer: Schemas['Account']; children: ReactNode}) {
+interface Props {
+  customer: Schemas['Account'];
+  copilotConfigured: boolean;
+  children: ReactNode;
+}
+
+export function Layout({customer, copilotConfigured, children}: Props) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false); // only matters on a phone, where the menu covers the page
+  const [copilotOpen, setCopilotOpen] = useState(false);
+  const copilotButton = useRef<HTMLButtonElement>(null);
   const location = useLocation();
   const [shownLocation, setShownLocation] = useState(location);
   if (location !== shownLocation) {
@@ -28,9 +37,14 @@ export function Layout({customer, children}: {customer: Schemas['Account']; chil
     main.current?.scrollTo(0, 0);
   }, [location.pathname]);
 
+  function closeCopilot() {
+    setCopilotOpen(false);
+    copilotButton.current?.focus();
+  }
+
   return (
     <SidebarSlot value={slot}>
-      <div className={menuOpen ? 'app menu-open' : 'app'}>
+      <div className={`app${menuOpen ? ' menu-open' : ''}${copilotOpen ? ' copilot-open' : ''}`}>
         <aside>
           <button type="button" className="close-button" aria-label="Close menu" onClick={() => setMenuOpen(false)}>
             <Icon name="close" />
@@ -45,18 +59,31 @@ export function Layout({customer, children}: {customer: Schemas['Account']; chil
           </div>
           <div ref={setSlot} />
         </aside>
-        <main ref={main}>
-          <button
-            type="button"
-            className="menu-button"
-            aria-label="Open menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(true)}
-          >
-            <Icon name="menu" />
-          </button>
-          {children}
-        </main>
+        <div className="content">
+          <header className="top-bar">
+            <button
+              type="button"
+              className="menu-button"
+              aria-label="Open menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen(true)}
+            >
+              <Icon name="menu" />
+            </button>
+            <button
+              ref={copilotButton}
+              type="button"
+              className="button copilot-button"
+              aria-expanded={copilotOpen}
+              onClick={() => setCopilotOpen(!copilotOpen)}
+            >
+              <Icon name="copilot" />
+              Copilot
+            </button>
+          </header>
+          <main ref={main}>{children}</main>
+        </div>
+        <CopilotPanel open={copilotOpen} configured={copilotConfigured} onClose={closeCopilot} />
       </div>
     </SidebarSlot>
   );

@@ -35,19 +35,39 @@ the pages.
   that doesn't exist, nothing is requested: the model is told what is wrong. A symbol has up to 30 letters, digits and
   `.` `-` `=` `^` `&`, with at least one letter or digit.
 
+- **COP-15** Of what the pages get, the model isn't sent the value of each stock in the portfolio's chart, the moving
+  averages of the prices or the addresses of the news. Series of more than 60 dates are cut to 60, evenly spaced, with the
+  first and the last, and the model is told.
+
+## The panel
+
+- **COP-11** The Copilot button is in the bar at the top of every page. It opens a panel, with the focus on the question.
+  Enter sends it, and Shift+Enter starts a new line. Each tool appears as it is used, with whether it worked, and the
+  answer at the end. While it works there is a Stop button, and no other question can be sent.
+- **COP-12** The conversation stays when the panel is closed or the page changed. Reloading the page or logging out
+  deletes it. A question is sent with the earlier questions and their answers, but not with what the tools gave: it is
+  looked up again. The oldest are left out from 60,000 characters on.
+- **COP-13** From 1,280 pixels wide, the panel is beside the page, which adapts to the width that is left. On narrower
+  windows it covers the right side of the page, and on a phone all of it. Escape and its close button close it, and the
+  focus goes back to the Copilot button.
+- **COP-14** Answers are shown as plain text: links, images, HTML and Markdown in them have no effect.
+
 ## Limits and errors
 
 - **COP-08** A question has up to 4,000 characters, the result of a tool 60,000 and a conversation 300,000. An answer is
-  cut at 20,000 characters, and a step uses at most 10 tools.
+  cut at 20,000 characters, and a step uses at most 10 tools. A
+  question makes at most 8 requests to the model; if that isn't enough, the Copilot asks for something simpler.
 - **COP-09** If there is no key, or OpenRouter rejects it, the Copilot says how to configure it. If a limit of the key is
   reached, it says so, and when to try again if OpenRouter does. If the models are busy, take more than 60 seconds or
-  give an answer that is empty or makes no sense, it says so. These messages never quote OpenRouter or the key.
+  give an answer that is empty or makes no sense, it says so. These messages never quote OpenRouter or the key, and
+  the page goes on working. Try again repeats only the last request to the model, not the tools already used.
 
 ## Privacy and trust
 
 - **COP-10** Questions, and the data that the tools return for them, go to OpenRouter and the provider it chooses, which
   may keep them or train on them. The customer's name, email and number are never sent, unless they write them in a
-  question.
+  question. A notice that is always in the panel says so.
 
-Code: `application/copilot.py`, `adapters/openrouter.py`, `adapters/api/copilot.py`, `adapters/api/copilot_tools.py`.
-Tests: `tests/test_copilot.py`, `tests/test_copilot_api.py`.
+Code: `application/copilot.py`, `adapters/openrouter.py`, `adapters/api/copilot.py`, `adapters/api/copilot_tools.py`,
+`frontend/src/copilot/`. Tests: `tests/test_copilot.py`, `tests/test_copilot_api.py`,
+`frontend/src/copilot/copilot.test.tsx`, `tests/ui/test_copilot.py`.

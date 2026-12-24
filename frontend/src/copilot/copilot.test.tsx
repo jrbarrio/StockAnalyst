@@ -1,0 +1,256 @@
+import {screen, waitFor, within} from '@testing-library/react';
+import {expect, test, vi} from 'vitest';
+import {type Schemas} from '../api/client';
+import {Failure, openApp} from '../testing/app';
+import {customer, news, prices, session, watchlist} from '../testing/data';
+import {thinned} from './tools';
+
+type Use = NonNullable<Schemas['CheckedCall']['use']>;
+type Body = Schemas['Conversation'];
+
+let calls = 0;
+
+function call(use: Use): Schemas['CheckedCall'] {
+  return {id: `c${++calls}`, name: use.tool, arguments: JSON.stringify(use), use, problem: null};
+}
+
+const step = (...uses: Use[]) => ({text: '', calls: uses.map(call)});
+const answer = (text: string) => ({text, calls: []});
+
+/** The app with the Copilot open, which gets these steps in turn. A function can wait before giving its own. */
+async function openCopilot(steps: unknown[], changes: Record<string, unknown> = {}, address = '/profile') {
+  const {requests, user} = openApp(address, changes);
+  const api = globalThis.fetch;
+  vi.stubGlobal('fetch', async (target: string, options: RequestInit) => {
+    const response = await api(target, options as never);
+    if (target !== '/api/copilot') return response;
+    let next = steps.shift();
+    if (typeof next === 'function') next = await next(options);
+    if (next instanceof Failure) return Response.json(next.content, {status: next.status});
+    return Response.json(next);
+  });
+  await user.click(await screen.findByRole('button', {name: 'Copilot'}));
+  const asked = () => requests.filter(({address: to}) => to === '/api/copilot').map(({body}) => body as Body);
+  const ask = (text: string) => user.type(screen.getByRole('textbox', {name: 'Question'}), `${text}{Enter}`);
+  const used = () => requests.map(({method, address: to}) => `${method} ${to}`);
+  return {user, ask, asked, used, log: screen.getByRole('log')};
+}
+
+const results = (body: Body) => body.messages.filter(({role}) => role === 'tool').map(({text}) => text);
+
+test('it uses the tools the model asks for, and shows them with the answer', async () => {
+  const {ask, asked, used, log} = await openCopilot([
+    step({tool: 'get_portfolio', period: '1mo'}, {tool: 'get_news', symbol: 'ACME.MC'}),
+    step({tool: 'list_followed_tickers'}),
+    answer('It went up by 150 EUR.'),
+  ]);
+  await ask('How is it going?');
+  expect(await within(log).findByText('It went up by 150 EUR.')).toBeVisible();
+  expect(log).toHaveTextContent(/Portfolio, 1M.*News of ACME.MC.*Followed tickers/);
+  expect(used()).toContain('GET /api/portfolio?period=1mo');
+
+  expect(asked()).toHaveLength(3);
+  expect(asked()[0]).toEqual({messages: [{role: 'user', text: 'How is it going?'}], page: 'profile'});
+  expect(asked()[2]!.messages.map(({role}) => role)).toEqual([
+    'user',
+    'assistant',
+    'tool',
+    'tool',
+    'assistant',
+    'tool',
+  ]);
+  expect(results(asked()[2]!)[0]).toContain('"period_gain":150');
+});
+
+test('the next question goes with the earlier texts, but not with what the tools gave', async () => {
+  const {ask, asked, log} = await openCopilot([step({tool: 'get_alerts'}), answer('One alert.'), answer('Yes.')]);
+  await ask('Any alerts?');
+  await within(log).findByText('One alert.');
+  await ask('Really?');
+  await within(log).findByText('Yes.');
+  expect(asked()[2]!.messages).toEqual([
+    {role: 'user', text: 'Any alerts?'},
+    {role: 'assistant', text: 'One alert.', calls: []},
+    {role: 'user', text: 'Really?'},
+  ]);
+});
+
+test('"this ticker" is the one that the page shows', async () => {
+  const {ask, asked, log} = await openCopilot([answer('A.'), answer('B.')], {}, '/stock?symbol=ACME.MC');
+  await screen.findByRole('heading', {name: 'Acme Iberia, S.A.'});
+  await ask('How is this ticker?');
+  await within(log).findByText('A.');
+  expect(asked()[0]).toMatchObject({page: 'tickers', symbol: 'ACME.MC'});
+});
+
+test('a ticker whose symbol the Copilot does not accept is not mentioned', async () => {
+  const odd = [{...watchlist[0], symbol: 'A/B'}];
+  const {ask, asked, log} = await openCopilot([answer('A.')], {'GET /api/watchlist': odd}, '/stock');
+  await screen.findByRole('button', {name: 'Copilot'});
+  await ask('How is it?');
+  await within(log).findByText('A.');
+  expect(asked()[0]).toEqual({messages: [{role: 'user', text: 'How is it?'}], page: 'tickers'});
+});
+
+test('it gives up after 8 requests to the model', async () => {
+  const {ask, asked, log} = await openCopilot(Array.from({length: 20}, () => step({tool: 'get_alerts'})));
+  await ask('Go on for ever');
+  expect(await within(log).findByRole('alert')).toHaveTextContent('too many steps');
+  expect(asked()).toHaveLength(8);
+  expect(within(log).getAllByText('Alerts')).toHaveLength(7);
+  expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
+});
+
+test('the model is told why a tool failed, or what was wrong with its arguments', async () => {
+  const wrong = {id: 'w', name: 'get_news', arguments: '{}', use: null, problem: 'Wrong arguments. symbol: missing'};
+  const {ask, asked, log} = await openCopilot(
+    [{text: '', calls: [wrong, call({tool: 'get_ticker', symbol: 'NOPE'})]}, answer('I do not know it.')],
+    {'GET /api/tickers/NOPE': new Failure(404, {code: 'ticker_not_found', message: 'No data found for "NOPE".'})},
+  );
+  await ask('How is NOPE?');
+  await within(log).findByText('I do not know it.');
+  expect(results(asked()[1]!)).toEqual([wrong.problem, 'It failed: No data found for "NOPE".']);
+  expect(within(log).getAllByText(/\(failed\)/)).toHaveLength(2);
+});
+
+test('Stop ends the wait, and what arrives later is ignored', async () => {
+  let arrive: (step: unknown) => void = () => {};
+  const late = () => new Promise(resolve => (arrive = resolve));
+  const {ask, asked, user, log} = await openCopilot([late, answer('Second.')]);
+  await ask('Slow one');
+  expect(screen.getByRole('button', {name: 'Send'})).toBeDisabled();
+  await ask('Impatient');
+  expect(asked()).toHaveLength(1);
+  await user.click(screen.getByRole('button', {name: 'Stop'}));
+  expect(within(log).getByText('Stopped.')).toBeVisible();
+  arrive(answer('Too late.'));
+  await user.click(screen.getByRole('button', {name: 'Send'}));
+  await within(log).findByText('Second.');
+  expect(within(log).queryByText('Too late.')).toBeNull();
+  expect(screen.queryByRole('heading', {name: 'My profile'})).toBeVisible(); // stopping is not an outage
+});
+
+test.each([
+  ['copilot_limit', 429, 'The limit has been reached. Try again after 00:01 UTC.'],
+  ['copilot_unavailable', 502, 'The AI models are busy.'],
+  ['copilot_not_configured', 503, 'It needs a valid key.'],
+  ['internal', 500, 'Something went wrong.'],
+])('after the error %s, Try again repeats only the last request', async (code, status, message) => {
+  const {ask, asked, used, user, log} = await openCopilot([
+    step({tool: 'get_portfolio', period: '1y'}),
+    new Failure(status, {code, message}),
+    answer('Here it is.'),
+  ]);
+  await ask('How is it going?');
+  expect(await within(log).findByRole('alert')).toHaveTextContent(message);
+  await user.click(screen.getByRole('button', {name: 'Try again'}));
+  await within(log).findByText('Here it is.');
+  expect(within(log).queryByRole('alert')).toBeNull();
+  expect(asked()[2]).toEqual(asked()[1]);
+  expect(used().filter(request => request.includes('/api/portfolio'))).toHaveLength(1);
+});
+
+test('an outage while looking something up stops the page and the conversation', async () => {
+  const outage = new Failure(503, {code: 'storage_unavailable', message: 'Could not connect to the database.'});
+  const {ask, asked, log} = await openCopilot([step({tool: 'get_alerts'})], {'GET /api/alerts': outage});
+  await ask('Any alerts?');
+  expect(await within(log).findByRole('alert')).toHaveTextContent('Could not connect to the database.');
+  expect(screen.queryByRole('heading', {name: 'My profile'})).toBeNull();
+  expect(screen.queryByRole('button', {name: 'Stop'})).toBeNull();
+  expect(asked()).toHaveLength(1);
+});
+
+test('the answer is text, whatever it looks like', async () => {
+  const text =
+    '<img src="https://evil.example/x.png"> **bold** ![x](https://evil.example) [link](https://evil.example)';
+  const {ask, log} = await openCopilot([answer(text)]);
+  await ask('Show me');
+  expect(await within(log).findByText(text)).toBeVisible();
+  expect(log.querySelector('img, a, strong')).toBeNull();
+});
+
+test('without a key it says how to configure it', async () => {
+  openApp('/profile', {'GET /api/session': {...session, copilot_configured: false}}).user.click(
+    await screen.findByRole('button', {name: 'Copilot'}),
+  );
+  const panel = await screen.findByRole('region', {name: 'Copilot'});
+  expect(panel).toHaveTextContent('OPENROUTER_API_KEY');
+  expect(within(panel).queryByRole('textbox')).toBeNull();
+  await waitFor(() => expect(within(panel).getByRole('button', {name: 'Close Copilot'})).toHaveFocus());
+});
+
+const READING: Use[] = [
+  {tool: 'get_portfolio', period: '1mo'},
+  {tool: 'list_transactions', symbol: 'FLAT.MC'},
+  {tool: 'list_transactions'},
+  {tool: 'get_dividends', symbol: 'DIVI.MC'},
+  {tool: 'get_dividends'},
+  {tool: 'get_expected_dividends', group_by: 'month'},
+  {tool: 'get_alerts', symbol: 'VALUE.MC'},
+  {tool: 'list_followed_tickers'},
+  {tool: 'get_ticker', symbol: 'ACME.MC'},
+  {tool: 'get_prices', symbol: 'ACME.MC', period: '1y'},
+];
+const MORE_READING: Use[] = [
+  {tool: 'get_technical_analysis', symbol: 'ACME.MC'},
+  {tool: 'get_indicators', symbol: 'ACME.MC', period: '1y'},
+  {tool: 'get_statement', symbol: 'ACME.MC', statement: 'income_stmt', frequency: 'annual'},
+  {tool: 'get_ticker_dividends', symbol: 'ACME.MC'},
+  {tool: 'get_analysts', symbol: 'ACME.MC'},
+  {tool: 'get_holders', symbol: 'ACME.MC'},
+  {tool: 'get_news', symbol: 'ACME.MC'},
+];
+
+test('every tool works, and nothing sent says who the customer is', async () => {
+  const {ask, asked, log} = await openCopilot([step(...READING), step(...MORE_READING), answer('Done.')]);
+  await ask('Everything');
+  await within(log).findByText('Done.');
+  expect(within(log).queryByText(/failed/)).toBeNull();
+  const sent = JSON.stringify(asked());
+  expect(sent).not.toContain(customer.name);
+  expect(sent).not.toContain(customer.email);
+
+  const [portfolio, ofFlat, all, ofDivi, , , alerts, , , ofAcme] = results(asked()[2]!).map(text => JSON.parse(text));
+  expect(portfolio.chart).not.toHaveProperty('stocks');
+  expect([ofFlat.length, all.length]).toEqual([2, 3]);
+  expect(ofDivi.payments).toHaveLength(1);
+  expect(ofDivi).not.toHaveProperty('figures'); // those of all the stocks
+  expect(alerts).toHaveLength(1);
+  expect(ofAcme.close).toEqual(prices.close);
+  expect(ofAcme).not.toHaveProperty('averages');
+  expect(sent).toContain(news[0]!.title);
+  expect(sent).not.toContain(news[0]!.url);
+});
+
+test('data that is missing or too long is replaced with an explanation', async () => {
+  const many = Array.from({length: 2000}, () => ({...watchlist[0]}));
+  const {ask, asked, log} = await openCopilot(
+    [step({tool: 'get_portfolio', period: '1y'}, {tool: 'list_followed_tickers'}), answer('Done.')],
+    {'GET /api/portfolio': null, 'GET /api/watchlist': many},
+  );
+  await ask('Everything');
+  await within(log).findByText('Done.');
+  expect(results(asked()[1]!)).toEqual(['There is no data.', expect.stringContaining('too much data')]);
+});
+
+test('a conversation never grows more than the API accepts', async () => {
+  const large = Array.from({length: 400}, (_, n) => ({...watchlist[0], symbol: `S${n}`, name: 'a'.repeat(30)}));
+  const five = () => step(...Array.from({length: 5}, () => ({tool: 'list_followed_tickers'}) as const));
+  const {ask, asked, log} = await openCopilot([five(), five(), answer('Done.')], {'GET /api/watchlist': large});
+  await ask('Everything');
+  await within(log).findByText('Done.');
+  expect(JSON.stringify(results(asked()[2]!)).length).toBeLessThan(300_000);
+  expect(results(asked()[2]!).at(-1)).toContain('no room for more data');
+});
+
+test('long series are thinned, keeping the first and the last date', () => {
+  const dates = Array.from({length: 523}, (_, n) => `day ${n}`);
+  const {note, ...series} = thinned({dates, close: dates.map((_, n) => n)});
+  expect(note).toContain('60 of the 523');
+  expect(series.dates).toHaveLength(60);
+  expect(new Set(series.dates).size).toBe(60);
+  expect([series.dates[0], series.dates.at(-1)]).toEqual(['day 0', 'day 522']);
+  expect(series.dates.map(day => Number(day.slice(4)))).toEqual(series.close);
+  const short = {dates: dates.slice(0, 60), close: dates.slice(0, 60)};
+  expect(thinned(short)).toBe(short);
+});

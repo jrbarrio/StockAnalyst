@@ -132,7 +132,7 @@ What protects the data is the confirmation and the short list of tools, not the 
 - From 1,280 px wide, the panel is a third column of 400 px beside the page. Below that it covers the right side, and on
   a phone the whole screen. Escape and its close button close it, and the focus goes back to the Copilot button.
 - With the panel open, the main area is narrow on a wide screen, so the pages have to adapt to its width and not to the
-  window's: three `@media` blocks of `styles.css` become `@container`. As a side effect, without the panel, windows
+  window's: four `@media` blocks of `styles.css` become `@container`. As a side effect, without the panel, windows
   between about 770 and 1,150 px show those parts in one column.
 - The conversation stays while changing pages, and is lost on reloading or logging out.
 - A permanent notice: "Your questions, and the portfolio data needed to answer them, go to OpenRouter and the AI provider
@@ -173,16 +173,16 @@ Check: with the fake, a call goes to the model and back through the API, and no 
 
 ## Step 3: the panel, only to read
 
-- [ ] The top bar, the panel and the `@container` rules. Compare the screenshots of every page with those from before.
-- [ ] `conversation.ts` and the reading tools, with the name of each tool in plain words and whether it worked:
+- [x] The top bar, the panel and the `@container` rules. Compare the screenshots of every page with those from before.
+- [x] `conversation.ts` and the reading tools, with the name of each tool in plain words and whether it worked:
       "Portfolio, 1M".
-- [ ] The notice, the messages for each error, Try again and Stop.
-- [ ] The three changing tools aren't offered to the model until step 4.
-- [ ] Client tests, with a stand-in that gives several answers in order: rounds of tools, the limit of 8, a tool that
+- [x] The notice, the messages for each error, Try again and Stop.
+- [x] The three changing tools aren't offered to the model until step 4.
+- [x] Client tests, with a stand-in that gives several answers in order: rounds of tools, the limit of 8, a tool that
       fails, invalid arguments, Stop, Try again, each error, thinning (first and last date kept), and text with HTML,
       Markdown images and links shown as it is.
-- [ ] A test that uses every reading tool and checks that neither the customer's name nor email is in what is sent.
-- [ ] UI tests: a question about the portfolio with its tools and answer, changing pages without losing the conversation,
+- [x] A test that uses every reading tool and checks that neither the customer's name nor email is in what is sent.
+- [x] UI tests: a question about the portfolio with its tools and answer, changing pages without losing the conversation,
       no key, limit reached, 390 px wide, 1,280 px with the panel open, and with the keyboard only.
 
 Check: success criteria 2, 4 and 6, with the fake model.
@@ -225,8 +225,8 @@ With the step that changes it:
 - [x] Step 2: a new area, `docs/spec/copilot/copilot.md`, with **COP** rules, and its line in `spec.md`. Each step adds the
       rules it implements: what it can do and can't, confirmation, what is sent and what never is, untrusted text, limits
       and errors. **ARC-12**: the new codes.
-- [ ] Step 3: **ARC-09** (the bar and the panel on a phone).
-- [ ] Step 3: `known-gaps.md`, a new gap beside GAP-07: any customer uses up the same key's limits.
+- [x] Step 3: **ARC-09** (the bar and the panel on a phone).
+- [x] Step 3: `known-gaps.md`, a new gap beside GAP-07: any customer uses up the same key's limits.
 - [ ] Step 5: `README.md`, `CLAUDE.md` and the architecture diagrams, with OpenRouter as a new external system.
 
 ## For the owner to confirm
