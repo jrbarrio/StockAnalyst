@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alerts – StockAnalyst mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+<script src="../shared/data.js"></script>
+<script src="../shared/lib.js"></script>
+</head>
+<body>
+<aside>
+  <p class="brand">StockAnalyst</p>
+  <nav aria-label="Pages"><a href="portfolio.html">My portfolio</a><a href="tickers.html">My tickers</a><a href="alerts.html" aria-current="page">Alerts</a><a href="#">My profile</a></nav>
+  <section class="readout"><h2>All criteria met</h2><p class="big" id="all"></p>
+    <dl><div class="first"><dt>Entry signal</dt><dd id="entry"></dd></div><div><dt>Tickers checked</dt><dd id="checked"></dd></div></dl></section>
+  <p class="data-note">An entry signal is at least 2 timing signals, whatever the fundamentals. A mechanical check of your criteria, not investment advice.</p>
+  <div class="account"><span>Signed in as Investor Example</span><button type="button" class="button">Log out</button></div>
+</aside>
+<main>
+  <div class="top"><div><h1>Alerts</h1><p class="sub">Your tickers, owned and under observation, placed by the criteria they meet. The best matches are at the top right.</p></div></div>
+  <div class="alerts">
+    <div>
+      <section class="block"><p class="axis-title">Fundamentals met</p><div class="field" id="field"></div><p class="axis-title axis-x">Timing signals met</p>
+        <div class="keys"><span><i style="background:#1d5a55"></i>All criteria met</span><span><i style="border:1.5px solid var(--focus)"></i>Entry signal</span></div></section>
+      <section class="block detail" id="detail" style="margin-top:18px" aria-live="polite"></section>
+    </div>
+    <section class="block"><div class="head"><h2>Ranking</h2></div><ol class="ranking" id="ranking" style="list-style:none;margin:0;padding:0"></ol>
+      <p class="note">All criteria met first, then by timing signals, then by fundamentals. Framed rows have an entry signal.</p></section>
+  </div>
+</main>
+<script>
+  const A = DATA.alerts;
+  $('#all').textContent = A.filter(a => a.verdict === 'all criteria met').length;
+  $('#entry').textContent = A.filter(a => a.entry).length;
+  $('#checked').textContent = A.length;
+  const levels = [0, 1, 2, 3, 4];
+  $('#field').innerHTML = [...levels].reverse().map(f => `<span class="y">${f}</span>` + levels.map(t => `<div class="cell${t >= 2 ? f === 4 ? ' all' : ' signal' : ''}">${A.filter(a => a.timing === t && a.fundamentals === f)
+    .map(a => `<button type="button" class="chip${a.entry ? ' entry' : ''}" data-symbol="${a.symbol}" title="${a.name}">${a.symbol}</button>`).join('')}</div>`).join('')).join('')
+    + '<span></span>' + levels.map(t => `<span class="x">${t}</span>`).join('');
+  $('#ranking').innerHTML = A.map((a, i) => `<li class="${a.entry ? 'entry' : ''}" data-symbol="${a.symbol}"><span class="rank">${i + 1}</span>
+    <button type="button">${a.symbol} <small>${a.owned ? 'owned' : ''}</small></button>${verdict(a)}<small>${a.timing}/4 timing, ${a.fundamentals}/4 fundamentals</small><a class="button" href="tickers.html?t=${a.symbol}">Open</a></li>`).join('');
+  const select = symbol => {
+    const a = alertOf(symbol);
+    $$('.chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.symbol === symbol));
+    $$('#ranking li').forEach(r => r.classList.toggle('on', r.dataset.symbol === symbol));
+    $('#detail').innerHTML = `<div class="head"><h2>${a.symbol}, ${a.name}</h2>${verdict(a)}</div><div class="two"><div><h4>Timing, at least 2 of 4</h4>${criteriaList(a, 'timing')}</div><div><h4>Fundamentals, all needed</h4>${criteriaList(a, 'fundamental')}</div></div>`;
+  };
+  document.addEventListener('click', e => { const item = e.target.closest('[data-symbol]'); if (item && !e.target.closest('a')) select(item.dataset.symbol); });
+  select(A[0].symbol);
+</script>
+</body>
+</html>

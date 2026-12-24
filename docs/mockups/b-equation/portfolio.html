@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My portfolio – StockAnalyst mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+<script src="../shared/data.js"></script>
+<script src="../shared/lib.js"></script>
+</head>
+<body>
+<header class="bar">
+  <p class="brand">StockAnalyst</p>
+  <nav aria-label="Pages"><a href="portfolio.html" aria-current="page">My portfolio</a><a href="tickers.html">My tickers</a><a href="alerts.html">Alerts</a><a href="#">My profile</a></nav>
+  <p class="account">Signed in as Investor Example <button type="button" class="button">Log out</button></p>
+</header>
+<main>
+  <div class="title"><div><h1>My portfolio</h1><p class="sub" data-fig="asOf"></p></div><div id="tabs"></div></div>
+  <div id="value-tab" class="full">
+    <section class="stage inner">
+      <div class="controls"><div class="seg" id="period" aria-label="Period"></div><div class="seg" id="view" aria-label="Show"></div>
+        <p class="readout">Gain in <span data-fig="period"></span><span data-help="gain"></span><b data-fig="gain"></b><b data-fig="gainPct"></b></p>
+        <p>Dividends in <span data-fig="period"></span> <b data-fig="periodDividends"></b></p></div>
+      <div class="charts"><div class="plot" id="chart"></div><div><p class="chart-title">Allocation</p><div id="donut"></div></div></div>
+    </section>
+    <section class="sum inner" aria-label="How the total gain is worked out, in EUR">
+      <div><b data-fig="valueBare"></b><span>Value (EUR)</span><p><span data-fig="dayChange"></span> <span data-fig="dayPct"></span> <span>on <span data-fig="dayDate"></span></span></p></div>
+      <span class="op">+</span>
+      <div><b id="collected"></b><span>Dividends collected<span data-help="collected"></span></span><p><span data-fig="yield"></span> <span>dividend yield<span data-help="yield"></span></span></p></div>
+      <span class="op">−</span>
+      <div><b id="invested"></b><span>Net invested<span data-help="netInvested"></span></span></div>
+      <span class="op">=</span>
+      <div><b id="gain"></b><span>Total gain</span><p><span data-fig="totalGainPct"></span> <span>of net invested</span></p></div>
+    </section>
+    <section class="explain inner">
+      <div><h2>Where the gain comes from</h2><div class="parts-bar" id="bar" role="img" aria-label="Parts of the total gain"></div><ul class="parts" id="parts"></ul></div>
+      <div><h2>How fast it grew</h2><table class="rates">
+        <thead><tr><th></th><th>Last 12 months</th><th>Annualized</th></tr></thead>
+        <tbody><tr><td>Growth, money-weighted<span data-help="moneyWeighted"></span></td><td data-fig="growth12"></td><td data-fig="growthAnnual"></td></tr>
+        <tr><td>Gain on invested<span data-help="onInvested"></span></td><td data-fig="invested12"></td><td data-fig="investedAnnual"></td></tr></tbody></table>
+        <p class="sub">Annualized since <span data-fig="since"></span>, your first purchase. These use the whole history, whatever period is selected.</p></div>
+    </section>
+    <section class="list inner"><h2>Holdings</h2><div class="scroll"><table class="holdings">
+      <thead><tr><th>Stock</th><th class="l">Weight</th><th>Value<br>(EUR)</th><th>Purchase<br>value (EUR)</th><th>Shares</th><th>Avg cost</th><th>Price</th><th>Cash dividends<br>(EUR)</th><th>Scrip<br>shares</th><th>Gain<span data-help="gainColumn"></span></th><th>Day</th><th data-fig="period"></th><th></th></tr></thead>
+      <tbody id="holdings"></tbody></table></div></section>
+    <p class="note inner">Values in EUR; holdings in other currencies are converted at each day's exchange rate.</p>
+  </div>
+</main>
+<script>
+  const state = {period: '1Y', view: 'Total value'};
+  const drawChart = () => portfolioChart($('#chart'), {...state, height: 400});
+  const draw = () => {
+    fillFigures(state.period);
+    drawChart();
+    $('#holdings').innerHTML = DATA.holdings.map(h => `<tr>
+      <td><b>${h.symbol}</b><small>${h.name}</small></td>
+      <td class="share">${pct(h.weight, 1)}<i style="background:${stockColor(document.body, h.symbol)};width:${h.weight / DATA.holdings[0].weight * 100}%"></i></td>
+      <td><b>${num(h.value)}</b></td><td>${num(h.cost)}</td><td>${count(h.shares)}</td>
+      <td>${num(h.avgCost)}<small>${h.currency}</small></td><td>${num(h.price)}<small>${h.currency}</small></td>
+      <td>${h.dividends ? num(h.dividends) : '–'}</td><td>${h.scrip ? count(h.scrip) : '–'}</td>
+      <td>${delta(h.gain)}</td><td>${delta(h.day)}</td><td>${delta(DATA.periods[state.period].returns[h.symbol])}</td>
+      <td><a class="button" href="tickers.html?t=${h.symbol}">Open</a></td></tr>`).join('');
+  };
+  $('#collected').textContent = num(F.collected);
+  $('#invested').textContent = num(F.netInvested);
+  $('#gain').textContent = num(F.totalGain);
+  const parts = [['Purchased shares, value minus cost', F.purchasedGain, '#1f6b4c'], ['Cash dividends collected', F.collected, '#2f86b0'],
+    ['Scrip shares, current value', F.scripValue, '#b9781a'], ['Shares sold', F.realizedGain, '#7b2452']];
+  $('#bar').innerHTML = parts.map(([n, v, c]) => `<i style="flex:${v};background:${c}" title="${n}: ${signed(v)} EUR"></i>`).join('');
+  $('#parts').innerHTML = parts.map(([n, v, c]) => `<li><i style="background:${c}"></i>${n}<b>${signed(v)} EUR</b></li>`).join('');
+  portfolioTabs($('#tabs'), $('#value-tab'));
+  segmented($('#period'), PERIODS, state.period, v => { state.period = v; draw(); });
+  segmented($('#view'), VIEWS, state.view, v => { state.view = v; drawChart(); });
+  donut($('#donut'), 190);
+  draw();
+  onResize(drawChart);
+</script>
+</body>
+</html>

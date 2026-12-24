@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My tickers – StockAnalyst mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+<script src="../shared/data.js"></script>
+<script src="../shared/lib.js"></script>
+</head>
+<body>
+<aside>
+  <p class="brand">StockAnalyst</p>
+  <nav aria-label="Pages"><a href="portfolio.html">My portfolio</a><a href="tickers.html" aria-current="page">My tickers</a><a href="alerts.html">Alerts</a><a href="#">My profile</a></nav>
+  <div><div id="lists"></div>
+    <form class="add" onsubmit="return false"><label for="add">Add a ticker</label><input id="add" placeholder="Add, e.g. TEF.MC"><button class="button">Add</button></form></div>
+  <section class="readout">
+    <h2>Price</h2>
+    <p class="big"><span data-tk="price"></span> <small data-tk="currency"></small></p><p data-tk="change"></p>
+    <dl>
+      <div class="first"><dt>52-week high</dt><dd data-tk="high52"></dd></div><div><dt>52-week low</dt><dd data-tk="low52"></dd></div>
+      <div><dt>Volume</dt><dd data-tk="volume"></dd></div><div><dt>Avg volume</dt><dd data-tk="avgVolume"></dd></div>
+      <div class="first"><dt>Dividend yield</dt><dd data-tk="yield"></dd></div><div><dt>P/E (trailing)</dt><dd data-tk="pe"></dd></div><div><dt>P/E (forward)</dt><dd data-tk="forwardPe"></dd></div>
+      <div><dt>EPS (trailing)</dt><dd data-tk="eps"></dd></div><div><dt>Price / book</dt><dd data-tk="pb"></dd></div><div><dt>Market cap</dt><dd data-tk="marketCap"></dd></div><div><dt>Beta</dt><dd data-tk="beta"></dd></div>
+    </dl>
+  </section>
+  <p class="data-note"><span data-tk="symbol"></span> data loaded <span data-tk="loaded"></span> from Yahoo Finance. Latest price <span data-tk="priceDate"></span>.</p>
+  <div class="account"><span>Signed in as Investor Example</span><button type="button" class="button">Log out</button></div>
+</aside>
+<main>
+  <h1 data-tk="name"></h1>
+  <p class="sub"><b data-tk="symbol"></b>, <span data-tk="exchange"></span>, in <span data-tk="currency"></span>. <span data-tk="sector"></span>, <span data-tk="industry"></span>. Prices as of <span data-tk="priceDate"></span>.</p>
+  <div id="tabs" style="margin-top:18px"></div>
+  <div class="split"><section class="block" id="panel"></section><section class="block glance" id="glance"></section></div>
+</main>
+<script>
+  tickerLists($('#lists'));
+  fillTicker();
+  const t = DATA.tickers[SYMBOL], a = alertOf(SYMBOL), s = t.technical.signals, next = t.nextDividend, held = DATA.holdings.find(h => h.symbol === SYMBOL);
+  const meter = (label, met) => `<div><p class="label">${label}<b>${met} of 4</b></p><div class="dots">${[1, 2, 3, 4].map(i => `<i class="${i <= met ? 'on' : ''}"></i>`).join('')}</div></div>`;
+  $('#glance').innerHTML = `<div><h2>At a glance</h2><p>${verdict(a)}</p></div>${meter('Timing signals', a.timing)}${meter('Fundamentals', a.fundamentals)}
+    <dl><div><dt>Trend</dt><dd>${capital(s.trend)}</dd></div><div><dt>RSI 14</dt><dd>${num(s.rsi, 1)}, ${s.rsi_zone}</dd></div>
+    <div><dt>12-month technical target</dt><dd>${num(s.target)} (${spct(s.target / s.price - 1, 1)})</dd></div></dl>
+    ${next ? `<dl><div><dt>Next dividend, ${next.source}</dt><dd>${num(next.per_share, 4)} ${t.currency}</dd></div><div><dt>Ex-dividend date</dt><dd>${day(next.ex_date)}</dd></div></dl>` : ''}
+    <dl><div><dt>${held ? 'You hold' : 'Under observation'}</dt><dd>${held ? `${count(held.shares)} shares, ${num(held.value)} EUR` : 'No shares held'}</dd></div></dl>
+    <p class="note" style="margin:0">${DISCLAIMER}</p>`;
+  tickerTabs($('#tabs'), $('#panel'), 480);
+</script>
+</body>
+</html>

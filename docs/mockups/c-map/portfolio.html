@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My portfolio – StockAnalyst mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+<script src="../shared/data.js"></script>
+<script src="../shared/lib.js"></script>
+</head>
+<body>
+<aside>
+  <p class="brand">StockAnalyst</p>
+  <nav aria-label="Pages"><a href="portfolio.html" aria-current="page">My portfolio</a><a href="tickers.html">My tickers</a><a href="alerts.html">Alerts</a><a href="#">My profile</a></nav>
+  <section class="readout">
+    <h2>Value</h2>
+    <p class="big"><span data-fig="valueBare"></span> <small>EUR</small></p>
+    <p><span data-fig="dayChange"></span> <span data-fig="dayPct"></span> on <span data-fig="dayDate"></span></p>
+    <dl>
+      <div class="first"><dt>Gain in <span data-fig="period"></span><span data-help="gain"></span></dt><dd data-fig="gain"></dd></div>
+      <div><dt>Gain % in <span data-fig="period"></span></dt><dd data-fig="gainPct"></dd></div>
+      <div><dt>Dividends in <span data-fig="period"></span></dt><dd data-fig="periodDividends"></dd></div>
+      <div class="first"><dt>Total gain<span id="parts"></span></dt><dd data-fig="totalGain"></dd></div>
+      <div><dt>of net invested</dt><dd data-fig="totalGainPct"></dd></div>
+      <div><dt>Net invested<span data-help="netInvested"></span></dt><dd data-fig="netInvested"></dd></div>
+      <div><dt>Dividends collected<span data-help="collected"></span></dt><dd data-fig="collected"></dd></div>
+      <div><dt>Dividend yield<span data-help="yield"></span></dt><dd data-fig="yield"></dd></div>
+      <div class="first"><dt>Growth, 12 months<span data-help="moneyWeighted"></span></dt><dd data-fig="growth12"></dd></div>
+      <div><dt>Annualized growth<span data-help="moneyWeighted"></span></dt><dd data-fig="growthAnnual"></dd></div>
+      <div><dt>On invested, 12 months<span data-help="onInvested"></span></dt><dd data-fig="invested12"></dd></div>
+      <div><dt>On invested, annualized<span data-help="onInvested"></span></dt><dd data-fig="investedAnnual"></dd></div>
+    </dl>
+  </section>
+  <div class="account"><span>Signed in as Investor Example</span><button type="button" class="button">Log out</button></div>
+</aside>
+<main>
+  <div class="top"><div><h1>My portfolio</h1><p class="sub" data-fig="asOf"></p></div><div id="tabs"></div></div>
+  <div id="value-tab">
+    <div class="head"><div class="seg" id="period" aria-label="Period"></div>
+      <div class="scale"><span id="low"></span><i></i><span id="high"></span></div><div class="seg" id="color" aria-label="Colour the map by"></div></div>
+    <div class="map" id="map"></div>
+    <section class="block"><div class="head"><h2>Value over time (EUR)</h2><div class="seg" id="view" aria-label="Show"></div></div><div class="plot" id="chart"></div></section>
+    <section class="block"><div class="scroll"><table class="holdings">
+      <thead><tr><th>Stock</th><th>Shares</th><th>Avg cost</th><th>Price</th><th>Purchase<br>value (EUR)</th><th>Value<br>(EUR)</th><th>Weight</th><th>Dividends<br>(EUR)</th><th>Scrip<br>shares</th><th>Gain<span data-help="gainColumn"></span></th><th>Day</th><th data-fig="period"></th><th></th></tr></thead>
+      <tbody id="holdings"></tbody></table></div></section>
+    <p class="note">Tile size is the share of the value. Values in EUR; holdings in other currencies are converted at each day's exchange rate.</p>
+  </div>
+</main>
+<script>
+  const state = {period: '1Y', view: 'Total value', color: 'Day'};
+  const returns = {Day: h => h.day, Period: h => DATA.periods[state.period].returns[h.symbol], Gain: h => h.gain};
+  const limits = {Day: .02, Period: .3, Gain: .6};
+  const drawMap = () => {
+    const map = $('#map'), limit = limits[state.color], gap = 4;
+    $('#low').textContent = spct(-limit, 0);
+    $('#high').textContent = spct(limit, 0);
+    map.innerHTML = treemap(DATA.holdings.map(holding => ({holding, size: holding.value})), map.clientWidth + gap, map.clientHeight + gap).map(({holding: h, x, y, w, h: height}) => {
+      const r = returns[state.color](h), strength = Math.min(1, Math.abs(r) / limit) * 100;
+      return `<a href="tickers.html?t=${h.symbol}" data-symbol="${h.symbol}" class="${w < 230 || height < 150 ? 'small' : ''}" title="Open ${h.name}"
+        style="left:${x}px;top:${y}px;width:${w - gap}px;height:${height - gap}px;background:color-mix(in oklab, var(--map-${r < 0 ? 'down' : 'up'}) ${strength}%, var(--map-zero))">
+        <b>${h.symbol}</b><span>${h.name}</span><span class="change">${spct(r)}</span><span>${num(h.value)} EUR, ${pct(h.weight, 1)}</span></a>`;
+    }).join('');
+  };
+  const drawChart = () => portfolioChart($('#chart'), {...state, height: 320});
+  const draw = () => {
+    fillFigures(state.period);
+    drawMap();
+    drawChart();
+    $('#holdings').innerHTML = DATA.holdings.map(h => `<tr data-symbol="${h.symbol}">
+      <td title="${h.name}"><i style="background:${stockColor(document.body, h.symbol)}"></i><b>${h.symbol}</b></td><td>${count(h.shares)}</td>
+      <td>${num(h.avgCost)} <small>${h.currency}</small></td><td>${num(h.price)} <small>${h.currency}</small></td>
+      <td>${num(h.cost)}</td><td><b>${num(h.value)}</b></td><td>${pct(h.weight, 1)}</td>
+      <td>${h.dividends ? num(h.dividends) : '–'}</td><td>${h.scrip ? count(h.scrip) : '–'}</td>
+      <td>${delta(h.gain)}</td><td>${delta(h.day)}</td><td>${delta(returns.Period(h))}</td>
+      <td><a class="button" href="tickers.html?t=${h.symbol}">Open</a></td></tr>`).join('');
+  };
+  $('#map').onpointerover = e => { const tile = e.target.closest('a'); $$('#holdings tr').forEach(r => r.classList.toggle('on', r.dataset.symbol === tile?.dataset.symbol)); };
+  $('#map').onpointerleave = () => $$('#holdings tr').forEach(r => r.classList.remove('on'));
+  $('#parts').innerHTML = help(`Scrip shares ${signed(F.scripValue)}, purchased shares minus their cost ${signed(F.purchasedGain)}, cash dividends ${signed(F.collected)}, shares sold ${signed(F.realizedGain)} EUR`);
+  portfolioTabs($('#tabs'), $('#value-tab'));
+  segmented($('#period'), PERIODS, state.period, v => { state.period = v; draw(); });
+  segmented($('#color'), Object.keys(returns), state.color, v => { state.color = v; drawMap(); });
+  segmented($('#view'), VIEWS, state.view, v => { state.view = v; drawChart(); });
+  draw();
+  onResize(() => { drawMap(); drawChart(); });
+</script>
+</body>
+</html>

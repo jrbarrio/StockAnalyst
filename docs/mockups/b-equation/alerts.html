@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alerts – StockAnalyst mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+<script src="../shared/data.js"></script>
+<script src="../shared/lib.js"></script>
+</head>
+<body>
+<header class="bar">
+  <p class="brand">StockAnalyst</p>
+  <nav aria-label="Pages"><a href="portfolio.html">My portfolio</a><a href="tickers.html">My tickers</a><a href="alerts.html" aria-current="page">Alerts</a><a href="#">My profile</a></nav>
+  <p class="account">Signed in as Investor Example <button type="button" class="button">Log out</button></p>
+</header>
+<main>
+  <div class="title"><div><h1>Alerts</h1><p class="sub">Your tickers, owned and under observation, best match first: those meeting all criteria, then by timing signals met, then by fundamentals met. Framed rows have an entry signal: at least 2 timing signals, whatever the fundamentals.</p></div><dl class="totals" id="totals"></dl></div>
+  <div class="matrix-wrap"><table class="matrix"><thead id="head"></thead><tbody id="alerts"></tbody></table></div>
+  <p class="note" id="note"></p>
+</main>
+<script>
+  const A = DATA.alerts, order = [4, 5, 6, 7, 0, 1, 2, 3];
+  const heads = {0: 'Yield over<br>5-year average', 1: 'Payout<br>under 80%', 2: '5 years,<br>no cuts', 3: 'P/E<br>under 20', 4: 'RSI<br>recovering', 5: 'Near lower<br>Bollinger', 6: 'Near rising<br>SMA 200', 7: 'EMA 12<br>above 26'};
+  $('#totals').innerHTML = [['All criteria met', A.filter(a => a.verdict === 'all criteria met').length], ['Entry signal', A.filter(a => a.entry).length], ['Tickers checked', A.length]]
+    .map(([k, v]) => `<div><dd>${v}</dd><dt>${k}</dt></div>`).join('');
+  $('#head').innerHTML = `<tr class="groups"><th></th><th></th><th colspan="5">Timing, at least 2 of 4</th><th colspan="5" class="edge">Fundamentals, all needed</th><th></th><th></th></tr>
+    <tr><th></th><th class="l">Ticker</th><th>Met</th>${order.map((c, i) => `${i === 4 ? '<th class="edge">Met</th>' : ''}<th>${heads[c]}</th>`).join('')}<th class="l edge">Result</th><th></th></tr>`;
+  $('#alerts').innerHTML = A.map((a, i) => `<tr class="${a.entry ? 'entry' : ''}"><td>${i + 1}</td><td class="l"><b>${a.symbol}</b>${a.owned ? ', owned' : ''}<small>${a.name}</small></td>
+    <td class="count">${a.timing}/4</td>${order.map((c, k) => `${k === 4 ? `<td class="count edge">${a.fundamentals}/4</td>` : ''}<td title="${a.criteria[c].name}: ${a.criteria[c].detail}">${mark(a.criteria[c].met)}</td>`).join('')}
+    <td class="l edge">${verdict(a)}</td><td><a class="button" href="tickers.html?t=${a.symbol}">Open</a></td></tr>`).join('');
+  $('#note').textContent = DISCLAIMER + ' A dash means there is not enough data; it counts as not met.';
+</script>
+</body>
+</html>

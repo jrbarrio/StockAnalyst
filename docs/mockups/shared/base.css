@@ -1,0 +1,70 @@
+/* Behaviour every design needs; the look is in each design's style.css. */
+*, *::before, *::after { box-sizing: border-box; }
+body, h1, h2, h3, h4, p, ul, dl, dd, figure, fieldset { margin: 0; padding: 0; }
+body { font-size: 15px; line-height: 1.45; color: var(--ink); background: var(--ground); -webkit-font-smoothing: antialiased; }
+ul { list-style: none; }
+fieldset { border: 0; min-width: 0; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; }
+a { color: inherit; }
+summary { cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+svg:focus:not(:focus-visible) { outline: none; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th { font-weight: 500; text-align: right; }
+td { text-align: right; white-space: nowrap; }
+th:first-child, td:first-child, th.l, td.l { text-align: left; }
+.up { color: var(--up); }
+.down { color: var(--down); }
+.scroll { overflow-x: auto; }
+.table .scroll { max-height: 320px; overflow: auto; }
+
+.help { width: 16px; height: 16px; border-radius: 50%; font-size: 11px; line-height: 14px; border: 1px solid currentColor; opacity: .6; margin-left: 5px; vertical-align: 1px; cursor: help; }
+.help:hover { opacity: 1; }
+
+.plot { position: relative; min-width: 0; }
+.plot svg { display: block; max-width: 100%; }
+.grid { stroke: var(--grid); }
+.axis { stroke: var(--axis); }
+.leader, .cross { stroke: var(--axis); fill: none; }
+.tick { fill: var(--chart-muted, var(--muted)); font-size: 12px; font-variant-numeric: tabular-nums; }
+.end { fill: var(--chart-ink, var(--ink)); font-size: 14px; font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 8px 0 0 48px; font-size: 13px; color: var(--chart-muted, var(--muted)); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend i.line { width: 16px; height: 2px; }
+.legend i.box { width: 10px; height: 10px; border-radius: 2px; }
+.legend i.candle { width: 12px; height: 12px; background: linear-gradient(90deg, var(--up-mark) 0 5px, transparent 5px 7px, var(--down-mark) 7px); }
+.tip { position: absolute; pointer-events: none; z-index: 5; background: var(--tip); color: var(--tip-ink); border-radius: 6px; padding: 9px 12px; font-size: 13px; box-shadow: 0 6px 20px rgb(0 0 0 / .22); white-space: nowrap; }
+.tip time { display: block; margin-bottom: 4px; opacity: .8; }
+.tip div { display: flex; align-items: center; gap: 8px; }
+.tip i { width: 12px; height: 2px; }
+.tip b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tip span { opacity: .8; }
+.shares li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.shares i { width: 10px; height: 10px; border-radius: 2px; }
+.shares b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+.averages { display: flex; align-items: center; gap: 14px; font-size: 14px; }
+.averages legend { float: left; margin-right: 14px; padding: 0; color: var(--muted); }
+.averages label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.averages input { accent-color: var(--focus); margin: 0; }
+.over-period, .signals { display: flex; flex-wrap: wrap; gap: 14px 44px; }
+.over-period dt, .signals dt { color: var(--muted); font-size: 13px; }
+.over-period dd, .signals dd { font-size: 19px; font-weight: 600; }
+.signals { display: grid; grid-template-columns: repeat(3, 1fr); }
+.signals p { font-size: 13px; color: var(--muted); }
+.reading { max-width: 78ch; display: grid; gap: 8px; margin: 22px 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 40px; margin: 12px 0 26px; }
+.two h4 { font-size: 14px; font-weight: 500; color: var(--muted); margin-bottom: 8px; }
+.criteria { display: grid; gap: 10px; }
+.criteria li { display: flex; gap: 10px; }
+.criteria b { display: block; font-weight: 600; font-size: 14px; }
+.criteria div span { font-size: 13px; color: var(--muted); }
+.mark { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 13px; line-height: 1; font-weight: 700; }
+.note { font-size: 13px; color: var(--muted); max-width: 95ch; }
+.not-drawn { padding: 48px 0; color: var(--muted); }
+.tickers li { display: flex; align-items: center; }
+.tickers li a { flex: 1; display: flex; justify-content: space-between; text-decoration: none; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .signals, .two { grid-template-columns: 1fr; } }

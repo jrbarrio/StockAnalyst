@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My tickers – StockAnalyst mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+<script src="../shared/data.js"></script>
+<script src="../shared/lib.js"></script>
+</head>
+<body>
+<aside>
+  <p class="brand">StockAnalyst</p>
+  <nav aria-label="Pages">
+    <a href="portfolio.html">My portfolio</a>
+    <a href="tickers.html" aria-current="page">My tickers</a>
+    <a href="alerts.html">Alerts</a>
+    <a href="#">My profile</a>
+  </nav>
+  <div>
+    <form class="add" onsubmit="return false"><label for="add">Add a ticker</label><input id="add" placeholder="e.g. AAPL or TEF.MC"><button class="button">Add</button></form>
+    <div id="lists"></div>
+    <p class="data-note"><span data-tk="symbol"></span> data loaded <span data-tk="loaded"></span><br>Latest price <span data-tk="priceDate"></span><br>Data from Yahoo Finance</p>
+  </div>
+  <div class="account"><p>Signed in as<br><b>Investor Example</b></p><button type="button" class="button">Log out</button></div>
+</aside>
+<main>
+  <div class="quote">
+    <div><h1 data-tk="name"></h1><p class="sub"><b data-tk="symbol"></b>, <span data-tk="exchange"></span>, in <span data-tk="currency"></span>. <span data-tk="sector"></span>, <span data-tk="industry"></span>. Prices as of <span data-tk="priceDate"></span>.</p></div>
+    <div class="price"><b data-tk="price"></b> <small data-tk="currency"></small><p data-tk="change"></p></div>
+  </div>
+  <dl class="stats">
+    <div><dt>Market cap</dt><dd data-tk="marketCap"></dd></div><div><dt>P/E (trailing)</dt><dd data-tk="pe"></dd></div><div><dt>Dividend yield</dt><dd data-tk="yield"></dd></div><div><dt>52-week high</dt><dd data-tk="high52"></dd></div>
+    <div><dt>Volume</dt><dd data-tk="volume"></dd></div><div><dt>P/E (forward)</dt><dd data-tk="forwardPe"></dd></div><div><dt>EPS (trailing)</dt><dd data-tk="eps"></dd></div><div><dt>52-week low</dt><dd data-tk="low52"></dd></div>
+    <div><dt>Avg volume</dt><dd data-tk="avgVolume"></dd></div><div><dt>Price / book</dt><dd data-tk="pb"></dd></div><div><dt>Beta</dt><dd data-tk="beta"></dd></div>
+  </dl>
+  <div id="tabs"></div>
+  <div id="panel"></div>
+</main>
+<script>
+  tickerLists($('#lists'));
+  fillTicker();
+  tickerTabs($('#tabs'), $('#panel'), 470);
+</script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alerts – StockAnalyst mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+<script src="../shared/data.js"></script>
+<script src="../shared/lib.js"></script>
+</head>
+<body>
+<aside>
+  <p class="brand">StockAnalyst</p>
+  <nav aria-label="Pages">
+    <a href="portfolio.html">My portfolio</a>
+    <a href="tickers.html">My tickers</a>
+    <a href="alerts.html" aria-current="page">Alerts</a>
+    <a href="#">My profile</a>
+  </nav>
+
+  <div class="account"><p>Signed in as<br><b>Investor Example</b></p><button type="button" class="button">Log out</button></div>
+</aside>
+<main>
+  <h1>Alerts</h1>
+  <p class="sub">Your tickers, owned and under observation, best match first: those meeting all criteria, then by timing signals met, then by fundamentals met. Framed rows have an entry signal: at least 2 timing signals, whatever the fundamentals.</p>
+  <dl class="totals" id="totals"></dl>
+  <div class="alert-head"><span></span><span>Ticker</span><span>Timing signals</span><span>Fundamentals</span><span></span></div>
+  <div id="alerts"></div>
+  <p class="note" id="note"></p>
+</main>
+<script>
+  const A = DATA.alerts;
+  $('#totals').innerHTML = [['All criteria met', A.filter(a => a.verdict === 'all criteria met').length], ['Entry signal', A.filter(a => a.entry).length], ['Tickers checked', A.length]]
+    .map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+  const group = (a, name, met) => `<div><p class="score">${met} of 4</p><ul class="met-list">${a.criteria.map((c, i) => [c, SHORT_CRITERIA[i]]).filter(([c]) => c.group === name)
+    .map(([c, short]) => `<li class="${c.met ? '' : 'off'}" title="${c.detail}">${mark(c.met)}${short}</li>`).join('')}</ul></div>`;
+  $('#alerts').innerHTML = A.map((a, i) => `<article class="alert${a.entry ? ' entry' : ''}"><span class="rank">${i + 1}</span>
+    <div><b class="symbol">${a.symbol}</b>${a.owned ? '<span class="owned">owned</span>' : ''}<small>${a.name}</small>${verdict(a)}</div>
+    ${group(a, 'timing', a.timing)}${group(a, 'fundamental', a.fundamentals)}<a class="button" href="tickers.html?t=${a.symbol}">Open</a></article>`).join('');
+  $('#note').textContent = DISCLAIMER + ' A dash means there is not enough data; it counts as not met.';
+</script>
+</body>
+</html>

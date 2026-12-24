@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My tickers – StockAnalyst mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+<script src="../shared/data.js"></script>
+<script src="../shared/lib.js"></script>
+</head>
+<body>
+<header class="bar">
+  <p class="brand">StockAnalyst</p>
+  <nav aria-label="Pages"><a href="portfolio.html">My portfolio</a><a href="tickers.html" aria-current="page">My tickers</a><a href="alerts.html">Alerts</a><a href="#">My profile</a></nav>
+  <p class="account">Signed in as Investor Example <button type="button" class="button">Log out</button></p>
+</header>
+<main>
+  <div class="pickers"><div id="lists"></div>
+    <form class="add" onsubmit="return false"><label for="add">Add a ticker</label><input id="add" placeholder="Add a ticker, e.g. TEF.MC"><button class="button">Add</button></form>
+    <p class="data-note"><span data-tk="symbol"></span> data loaded <span data-tk="loaded"></span> from Yahoo Finance. Latest price <span data-tk="priceDate"></span>.</p></div>
+  <div class="title">
+    <div><h1 data-tk="name"></h1><p class="sub"><b data-tk="symbol"></b>, <span data-tk="exchange"></span>, in <span data-tk="currency"></span>. <span data-tk="sector"></span>, <span data-tk="industry"></span>. Prices as of <span data-tk="priceDate"></span>.</p></div>
+    <div class="price"><b data-tk="price"></b> <span data-tk="currency"></span><p data-tk="change"></p></div></div>
+  <dl class="ratios">
+    <div class="range"><dt>Price in its 52-week range</dt><dd class="rail"><i id="dot"></i><span id="at" data-tk="price"></span></dd><p><b data-tk="low52"></b><b data-tk="high52"></b></p><p><span>52-week low</span><span>52-week high</span></p></div>
+    <div><dt>Dividend yield</dt><dd data-tk="yield"></dd></div><div><dt>P/E (trailing)</dt><dd data-tk="pe"></dd></div><div><dt>EPS (trailing)</dt><dd data-tk="eps"></dd></div><div><dt>Market cap</dt><dd data-tk="marketCap"></dd></div><div><dt>Volume</dt><dd data-tk="volume"></dd></div>
+    <div><dt>Beta</dt><dd data-tk="beta"></dd></div><div><dt>P/E (forward)</dt><dd data-tk="forwardPe"></dd></div><div><dt>Price / book</dt><dd data-tk="pb"></dd></div><div></div><div><dt>Avg volume</dt><dd data-tk="avgVolume"></dd></div>
+  </dl>
+  <div class="tabbar"><div id="tabs"></div></div>
+  <div id="panel" class="stage"></div>
+</main>
+<script>
+  tickerLists($('#lists'));
+  $$('.tickers').forEach(d => { d.ontoggle = () => { if (d.open) $$('.tickers').filter(o => o !== d).forEach(o => { o.open = false; }); }; });
+  fillTicker();
+  const t = DATA.tickers[SYMBOL], share = Math.max(0, Math.min(1, (t.price - t.low52) / (t.high52 - t.low52))) * 100 + '%';
+  $('#dot').style.left = $('#at').style.left = share;
+  $('#tabs').addEventListener('click', e => { if (e.target.closest('button')) $('#panel').className = e.target.textContent === 'Chart' ? 'stage' : 'plain'; });
+  tickerTabs($('#tabs'), $('#panel'), 480);
+</script>
+</body>
+</html>
