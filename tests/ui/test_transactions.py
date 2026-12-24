@@ -169,6 +169,6 @@ def test_splits(transactions):
     assert sorted(re.findall(r'\d+:\d+', ' '.join(ratios))) == ['1:4', '3:1']
 
     app.open_tab('Value')
-    holdings = {row[0]: row[2:7] for row in app.list_rows('Ticker')[1:]}
+    holdings = {row[0].split()[0]: row[1:6] for row in app.list_rows('Ticker')[1:]}
     assert holdings == {'SPLT.MC': ['21', '10.00 EUR', '10.00 EUR', '210.00', '210.00'],
                         'MERGE.MC': ['2', '50.00 EUR', '40.00 EUR', '100.00', '80.00']}

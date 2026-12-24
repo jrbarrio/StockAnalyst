@@ -63,23 +63,31 @@ class AppPage:
 
     # --- Reading ---------------------------------------------------------------
 
-    def _metric(self, label):
-        return self.main.get_by_test_id('stMetric').filter(
+    def _metric(self, label, area=None):
+        return (area or self.main).get_by_test_id('stMetric').filter(
             has=self.page.get_by_test_id('stMetricLabel').get_by_text(label, exact=True)).filter(visible=True)
 
     def metric(self, label):
+        """The value of a figure in the main area."""
         return self._metric(label).get_by_test_id('stMetricValue')
 
     def delta(self, label):
         return self._metric(label).get_by_test_id('stMetricDelta')
+
+    def side_metric(self, label):
+        """The value of one of the page's main figures, which are in the sidebar."""
+        return self._metric(label, self.sidebar).get_by_test_id('stMetricValue')
+
+    def side_delta(self, label):
+        return self._metric(label, self.sidebar).get_by_test_id('stMetricDelta')
 
     @property
     def alert(self):
         """The message boxes in view: errors, warnings, information and successes."""
         return self.main.get_by_test_id('stAlert').filter(visible=True)
 
-    def metric_help(self, label):
-        self._metric(label).get_by_test_id('stTooltipIcon').hover()
+    def side_metric_help(self, label):
+        self._metric(label, self.sidebar).get_by_test_id('stTooltipIcon').hover()
         tooltip = self.page.get_by_test_id('stTooltipContent')
         expect(tooltip).to_be_visible()
         text = tooltip.inner_text()
@@ -120,9 +128,13 @@ class AppPage:
 
     # --- Acting ----------------------------------------------------------------
 
-    def choose(self, option):
-        """Press a segmented control's or radio button's option in the open tab."""
-        self.panel.get_by_text(option, exact=True).filter(visible=True).first.click()
+    def choose(self, option, control=None):
+        """Press a segmented control's or radio button's option in the open tab. `control` is its label, needed when
+        others have the same option."""
+        area = self.panel
+        if control:
+            area = area.get_by_test_id('stButtonGroup').filter(has=self.page.get_by_text(control, exact=True))
+        area.get_by_text(option, exact=True).filter(visible=True).first.click()
         self.settle()
 
     def select(self, label, option):

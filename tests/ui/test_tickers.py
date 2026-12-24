@@ -82,7 +82,7 @@ def test_add_a_ticker_that_is_not_stored(tickers):
     app.open_tab('Transactions')
     app.record('NEWCO.ST', 'Buy', 10, 100)
     app.open_tab('Value')
-    expect(app.metric('Value')).to_have_text('100.00 EUR')
+    expect(app.side_metric('Value')).to_have_text('100.00 EUR')
 
 
 @pytest.mark.spec('WAT-04', 'WAT-06', 'WAT-07')

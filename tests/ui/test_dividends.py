@@ -55,10 +55,10 @@ def test_figures(dividends):
 @pytest.mark.spec('DIV-09', 'DIV-10', 'POS-04', 'TX-13')
 def test_scrip_shares_are_free(sign_in):
     app = sign_in('scrip')
-    expect(app.metric('Net invested')).to_have_text('2,000.00 EUR')
-    holdings = {row[0]: row for row in app.list_rows('Ticker')[1:]}
-    assert (holdings['FLAT.MC'][3], holdings['FLAT.MC'][9]) == ('9.52 EUR', '5')   # 1,000 / 105
-    assert (holdings['DIVI.MC'][3], holdings['DIVI.MC'][9]) == ('19.23 EUR', '2')  # 1,000 / 52
+    expect(app.side_metric('Net invested')).to_have_text('2,000.00 EUR')
+    holdings = {row[0].split()[0]: row for row in app.list_rows('Ticker')[1:]}
+    assert (holdings['FLAT.MC'][2], holdings['FLAT.MC'][8]) == ('9.52 EUR', '5')   # 1,000 / 105
+    assert (holdings['DIVI.MC'][2], holdings['DIVI.MC'][8]) == ('19.23 EUR', '2')  # 1,000 / 52
     app.open_tab('Transactions')
     assert [row[2] for row in app.list_rows('Date')[1:]] == ['Buy', 'Buy', 'Scrip', 'Scrip']
 
@@ -72,7 +72,7 @@ def test_change_how_a_dividend_was_received(dividends):
     assert received(app)[suggested] == CASH
 
     app.open_tab('Value')
-    expect(app.metric('Net invested')).to_have_text('2,040.00 EUR')  # the 2 shares are a normal purchase again
+    expect(app.side_metric('Net invested')).to_have_text('2,040.00 EUR')  # the 2 shares are a normal purchase again
     app.open_tab('Transactions')
     assert [row[2] for row in app.list_rows('Date')[1:]] == ['Buy', 'Buy', 'Buy', 'Scrip']
 

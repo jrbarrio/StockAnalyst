@@ -57,7 +57,7 @@ def test_a_customer_is_recognized_by_subject_when_the_email_changes(sign_in):
     expect(app.main.get_by_role('button', name='Sign in with Google')).to_be_visible()
 
     app = sign_in('investor', sub=subject, email='new@example.com', name='New Name')
-    expect(app.metric('Value')).to_have_text('1,541.00 EUR')
+    expect(app.side_metric('Value')).to_have_text('1,541.00 EUR')
     app.go_to('My profile')
     expect(app.main.get_by_text('new@example.com')).to_be_visible()
     expect(app.main.get_by_text('New Name')).to_be_visible()
@@ -66,7 +66,7 @@ def test_a_customer_is_recognized_by_subject_when_the_email_changes(sign_in):
 @pytest.mark.spec('ACC-09', 'ACC-10')
 def test_customers_do_not_see_each_others_data(sign_in):
     app = sign_in('investor')
-    expect(app.metric('Value')).to_have_text('1,541.00 EUR')
+    expect(app.side_metric('Value')).to_have_text('1,541.00 EUR')
     app.page.context.clear_cookies()
 
     app = sign_in('newcomer')

@@ -25,10 +25,38 @@ HOLDING_COLORS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac2
 # RecommendationTrend field -> colour.
 RATINGS = {'strong_buy': '#14796a', 'buy': '#35b597', 'hold': '#d28e05', 'sell': '#e56f5e', 'strong_sell': '#b8432f'}
 
+# The map of the holdings: the return at which each choice of colour is at its strongest (VAL-11).
+MAP_FALL, MAP_ZERO, MAP_RISE = '#b8432f', '#4c5172', '#14796a'
+MAP_LIMITS = {'Day': 0.02, 'Period': 0.30, 'Gain': 0.60}
+
+
+def return_color(value, limit):
+    """From grey at 0 to full red or green at `limit` and beyond; grey without a value."""
+    if value is None:
+        return MAP_ZERO
+    strength = min(abs(value) / limit, 1)
+    full = MAP_RISE if value > 0 else MAP_FALL
+    return '#' + ''.join(f'{round(zero + (end - zero) * strength):02x}' for zero, end in zip(_rgb(MAP_ZERO), _rgb(full)))
+
+
+def _rgb(color):
+    return bytes.fromhex(color.removeprefix('#'))
+
+
 # The little the theme settings can't do, all in one place because it relies on Streamlit's internal HTML.
 # Streamlit writes in white on the primary colour, which can't be read on this one.
 CSS = '''
 [data-testid^="stBaseButton-primary"], [data-testid^="stBaseButton-primary"] *, [data-testid="stMultiSelect"] [data-tag] * {
     color: #23263b !important;
 }
+.stMainBlockContainer { padding-inline: 2rem; }
+/* Figures in the sidebar: the main one large, and labels whole although two share a line. */
+.st-key-main_figure [data-testid="stMetricValue"] { font-size: 2rem; }
+[data-testid="stSidebar"] [data-testid="stMetricLabel"] * { white-space: normal; }
+/* The holdings table scrolls sideways when it doesn't fit, instead of breaking its figures or stacking its columns. */
+.st-key-holdings_table { overflow-x: auto; }
+.st-key-holdings_table > * { min-width: 960px; }
+.st-key-holdings_table [data-testid="stHorizontalBlock"] { flex-wrap: nowrap; }
+.st-key-holdings_table [data-testid="stColumn"] { min-width: 0; }
+.st-key-holdings_table p { font-size: 0.875rem; }
 '''

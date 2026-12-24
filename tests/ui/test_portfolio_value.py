@@ -14,6 +14,7 @@ import pandas as pd
 import pytest
 from playwright.sync_api import expect
 
+from stockanalyst.adapters.theme import return_color
 from tests.ui.market import TODAY, trading_day, trading_days, wednesday
 
 AS_OF = trading_day(0)
@@ -39,17 +40,17 @@ def test_figures(sign_in):
     app = sign_in('investor')
     expect(app.main).to_contain_text(f'Values as of {AS_OF:%d %b %Y}')
 
-    expect(app.metric('Value')).to_have_text('1,541.00 EUR')
-    expect(app.metric(f'Day change ({AS_OF:%d %b})')).to_have_text('+91.00 EUR')  # 100 × 1 - 10 × 1 × 0.9
-    expect(app.delta(f'Day change ({AS_OF:%d %b})')).to_contain_text('+6.28%')    # of 1,450
-    expect(app.metric('Net invested')).to_have_text('1,120.00 EUR')
-    expect(app.metric('Dividends collected')).to_have_text('100.00 EUR')
-    expect(app.metric('Total gain')).to_have_text('+521.00 EUR')                  # 1,541 + 100 - 1,120
-    expect(app.delta('Total gain')).to_contain_text('+46.52%')
-    expect(app.metric('Gain (1Y)')).to_have_text('+191.00 EUR')                   # 1,541 - 1,400 + 50
-    expect(app.delta('Gain (1Y)')).to_contain_text('+13.64%')
-    expect(app.metric('Dividends (1Y)')).to_have_text('50.00 EUR')
-    expect(app.metric('Dividend yield')).to_have_text('3.24%')                    # 50 / 1,541
+    expect(app.side_metric('Value')).to_have_text('1,541.00 EUR')
+    expect(app.side_metric(f'Day change ({AS_OF:%d %b})')).to_have_text('+91.00 EUR')  # 100 × 1 - 10 × 1 × 0.9
+    expect(app.side_delta(f'Day change ({AS_OF:%d %b})')).to_contain_text('+6.28%')    # of 1,450
+    expect(app.side_metric('Net invested')).to_have_text('1,120.00 EUR')
+    expect(app.side_metric('Dividends collected')).to_have_text('100.00 EUR')
+    expect(app.side_metric('Total gain')).to_have_text('+521.00 EUR')                  # 1,541 + 100 - 1,120
+    expect(app.side_delta('Total gain')).to_contain_text('+46.52%')
+    expect(app.side_metric('Gain (1Y)')).to_have_text('+191.00 EUR')                   # 1,541 - 1,400 + 50
+    expect(app.side_delta('Gain (1Y)')).to_contain_text('+13.64%')
+    expect(app.side_metric('Dividends (1Y)')).to_have_text('50.00 EUR')
+    expect(app.side_metric('Dividend yield')).to_have_text('3.24%')                    # 50 / 1,541
     app.capture('portfolio-value')
 
 
@@ -61,19 +62,19 @@ def test_growth_rates(sign_in):
     last_flows = [(trading_day(100), 50), (AS_OF, 1541)]
     all_flows = [(first, -800), (trading_day(465), 50), (trading_day(400), -320), *last_flows]
 
-    expect(app.metric('Growth (last 12 months)')).to_have_text(percent(annual_rate([(year_ago, -1400), *last_flows])))
-    expect(app.metric('Annualized growth')).to_have_text(percent(annual_rate(all_flows)))
-    expect(app.metric('Gain on invested (last 12 months)')).to_have_text(percent(191 / 1120))
+    expect(app.side_metric('Growth (last 12 months)')).to_have_text(percent(annual_rate([(year_ago, -1400), *last_flows])))
+    expect(app.side_metric('Annualized growth')).to_have_text(percent(annual_rate(all_flows)))
+    expect(app.side_metric('Gain on invested (last 12 months)')).to_have_text(percent(191 / 1120))
     years = (AS_OF - first).days / 365
-    expect(app.metric('Annualized gain on invested')).to_have_text(percent((1 + 521 / 1120) ** (1 / years) - 1))
+    expect(app.side_metric('Annualized gain on invested')).to_have_text(percent((1 + 521 / 1120) ** (1 / years) - 1))
 
 
 @pytest.mark.spec('GRW-01', 'GRW-07', 'GRW-08', 'VAL-06')
 def test_a_portfolio_started_today(sign_in):
     app = sign_in('beginner')
-    expect(app.metric('Growth (last 12 months)')).to_have_text('–')
-    expect(app.metric('Gain on invested (last 12 months)')).to_have_text('–')
-    assert 'can look extreme' in app.metric_help('Annualized growth')
+    expect(app.side_metric('Growth (last 12 months)')).to_have_text('–')
+    expect(app.side_metric('Gain on invested (last 12 months)')).to_have_text('–')
+    assert 'can look extreme' in app.side_metric_help('Annualized growth')
 
     expect(app.alert).to_contain_text('record your real purchase dates')
     assert all('markers' in trace['mode'] for trace in app.chart()['traces'])
@@ -84,9 +85,9 @@ def test_a_portfolio_started_today(sign_in):
 def test_total_gain_explains_its_parts(sign_in):
     """Bought 10 at 10, sold 6 at 12, bought 1 at 10: 5 shares at 10 worth 11, and 2.50 + 5.00 in dividends."""
     app = sign_in('trader')
-    expect(app.metric('Net invested')).to_have_text('38.00 EUR')
-    expect(app.metric('Total gain')).to_have_text('+24.50 EUR')
-    explanation = app.metric_help('Total gain')
+    expect(app.side_metric('Net invested')).to_have_text('38.00 EUR')
+    expect(app.side_metric('Total gain')).to_have_text('+24.50 EUR')
+    explanation = app.side_metric_help('Total gain')
     for part in ('scrip shares (0.00 EUR)', '(+5.00 EUR)', 'collected (7.50 EUR)', 'sold (+12.00 EUR)'):
         assert part in explanation
 
@@ -95,12 +96,12 @@ def test_total_gain_explains_its_parts(sign_in):
 def test_holdings_table(sign_in):
     app = sign_in('investor')
     header, *holdings = app.list_rows('Ticker')
-    assert header == ['Ticker', 'Name', 'Shares', 'Avg cost', 'Price', 'Purchase value (EUR)', 'Value (EUR)', 'Weight',
+    assert header == ['Ticker', 'Shares', 'Avg cost', 'Price', 'Purchase value (EUR)', 'Value (EUR)', 'Weight',
                       'Cash dividends (EUR)', 'Scrip shares', 'Gain', 'Day', '1Y', '']
     assert holdings == [
-        ['FLAT.MC', 'Flat Iberia', '100', '8.00 EUR', '11.00 EUR', '800.00', '1,100.00', '71.4%', '100.00', '–',
+        ['FLAT.MC\nFlat Iberia', '100', '8.00 EUR', '11.00 EUR', '800.00', '1,100.00', '71.4%', '100.00', '–',
          '+37.50%', '+10.00%', '+15.00%', 'Open'],
-        ['USCO', 'Dollar Company', '10', '40.00 USD', '49.00 USD', '320.00', '441.00', '28.6%', '–', '–',
+        ['USCO\nDollar Company', '10', '40.00 USD', '49.00 USD', '320.00', '441.00', '28.6%', '–', '–',
          '+22.50%', '-2.00%', '+10.25%', 'Open'],
     ]
 
@@ -128,20 +129,96 @@ def test_chart_views(sign_in):
     assert {'Value + dividends', 'Net invested', 'Dividends collected'} <= set(traces)
     app.capture('portfolio-by-stock')
 
-    app.choose('Gain')
+    app.choose('Gain', control='Show')
     assert app.traces()['Gain']['y'][-1] == pytest.approx(521)
     app.capture('portfolio-gain')
 
 
 @pytest.mark.spec('VAL-07')
-def test_allocation_uses_the_colours_of_the_value_chart(sign_in):
+def test_each_stock_has_its_own_colour(sign_in):
     app = sign_in('investor')
     app.choose('By stock')
-    by_stock, donut = app.traces(0), app.chart(1)['traces'][0]
-    assert dict(zip(donut['labels'], donut['values'])) == pytest.approx({'FLAT.MC': 1100, 'USCO': 441})
-    colours = dict(zip(donut['labels'], donut['color']))
-    assert colours == {symbol: by_stock[symbol]['lineColor'] for symbol in colours}
-    assert len(set(colours.values())) == 2
+    colours = [trace['lineColor'] for trace in app.chart()['traces'] if trace['stackgroup']]
+    assert len(set(colours)) == 2
+
+
+@pytest.mark.spec('VAL-10')
+def test_map_of_the_holdings(sign_in):
+    app = sign_in('investor')
+    expect(tiles(app)).to_have_text(['FLAT.MCFlat Iberia+10.00%1,100.00 EUR, 71.4%',
+                                     'USCODollar Company-2.00%441.00 EUR, 28.6%'])
+    expect(tiles(app).first).to_have_accessible_name('Open FLAT.MC: Flat Iberia, +10.00%, 1,100.00 EUR, 71.4%')
+    areas = [(box['width'] + 4) * (box['height'] + 4) for box in (tile.bounding_box() for tile in tiles(app).all())]
+    assert areas[0] / sum(areas) == pytest.approx(0.714, abs=0.01)
+
+
+@pytest.mark.spec('VAL-11')
+def test_the_map_is_coloured_by_the_chosen_return(sign_in):
+    app = sign_in('investor')
+    scale = app.panel.get_by_test_id('stHtml').filter(visible=True)
+    for option, limit, returns in [('Day', 2, ['+10.00%', '-2.00%']), ('Period', 30, ['+15.00%', '+10.25%']),
+                                   ('Gain', 60, ['+37.50%', '+22.50%'])]:
+        app.choose(option, control='Colour by')
+        expect(scale).to_have_text(f'-{limit}%+{limit}%')
+        for tile, text in zip(tiles(app).all(), returns):
+            expect(tile).to_contain_text(text)
+            assert background(tile) == return_color(float(text.rstrip('%')) / 100, limit / 100)
+    app.capture('portfolio-map-by-gain')
+
+
+@pytest.mark.spec('VAL-10')
+@pytest.mark.parametrize('act', ['click', 'Enter'])
+def test_a_tile_opens_its_ticker(sign_in, act):
+    app = sign_in('investor')
+    tile = tiles(app).nth(1)
+    tile.click() if act == 'click' else tile.press(act)
+    expect(app.main.get_by_role('heading', level=1)).to_have_text('Dollar Company')
+    expect(app.page).to_have_url(f'{app.url}/stock')
+
+
+@pytest.mark.spec('VAL-10')
+def test_a_single_holding_fills_the_map(sign_in):
+    app = sign_in('beginner')
+    expect(tiles(app)).to_have_count(1)
+    expect(tiles(app)).to_contain_text('100.0%')
+    tile, whole = tiles(app).bounding_box(), app.panel.locator('.holdings-map').bounding_box()
+    assert (tile['width'], tile['height']) == pytest.approx((whole['width'], whole['height']))
+
+
+@pytest.mark.spec('VAL-08', 'VAL-10')
+def test_names_are_shown_as_they_are(sign_in):
+    app = sign_in('markup')
+    name = '<b>Bold</b> & *Sons* [A] $1$'
+    expect(tiles(app)).to_contain_text(name)
+    assert app.list_rows('Ticker')[1][0] == f'MARKUP.MC\n{name}'
+
+
+@pytest.mark.spec('VAL-10')
+def test_small_tiles_show_only_what_fits(sign_in):
+    """Two large holdings and twelve, of 0.1% to 1.2% of the value, that get ever smaller tiles."""
+    app = sign_in('many')
+    expect(tiles(app)).to_have_count(14)
+    for tile in tiles(app).all():
+        assert tile.evaluate('t => t.scrollWidth <= t.clientWidth && t.scrollHeight <= t.clientHeight')
+        assert '%' in tile.get_attribute('aria-label')
+        text, symbol = tile.inner_text(), tile.get_attribute('data-symbol')
+        assert not text or text.startswith(symbol)
+    expect(tiles(app).nth(2)).to_contain_text('SMALL12.MC', use_inner_text=True)
+    assert app.list_rows('Ticker')[-1][5] == '10.00'  # the table has the rest
+    app.capture('portfolio-many-holdings')
+
+
+@pytest.mark.spec('VAL-12')
+def test_the_value_is_visible_without_the_sidebar(sign_in):
+    app = sign_in('investor')
+    app.page.set_viewport_size({'width': 390, 'height': 844})
+    app.open()
+    expect(app.sidebar).not_to_be_in_viewport()
+    expect(app.main.get_by_text('1,541.00 EUR', exact=True)).to_be_in_viewport()
+    assert app.main.evaluate('main => main.scrollWidth <= main.clientWidth')
+    expect(tiles(app)).to_have_count(2)
+    app.chart()
+    app.page.screenshot(path=app.screenshots / 'portfolio-phone.png')
 
 
 @pytest.mark.spec('VAL-04')
@@ -152,7 +229,7 @@ def test_allocation_uses_the_colours_of_the_value_chart(sign_in):
 def test_periods_count_back_from_the_valuation_date(sign_in, period, offset):
     app = sign_in('investor')
     app.choose(period)
-    expect(app.metric(f'Gain ({period})')).to_be_visible()
+    expect(app.side_metric(f'Gain ({period})')).to_be_visible()
     days = trading_days()
     expected = days[days >= pd.Timestamp(AS_OF) - offset]
     drawn = app.traces()['Value of your stocks']['x']
@@ -163,7 +240,7 @@ def test_periods_count_back_from_the_valuation_date(sign_in, period, offset):
 def test_long_periods_have_weekly_points(sign_in):
     app = sign_in('investor')
     app.choose('Max')
-    expect(app.metric('Gain (Max)')).to_be_visible()
+    expect(app.side_metric('Gain (Max)')).to_be_visible()
     drawn = pd.DatetimeIndex(app.traces()['Value of your stocks']['x'])
     assert set(drawn.to_series().diff().dropna().dt.days) == {7}
 
@@ -172,27 +249,27 @@ def test_long_periods_have_weekly_points(sign_in):
 def test_gain_over_the_whole_history_counts_the_first_purchase_once(sign_in):
     """100 shares bought at 10 on a Wednesday, still worth 10, and 50 EUR in dividends."""
     app = sign_in('midweek')
-    expect(app.metric('Total gain')).to_have_text('+50.00 EUR')
+    expect(app.side_metric('Total gain')).to_have_text('+50.00 EUR')
     app.choose('Max')
     app.capture('portfolio-max')
-    expect(app.metric('Gain (Max)')).to_have_text('+50.00 EUR')
+    expect(app.side_metric('Gain (Max)')).to_have_text('+50.00 EUR')
 
 
 @pytest.mark.spec('GAIN-01')
 def test_dividend_figures_do_not_depend_on_weekly_points(sign_in):
     """The dividend is from the last trading day, so it is in the last 12 months whatever period is shown."""
     app = sign_in('midweek')
-    expect(app.metric('Dividend yield')).to_have_text('5.00%')
+    expect(app.side_metric('Dividend yield')).to_have_text('5.00%')
     app.choose('Max')
-    expect(app.metric('Dividends (Max)')).to_have_text('50.00 EUR')
-    expect(app.metric('Dividend yield')).to_have_text('5.00%')
+    expect(app.side_metric('Dividends (Max)')).to_have_text('50.00 EUR')
+    expect(app.side_metric('Dividend yield')).to_have_text('5.00%')
 
 
 @pytest.mark.spec('VAL-05')
 def test_gain_chart_starts_at_zero_with_weekly_points(sign_in):
     app = sign_in('midweek')
     app.choose('Max')
-    app.choose('Gain')
+    app.choose('Gain', control='Show')
     assert app.traces()['Gain']['y'][0] == pytest.approx(0)
 
 
@@ -202,20 +279,20 @@ def test_valued_on_the_latest_date_with_prices_for_every_stock(sign_in):
     as_of = trading_days()[-6].date()
     expect(app.main).to_contain_text(f'Values as of {as_of:%d %b %Y}')
     expect(app.main).to_contain_text('newer prices are waiting for LATE.MC')
-    expect(app.metric('Value')).to_have_text('200.00 EUR')  # FLAT.MC at 10, not at its newer 11
+    expect(app.side_metric('Value')).to_have_text('200.00 EUR')  # FLAT.MC at 10, not at its newer 11
     app.capture('portfolio-waiting-for-prices')
 
     app.open_tab('Transactions')
     app.record('LATE.MC', 'Buy', 10, 10)
     app.open_tab('Value')
-    expect(app.metric('Value')).to_have_text('300.00 EUR')
+    expect(app.side_metric('Value')).to_have_text('300.00 EUR')
 
 
 @pytest.mark.spec('CUR-01', 'CUR-03')
 def test_quotes_in_pence(sign_in):
     app = sign_in('pence')
-    expect(app.metric('Value')).to_have_text('60.00 EUR')         # 10 × 500p at 1.2 EUR/GBP
-    expect(app.metric('Net invested')).to_have_text('48.00 EUR')  # 10 × 400p
+    expect(app.side_metric('Value')).to_have_text('60.00 EUR')         # 10 × 500p at 1.2 EUR/GBP
+    expect(app.side_metric('Net invested')).to_have_text('48.00 EUR')  # 10 × 400p
 
 
 @pytest.mark.spec('CUR-05')
@@ -223,6 +300,7 @@ def test_a_missing_exchange_rate_leaves_only_the_transactions(sign_in):
     app = sign_in('rateless')
     expect(app.alert).to_contain_text('CHFEUR=X')
     expect(app.alert).to_contain_text('make load TICKERS="CHFEUR=X"')
+    expect(tiles(app)).to_have_count(0)
     app.capture('portfolio-without-exchange-rate')
     app.open_tab('Dividends')
     expect(app.alert).to_contain_text('make load TICKERS="CHFEUR=X"')
@@ -237,22 +315,33 @@ def test_a_missing_exchange_rate_leaves_only_the_transactions(sign_in):
 def test_everything_sold(sign_in):
     """Bought 10 at 10 and sold them at 12, after 5 EUR in dividends."""
     app = sign_in('soldout')
-    expect(app.metric('Value')).to_have_text('0.00 EUR')
-    expect(app.metric('Total gain')).to_have_text('+25.00 EUR')
-    expect(app.metric('Annualized gain on invested')).to_have_text('–')
+    expect(app.side_metric('Value')).to_have_text('0.00 EUR')
+    expect(app.side_metric('Total gain')).to_have_text('+25.00 EUR')
+    expect(app.side_metric('Annualized gain on invested')).to_have_text('–')
     expect(app.alert).to_contain_text('You hold no shares right now')
+    expect(tiles(app)).to_have_count(0)
     app.capture('portfolio-everything-sold')
 
     app.open_tab('Transactions')
     app.record('FLAT.MC', 'Buy', 10, 11)
     app.open_tab('Value')
-    assert app.list_rows('Ticker')[1][3] == '11.00 EUR'  # the earlier cost is gone
+    assert app.list_rows('Ticker')[1][2] == '11.00 EUR'  # the earlier cost is gone
 
 
 def test_an_empty_portfolio_explains_how_to_start(sign_in):
     app = sign_in('newcomer')
     expect(app.alert).to_contain_text('Record the stocks you have bought in the Transactions tab')
+    expect(tiles(app)).to_have_count(0)
     app.capture('portfolio-empty')
+
+
+def tiles(app):
+    return app.panel.locator('.holdings-map button')
+
+
+def background(element):
+    return element.evaluate('''node => '#' + getComputedStyle(node).backgroundColor
+        .match(/\\d+/g).slice(0, 3).map(n => Number(n).toString(16).padStart(2, '0')).join('')''')
 
 
 def day(text):

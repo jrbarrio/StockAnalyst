@@ -43,6 +43,9 @@ The Value tab of My portfolio. All totals are in the base currency (EUR).
 | Dividends (period) | Cash dividends after the period's first day, up to its last |
 | Dividend yield | Dividends of the last 12 months / value |
 
+The figures are in the sidebar: the value first, the largest, then those of the selected period, the totals and the
+growth rates.
+
 - **GAIN-02** Total gain has four parts, shown in its help text:
   1. Current value of the scrip shares
   2. Current value of the purchased shares minus their cost
@@ -50,6 +53,19 @@ The Value tab of My portfolio. All totals are in the base currency (EUR).
   4. Gains on shares sold
 - **GAIN-03** Part 4 is the total minus the other three, so it also absorbs any difference between them.
 - **GAIN-04** Growth rates are defined in [Growth rates](growth-rates.md).
+
+- **VAL-12** The line under the title starts with the value, so it is also visible when the sidebar is closed, as it is
+  at first on a phone.
+
+## Map of the holdings
+
+- **VAL-10** One tile for each holding with a value, its area in proportion to it, largest first. It shows the symbol,
+  name, return, value and weight, and pressing it opens the ticker, also with the keyboard. A tile too small for all of
+  it shows what fits whole, in this order: symbol, return, name, value and weight; if not even the symbol fits, no text. Its accessible name and tooltip always
+  have everything. Without holdings with a value there is no map.
+- **VAL-11** The colour is that of a return: Day (default), Period or Gain, the same figures as those columns of the
+  table. It goes from grey at 0 to full green above or full red below at a fixed limit, shown on a scale: ±2% for Day,
+  ±30% for Period and ±60% for Gain. A holding without that return is grey and shows `–`.
 
 ## Charts
 
@@ -66,11 +82,11 @@ The Value tab of My portfolio. All totals are in the base currency (EUR).
 
 - **VAL-06** With fewer than 3 days of history, points are drawn and a message suggests recording the real purchase
   dates.
-- **VAL-07** A donut shows each holding's share of the value. Each stock keeps its colour in every chart.
+- **VAL-07** Each stock keeps its colour in every chart by stock. The map's colours mean returns instead.
 
 ## Holdings table
 
-- **VAL-08** Largest first: ticker, name, shares, average cost and price (ticker's currency), purchase value and value
+- **VAL-08** Largest first: ticker with the name under it, shares, average cost and price (ticker's currency), purchase value and value
   (EUR), weight, cash dividends, scrip shares, gain, day change, return over the period, and a button that opens the
   ticker.
 - **VAL-09** The Gain column is price / average cost - 1 in the ticker's currency: it leaves out currency changes and
@@ -79,4 +95,5 @@ The Value tab of My portfolio. All totals are in the base currency (EUR).
 If there are no transactions, the page explains how to record the first one.
 
 Code: `application/portfolio.py` (`history`), `domain/portfolio.py` (`PortfolioHistory`, `Holding`).
-Tests: `tests/test_portfolio.py`.
+The map is `adapters/components/holdings_map.*` and its colours `adapters/theme.py`.
+Tests: `tests/test_portfolio.py`, `tests/test_theme.py`.

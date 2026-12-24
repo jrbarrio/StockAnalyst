@@ -1,6 +1,7 @@
 """Driving adapter: the Streamlit dashboard. Customers sign in with Google (Streamlit's built-in OpenID Connect
 support, configured in .streamlit/secrets.toml), keep their own list of tickers and browse one ticker at a time.
 It only talks to the application services."""
+import re
 from collections import Counter
 from datetime import date, datetime
 
@@ -10,6 +11,7 @@ import streamlit as st
 from plotly.subplots import make_subplots
 
 from stockanalyst.adapters import theme
+from stockanalyst.adapters.components.holdings_map import Tile, holdings_map
 from stockanalyst.bootstrap import build_services
 from stockanalyst.domain.customers import VerifiedIdentity
 from stockanalyst.domain.dividends import ESTIMATED
@@ -23,6 +25,7 @@ from stockanalyst.domain.errors import (
 from stockanalyst.domain.models import Frequency, Statement
 
 CACHE_TTL = 15 * 60  # seconds
+SIDEBAR_WIDTH = 350  # pixels: two figures fit side by side
 AUTH_PROVIDER = 'google'  # [auth.google] section of .streamlit/secrets.toml
 
 # Chart period button label -> service period code.
@@ -110,6 +113,11 @@ def fmt_big(value, currency=''):
 
 def fmt_num(value, digits=2):
     return '–' if value is None else f'{value:,.{digits}f}'
+
+
+def plain(text):
+    """Text from outside, such as a company name, that Markdown must show as it is."""
+    return re.sub(r'([\\`*_\[\]$~:<>#|])', r'\\\1', text)
 
 
 def fmt_pct(value, already_percent=False):
@@ -614,10 +622,7 @@ def page_portfolio():
         value_tab.info('Your portfolio is empty. Record the stocks you have bought in the Transactions tab.')
         dividends_tab.info('No dividends yet. Record the stocks you have bought in the Transactions tab.')
         return
-    if history.as_of:
-        waiting = history.waiting_for
-        as_of.caption(f'Values as of {history.as_of:%d %b %Y}, the latest date with prices for all your stocks'
-                      + (f' (newer prices are waiting for {", ".join(sorted(waiting))})' if waiting else ''))
+    as_of.caption(value_line(history))
 
     colors, names = holding_colors(history)
     with value_tab:
@@ -635,6 +640,16 @@ def page_portfolio():
                    'ex-dividend date. Only cash dividends count as dividends collected. Scrip dividends count as '
                    'the shares you received: those shares cost nothing, so they are not money invested and lower your '
                    'average cost.')
+
+
+def value_line(history):
+    """The value, in the main area too because a phone starts with the sidebar closed, and its date."""
+    line = f'**{money_in(history.base_currency)(history.current_value)}**'
+    if history.as_of:
+        line += f' · Values as of {history.as_of:%d %b %Y}, the latest date with prices for all your stocks'
+    if waiting := history.waiting_for:
+        line += f' (newer prices are waiting for {", ".join(sorted(waiting))})'
+    return line
 
 
 def holding_colors(history):
@@ -655,90 +670,131 @@ def money_in(currency):
 
 
 def render_current_value(history, period_label, colors, names):
-    currency = history.base_currency
-    money = money_in(currency)
+    render_figures(history, period_label)
+    if any(h.base_value for h in history.holdings):
+        render_holdings_map(history, period_label)
+    render_value_chart(history, period_label, colors, names)
+    if history.holdings:
+        render_holdings_table(history, period_label)
+    else:
+        st.info('You hold no shares right now; the chart shows your earlier holdings.')
+
+
+def render_figures(history, period_label):
+    """The main figures, in the sidebar: the value, and the others in pairs (selected period, total and growth)."""
+    money = money_in(history.base_currency)
     gain, period_return = history.period_gain()
     day_change = history.day_change
     previous = history.current_value - day_change
     invested = history.net_invested
-
-    cols = st.columns(4)
-    cols[0].metric('Value', money(history.current_value))
-    cols[1].metric(f'Day change ({history.as_of:%d %b})' if history.as_of else 'Day change', money(day_change, sign=True),
-                   f'{day_change / previous:+.2%}' if previous else None,
-                   help='Change on the valuation date against the previous trading day')
-    cols[2].metric(f'Gain ({period_label})', money(gain, sign=True),
-                   f'{period_return:+.2%}' if period_return is not None else None,
-                   help='Change in value plus dividends collected, not counting purchases and sales in the period')
-    cols[3].metric('Total gain', money(history.total_gain, sign=True),
-                   f'{history.total_gain / invested:+.2%}' if invested > 0 else None,
-                   help=f'Current value of your scrip shares ({money(history.scrip_value)}) plus current value '
-                        f'minus purchase value of your purchased shares ({money(history.purchased_gain, sign=True)}) '
-                        f'plus cash dividends collected ({money(history.total_dividends)})'
-                        + (f' plus gains on shares sold ({money(history.realized_gain, sign=True)})'
-                           if abs(history.realized_gain) >= 0.005 else '') + ', since your first purchase.')
-    render_growth(history.growth)
     last_year = history.dividends_last_year
-    cols = st.columns(4)
-    cols[0].metric('Net invested', money(invested), help='Purchases minus sales')
-    cols[1].metric('Dividends collected', money(history.total_dividends),
-                   help='Cash dividends earned since your '
-                        'first purchase, gross (before withholding tax). Scrip dividends count as shares instead.')
-    cols[2].metric(f'Dividends ({period_label})', money(history.period_dividends()),
-                   help='Cash dividends collected in the selected period')
-    cols[3].metric('Dividend yield', f'{last_year / history.current_value:.2%}' if history.current_value else '–',
-                   help=f'Cash dividends of the last 12 months ({money(last_year)}) relative to the value')
 
+    with st.sidebar:
+        st.divider()
+        st.container(key='main_figure').metric('Value', money(history.current_value))
+        cols = st.columns(2)
+        cols[0].metric(f'Day change ({history.as_of:%d %b})' if history.as_of else 'Day change',
+                       money(day_change, sign=True), f'{day_change / previous:+.2%}' if previous else None,
+                       help='Change on the valuation date against the previous trading day')
+        cols[1].metric(f'Gain ({period_label})', money(gain, sign=True),
+                       f'{period_return:+.2%}' if period_return is not None else None,
+                       help='Change in value plus dividends collected, not counting purchases and sales in the period')
+        st.metric(f'Dividends ({period_label})', money(history.period_dividends()),
+                  help='Cash dividends collected in the selected period')
+
+        st.divider()
+        cols = st.columns(2)
+        cols[0].metric('Total gain', money(history.total_gain, sign=True),
+                       f'{history.total_gain / invested:+.2%}' if invested > 0 else None,
+                       help=total_gain_help(history))
+        cols[1].metric('Net invested', money(invested), help='Purchases minus sales')
+        cols = st.columns(2)
+        cols[0].metric('Dividends collected', money(history.total_dividends),
+                       help='Cash dividends earned since your first purchase, gross (before withholding tax). Scrip '
+                            'dividends count as shares instead.')
+        cols[1].metric('Dividend yield', f'{last_year / history.current_value:.2%}' if history.current_value else '–',
+                       help=f'Cash dividends of the last 12 months ({money(last_year)}) relative to the value')
+        render_growth(history.growth)
+
+
+def total_gain_help(history):
+    money = money_in(history.base_currency)
+    sold = (f' plus gains on shares sold ({money(history.realized_gain, sign=True)})'
+            if abs(history.realized_gain) >= 0.005 else '')
+    return (f'Current value of your scrip shares ({money(history.scrip_value)}) plus current value minus purchase value '
+            f'of your purchased shares ({money(history.purchased_gain, sign=True)}) plus cash dividends collected '
+            f'({money(history.total_dividends)}){sold}, since your first purchase.')
+
+
+@st.fragment
+def render_holdings_map(history, period_label):
+    """A fragment, so that changing the colours doesn't value the portfolio again."""
+    returns = {'Day': lambda h: h.change, 'Period': lambda h: history.period_gain(h.symbol)[1],
+               'Gain': lambda h: h.unrealized_return}
+    with st.container(horizontal=True, vertical_alignment='bottom', gap='medium'):
+        color_by = st.segmented_control(
+            'Colour by', list(returns), default='Day', key='map_color',
+            help=f'The Day, {period_label} and Gain columns of the table below') or 'Day'
+        limit = theme.MAP_LIMITS[color_by]
+        render_map_scale(limit)
+
+    def tile(h):
+        value = returns[color_by](h)
+        return Tile(h.symbol, h.name or h.symbol, h.base_value, '–' if value is None else f'{value:+.2%}',
+                    f'{h.base_value:,.2f} {history.base_currency}, {h.base_value / history.current_value:.1%}',
+                    theme.return_color(value, limit))
+
+    opened = holdings_map([tile(h) for h in history.holdings if h.base_value], key='holdings_map')
+    if opened:
+        open_ticker(opened)
+
+
+def render_map_scale(limit):
+    gradient = f'linear-gradient(90deg, {theme.MAP_FALL}, {theme.MAP_ZERO}, {theme.MAP_RISE})'
+    st.html(f'<div style="display:flex;align-items:center;gap:10px;font-size:14px;padding-bottom:8px">{-limit:.0%}'
+            f'<i style="width:150px;height:8px;border-radius:4px;background:{gradient}"></i>{limit:+.0%}</div>',
+            width='content')
+
+
+def render_value_chart(history, period_label, colors, names):
     values = history.values.loc[:, (history.values != 0).any()] if not history.values.empty else history.values
     by_value = list(values.iloc[-1].sort_values(ascending=False).index) if not values.empty else []
-    left, right = st.columns([3, 1])
-    with left:
-        view = st.segmented_control('Show', list(PORTFOLIO_VIEWS), default='Total value', key='portfolio_view',
-                                    help='\n'.join(f'- **{k}**: {v}' for k, v in PORTFOLIO_VIEWS.items()))
-        if values.empty:
-            st.info('No price history for this period.')
-        else:
-            if len(history.values.index) < 3:
-                st.info(f'Your portfolio starts on {history.values.index[0]:%d %b %Y} (your first recorded purchase), '
-                        'so there is almost no history to plot yet. If you bought earlier, record your real purchase '
-                        'dates and prices in the Transactions tab.')
-            st.plotly_chart(portfolio_figure(history, values, PERIODS[period_label], view or 'Total value', by_value,
-                                             colors, names),
-                            width='stretch')
-    with right:
-        held = [h for h in history.holdings if h.base_value]
-        if held:
-            fig = go.Figure(go.Pie(labels=[h.symbol for h in held], values=[h.base_value for h in held],
-                                   hole=0.55, sort=False, textinfo='percent',
-                                   marker={'colors': [colors.get(h.symbol, theme.NEUTRAL) for h in held]},
-                                   hovertemplate=f'%{{label}}: %{{value:,.2f}} {currency}<extra></extra>'))
-            fig.update_layout(height=420, margin={'l': 10, 'r': 10, 't': 30, 'b': 10}, title='Allocation',
-                              showlegend=False)
-            st.plotly_chart(fig, width='stretch')
-
-    if not history.holdings:
-        st.info('You hold no shares right now; the chart shows your earlier holdings.')
+    view = st.segmented_control('Show', list(PORTFOLIO_VIEWS), default='Total value', key='portfolio_view',
+                                help='\n'.join(f'- **{k}**: {v}' for k, v in PORTFOLIO_VIEWS.items()))
+    if values.empty:
+        st.info('No price history for this period.')
         return
-    widths = [1, 1.6, 0.8, 1, 1, 1.3, 1.3, 0.8, 1.2, 1.2, 0.9, 0.9, 0.9, 1]
-    header_row(widths, ['Ticker', 'Name', 'Shares', 'Avg cost', 'Price', f'Purchase value ({currency})',
-                        f'Value ({currency})', 'Weight', f'Cash dividends ({currency})', 'Scrip shares', 'Gain', 'Day',
-                        period_label, ''])
-    for h in history.holdings:
-        cols = st.columns(widths, vertical_alignment='center')
-        cols[0].markdown(f'**{h.symbol}**')
-        cols[1].write(h.name or '–')
-        cols[2].write(f'{h.shares:,.8g}')
-        cols[3].write(f'{fmt_num(h.position.avg_cost)} {h.currency or ""}'.strip())
-        cols[4].write(f'{fmt_num(h.price)} {h.currency or ""}'.strip())
-        cols[5].write(fmt_num(h.base_cost))
-        cols[6].write(fmt_num(h.base_value))
-        cols[7].write(f'{h.base_value / history.current_value:.1%}' if h.base_value and history.current_value else '–')
-        cols[8].write(fmt_num(h.dividends) if h.dividends else '–')
-        cols[9].write(f'{h.scrip_shares:,.8g}' if h.scrip_shares else '–')
-        cols[10].markdown(colored_pct(h.unrealized_return))
-        cols[11].markdown(colored_pct(h.change))
-        cols[12].markdown(colored_pct(history.period_gain(h.symbol)[1]))
-        open_button(cols[13], h, f'open_holding_{h.symbol}')
+    if len(history.values.index) < 3:
+        st.info(f'Your portfolio starts on {history.values.index[0]:%d %b %Y} (your first recorded purchase), so there '
+                'is almost no history to plot yet. If you bought earlier, record your real purchase dates and prices in '
+                'the Transactions tab.')
+    st.plotly_chart(portfolio_figure(history, values, PERIODS[period_label], view or 'Total value', by_value, colors,
+                                     names), width='stretch')
+
+
+def render_holdings_table(history, period_label):
+    currency = history.base_currency
+    widths = [1.75, 0.7, 1.15, 1.15, 1, 1.05, 0.7, 1, 0.7, 0.85, 0.8, 0.85, 0.9]
+    with st.container(key='holdings_table'):
+        header_row(widths, ['Ticker', 'Shares', 'Avg cost', 'Price', f'Purchase value ({currency})',
+                            f'Value ({currency})', 'Weight', f'Cash dividends ({currency})', 'Scrip shares', 'Gain',
+                            'Day', period_label, ''], gap='xsmall')
+        for h in history.holdings:
+            cols = st.columns(widths, vertical_alignment='center', gap='xsmall')
+            cols[0].markdown(f'**{h.symbol}**  \n:gray[{plain(h.name or "–")}]')
+            cols[1].write(f'{h.shares:,.8g}')
+            cols[2].write(f'{fmt_num(h.position.avg_cost)} {h.currency or ""}'.strip())
+            cols[3].write(f'{fmt_num(h.price)} {h.currency or ""}'.strip())
+            cols[4].write(fmt_num(h.base_cost))
+            cols[5].write(fmt_num(h.base_value))
+            cols[6].write(f'{h.base_value / history.current_value:.1%}' if h.base_value and history.current_value
+                          else '–')
+            cols[7].write(fmt_num(h.dividends) if h.dividends else '–')
+            cols[8].write(f'{h.scrip_shares:,.8g}' if h.scrip_shares else '–')
+            cols[9].markdown(colored_pct(h.unrealized_return))
+            cols[10].markdown(colored_pct(h.change))
+            cols[11].markdown(colored_pct(history.period_gain(h.symbol)[1]))
+            open_button(cols[12], h, f'open_holding_{h.symbol}')
 
 
 def render_growth(growth):
@@ -761,14 +817,16 @@ def render_growth(growth):
 
     on_invested = ('Gain (value plus cash dividends minus net invested) relative to the net invested (purchases minus '
                    'sales).')
-    cols = st.columns(4)
+    st.divider()
+    cols = st.columns(2)
     cols[0].metric('Growth (last 12 months)', rate(growth.last_12_months), help=last_year_help)
     cols[1].metric('Annualized growth', rate(growth.annualized), help=annualized_help)
-    cols[2].metric('Gain on invested (last 12 months)', rate(growth.last_12_months_on_invested),
+    cols = st.columns(2)
+    cols[0].metric('Gain on invested (last 12 months)', rate(growth.last_12_months_on_invested),
                    help=f'{on_invested} The gain of the last 12 months divided by the net invested a year ago; money '
                         'added during the year is not in the base.' if growth.last_12_months_on_invested is not None
                    else 'The portfolio is less than 12 months old.')
-    cols[3].metric('Annualized gain on invested', rate(growth.annualized_on_invested),
+    cols[1].metric('Annualized gain on invested', rate(growth.annualized_on_invested),
                    help=f'{on_invested} The total gain spread evenly over the years since your first purchase on '
                         f'{growth.since:%d %b %Y}, as if all the money had been invested that day.')
 
@@ -1180,15 +1238,20 @@ def ticker_cells(cols, item):
         cols[3].markdown(f':{"green" if item.change >= 0 else "red"}[{item.change:+.2%}]')
 
 
-def header_row(widths, labels):
-    for col, label in zip(st.columns(widths), labels):
-        col.markdown(f'**{label}**')
+def header_row(widths, labels, gap='small'):
+    for col, label in zip(st.columns(widths, gap=gap), labels):
+        if label:
+            col.markdown(f'**{label}**')
 
 
 def open_button(col, item, key):
     if col.button('Open', key=key):
-        show_ticker(item.symbol)
-        st.switch_page(PAGES['stock'])
+        open_ticker(item.symbol)
+
+
+def open_ticker(symbol):
+    show_ticker(symbol)
+    st.switch_page(PAGES['stock'])
 
 
 def remove_button(col, customer, item, key, transactions=0, label='Remove'):
@@ -1325,7 +1388,8 @@ def render_transactions(customer):
 
 
 def main():
-    st.set_page_config(page_title='StockAnalyst', page_icon=':chart_with_upwards_trend:', layout='wide')
+    st.set_page_config(page_title='StockAnalyst', page_icon=':chart_with_upwards_trend:', layout='wide',
+                       initial_sidebar_state=SIDEBAR_WIDTH)
     st.html(f'<style>{theme.CSS}</style>')
 
     identity = current_identity()
