@@ -1,6 +1,7 @@
 """Driving adapter: the Streamlit dashboard. Customers sign in with Google (Streamlit's built-in OpenID Connect
 support, configured in .streamlit/secrets.toml), keep their own list of tickers and browse one ticker at a time.
 It only talks to the application services."""
+from collections import Counter
 from datetime import date, datetime
 
 import pandas as pd
@@ -1017,8 +1018,11 @@ def page_tickers():
     area."""
     customer = st.session_state.customer
     customers = services().customers
-    owned = sorted(customers.portfolio(customer), key=lambda item: item.symbol)
-    observed = sorted(customers.observation(customer), key=lambda item: item.symbol)
+    # Read once per page run: both calls work out the splits of every ticker traded.
+    items = sorted(customers.watchlist_items(customer), key=lambda item: item.symbol)
+    owned = [item for item in items if item.owned]
+    observed = [item for item in items if not item.owned]
+    recorded = Counter(t.symbol for t in customers.transactions(customer) if not t.split)
     symbols = [item.symbol for item in owned + observed]
     symbol = st.session_state.get('current_symbol')
     if symbol not in symbols:
@@ -1038,7 +1042,7 @@ def page_tickers():
                 left, right = st.columns([5, 1], vertical_alignment='center', gap='small')
                 ticker_button(left, item, selected=item.symbol == symbol)
                 remove_button(right, customer, item, f'remove_observation_{item.symbol}', label=':material/close:',
-                              transactions=sum(not t.split for t in customers.transactions(customer, item.symbol)))
+                              transactions=recorded[item.symbol])
             if added := add_ticker_form(customer, 'add_observation'):
                 show_ticker(added)
                 st.rerun()
