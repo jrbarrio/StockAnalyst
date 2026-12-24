@@ -36,7 +36,7 @@ class TickerService:
         return self.repository.last_price_date(symbol)
 
     def daily_closes(self, symbol):
-        return self.repository.prices(symbol)['close']
+        return self.repository.closes(symbol)
 
     def close_on(self, symbol, day):
         """Closing price actually quoted on `day` (not adjusted for later splits), or the last one before it;
@@ -74,8 +74,7 @@ class TickerService:
         return next_dividend(info.dividend_stats if info else None, self.dividends(symbol), self.clock().date())
 
     def splits(self, symbol):
-        splits = self.repository.prices(symbol)['stock_splits']
-        return splits[splits > 0]
+        return self.repository.splits(symbol)
 
     def statement(self, symbol, statement: Statement, frequency: Frequency):
         return self.repository.statement(symbol, Statement(statement), Frequency(frequency))

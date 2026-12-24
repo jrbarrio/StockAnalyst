@@ -1,12 +1,13 @@
 from dataclasses import replace
 from datetime import datetime, timezone
 
+import pandas as pd
 import pytest
 
 from stockanalyst.application.loader import TickerLoader
 from stockanalyst.application.service import TickerService
 from stockanalyst.domain.errors import StorageUnavailable, TickerNotFound
-from tests.fakes import FakeProvider, FakeRepository, snapshot
+from tests.fakes import FakeProvider, FakeRepository, daily_prices, snapshot
 
 NOW = datetime(2026, 9, 27, 12, 0, tzinfo=timezone.utc)
 
@@ -84,6 +85,26 @@ def test_storage_errors_propagate():
     service, _ = make_service(DownRepository())
     with pytest.raises(StorageUnavailable):
         service.last_updated('TEF.MC')
+
+
+def test_daily_closes_and_splits():
+    service, repo = make_service()
+    prices = daily_prices('2026-09-21', '2026-09-25')
+    prices['close'] = [10.0, 11.0, 12.0, 6.0, 7.0]
+    prices.loc['2026-09-24', 'stock_splits'] = 2.0
+    repo.save(snapshot('TEF.MC', prices))
+    closes, splits = service.daily_closes('TEF.MC'), service.splits('TEF.MC')
+    assert closes.tolist() == [10, 11, 12, 6, 7]
+    assert closes.index.equals(prices.index)
+    assert splits.to_dict() == {pd.Timestamp('2026-09-24'): 2.0}  # only the days with a split
+
+
+def test_daily_closes_and_splits_of_a_ticker_that_is_not_stored_are_empty():
+    service, _ = make_service()
+    for series in (service.daily_closes('NOPE'), service.splits('NOPE')):
+        assert series.empty and series.dtype == float
+        assert isinstance(series.index, pd.DatetimeIndex)
+    assert service.close_on('NOPE', NOW.date()) is None
 
 
 def test_price_history_uses_service_clock():

@@ -154,6 +154,24 @@ class PostgresTickerRepository(PostgresAdapter):
         df['date'] = pd.to_datetime(df['date'])
         return df.set_index('date')
 
+    def closes(self, symbol):
+        return self._price_series('close', """
+            SELECT trade_date, close::float8 FROM stock_prices WHERE ticker = %s ORDER BY trade_date
+        """, symbol)
+
+    def splits(self, symbol):
+        return self._price_series('stock_splits', """
+            SELECT trade_date, stock_splits::float8 FROM stock_prices
+            WHERE ticker = %s AND stock_splits > 0 ORDER BY trade_date
+        """, symbol)
+
+    def _price_series(self, name, sql, symbol):
+        """The same series as prices()[name]. `sql` selects the date and the value."""
+        df = self._query_df(sql, (symbol,))
+        df.columns = ['date', name]
+        df['date'] = pd.to_datetime(df['date'])
+        return df.set_index('date')[name].astype(float)
+
     def dividends(self, symbol):
         rows = self._query('SELECT ex_date, amount::float8 FROM dividends WHERE ticker = %s ORDER BY ex_date',
                            (symbol,))

@@ -34,6 +34,12 @@ class TickerRepository(Protocol):
     def prices(self, symbol: str) -> pd.DataFrame:
         """Daily prices, oldest first (see models.PRICE_COLUMNS)."""
 
+    def closes(self, symbol: str) -> pd.Series:
+        """Daily closing price by date, oldest first: the `close` column of prices(), without reading the rest."""
+
+    def splits(self, symbol: str) -> pd.Series:
+        """Split ratio by date, oldest first: the `stock_splits` column of prices(), only on days with a split."""
+
     def dividends(self, symbol: str) -> pd.Series:
         """Dividend per share indexed by ex-dividend date, oldest first."""
 

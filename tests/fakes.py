@@ -56,6 +56,16 @@ class FakeRepository:
         return snapshot.prices.index[-1].date() if snapshot is not None and not snapshot.prices.empty else None
 
     def prices(self, symbol):
+        return self._prices(symbol)
+
+    def closes(self, symbol):
+        return self._prices(symbol)['close']
+
+    def splits(self, symbol):
+        splits = self._prices(symbol)['stock_splits']
+        return splits[splits > 0]
+
+    def _prices(self, symbol):  # separate, so that a test can make only prices() fail
         if symbol not in self.saved:  # like the database: no rows
             return pd.DataFrame(columns=PRICE_COLUMNS, index=pd.DatetimeIndex([]), dtype=float)
         return self.saved[symbol].prices

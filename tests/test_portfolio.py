@@ -286,6 +286,20 @@ def test_history_values_everything_in_the_base_currency(services):
     assert history.growth.last_12_months is None                     # less than a year of history
 
 
+def test_history_does_not_read_full_prices(services, monkeypatch):
+    """Reading every price column of every stock made the portfolio slow: closes and splits are enough."""
+    customers, portfolio = services
+    ana = customers.sign_in(VerifiedIdentity('google', 'sub-ana', 'ana@example.com'))
+    customers.record(ana, 'TEF.MC', BUY, 100, date(2026, 9, 1), 4)
+    customers.record(ana, 'AAPL', BUY, 2, date(2026, 9, 1), 300)
+
+    def full_read(symbol):
+        raise AssertionError(f'read the full prices of {symbol}')
+
+    monkeypatch.setattr(customers.tickers.repository, 'prices', full_read)
+    assert portfolio.history(ana, '1mo').current_value == 700
+
+
 def test_no_transactions_no_history(services):
     customers, portfolio = services
     ana = customers.sign_in(VerifiedIdentity('google', 'sub-ana', 'ana@example.com'))
