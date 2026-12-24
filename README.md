@@ -36,5 +36,5 @@ If Docker's normal networking works on your machine, delete `docker-compose.over
 ## Documentation
 
 - [Setup, operation, backups and troubleshooting](docs/TECH_STACK.md)
-- [Specifications](docs/spec/README.md) and [known gaps](docs/spec/known-gaps.md)
+- [Specifications](docs/spec/spec.md) and [known gaps](docs/spec/known-gaps.md)
 - [Architecture diagrams](docs/architecture/README.md)

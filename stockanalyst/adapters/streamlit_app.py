@@ -88,9 +88,12 @@ def load(query, symbol, *args):
 
 
 def safe(query, symbol, *args):
-    """load() that returns None instead of raising, so one missing section doesn't break the page."""
+    """load() that returns None instead of raising, so one missing section doesn't break the page. Without a database
+    it does raise: every section would wait for a connection before failing."""
     try:
         return load(query, symbol, *args)
+    except StorageUnavailable:
+        raise
     except Exception as e:
         st.caption(f'Not available ({type(e).__name__})')
         return None

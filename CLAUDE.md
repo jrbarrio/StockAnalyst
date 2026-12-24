@@ -27,7 +27,7 @@ The app and loader read `DATABASE_URL` from the environment, not `.env`, which o
 
 ## Specifications
 
-`docs/spec/` describes the current behaviour as rules with ids (`TX-03`, `SPL-02`, `ARC-01`); start at `docs/spec/README.md`. Read the relevant spec before changing behaviour and update the rule in the same change. Don't reuse the id of a removed rule. `docs/spec/known-gaps.md` lists known defects (`GAP-xx`), so check there before treating odd behaviour as new. `docs/architecture/` has C4 diagrams and `docs/TECH_STACK.md` covers setup, operation and troubleshooting.
+`docs/spec/` describes the current behaviour as rules with ids (`TX-03`, `SPL-02`, `ARC-01`); start at `docs/spec/spec.md`. Read the relevant spec before changing behaviour and update the rule in the same change. Don't reuse the id of a removed rule. `docs/spec/known-gaps.md` lists known defects (`GAP-xx`), so check there before treating odd behaviour as new. `docs/architecture/` has C4 diagrams and `docs/TECH_STACK.md` covers setup, operation and troubleshooting.
 
 ## Architecture
 

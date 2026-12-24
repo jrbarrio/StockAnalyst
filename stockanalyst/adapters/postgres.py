@@ -6,6 +6,8 @@ import psycopg
 
 from stockanalyst.domain.errors import StorageUnavailable
 
+DIAGNOSE_TIMEOUT = 2  # seconds to find out why the pool could not connect
+
 
 class PostgresAdapter:
     def __init__(self, pool):
@@ -19,8 +21,17 @@ class PostgresAdapter:
             try:
                 conn = stack.enter_context(self.pool.connection())
             except psycopg.OperationalError as e:  # PoolTimeout is one
-                raise StorageUnavailable(str(e)) from e
+                raise StorageUnavailable(self._failure_reason() or str(e)) from e
             yield conn
+
+    def _failure_reason(self):
+        """Why connecting fails, e.g. 'database "x" does not exist': the pool only says that it timed out and logs the
+        reason. None if connecting works, so the pool was just busy or the database has come back."""
+        try:
+            psycopg.connect(self.pool.conninfo, connect_timeout=DIAGNOSE_TIMEOUT).close()
+        except psycopg.Error as e:
+            return str(e)
+        return None
 
     def _query(self, sql, params=()):
         with self._connect() as conn:
