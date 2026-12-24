@@ -1,0 +1,56 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+StockAnalyst is a Streamlit app where investors sign in with Google, follow tickers, record purchases and sales, and see portfolio value, dividends and screening alerts. Market data comes from Yahoo Finance and is stored in Postgres.
+
+## Commands
+
+Run everything from the project root, with `uv` (Python 3.14+). There is no linter, type checker or CI.
+
+```bash
+uv sync                          # install dependencies
+make db-up                       # start Postgres (Docker); needed by the app and the loader
+make app                         # http://localhost:8501; needs .streamlit/secrets.toml (see the .example)
+make load                        # refresh every followed ticker and the exchange rates they need
+make load TICKERS="TEF.MC"       # only these, without exchange rates
+make db-schema                   # apply db/init/*.sql to the existing database (keeps data)
+make db-psql                     # SQL shell
+
+make test                        # all tests; needs neither database nor network
+uv run pytest tests/test_portfolio.py::test_overselling_is_an_error   # a single test
+```
+
+`make db-reset` deletes all data. Market data can be downloaded again; customers' transactions and dividend choices can't.
+
+The app and loader read `DATABASE_URL` from the environment, not `.env`, which only configures the Postgres container.
+
+## Specifications
+
+`docs/spec/` describes the current behaviour as rules with ids (`TX-03`, `SPL-02`, `ARC-01`); start at `docs/spec/README.md`. Read the relevant spec before changing behaviour and update the rule in the same change. Don't reuse the id of a removed rule. `docs/spec/known-gaps.md` lists known defects (`GAP-xx`), so check there before treating odd behaviour as new. `docs/architecture/` has C4 diagrams and `docs/TECH_STACK.md` covers setup, operation and troubleshooting.
+
+## Architecture
+
+Hexagonal: `domain/` (pure logic) ← `application/` (use cases and `ports.py` Protocols) ← `adapters/` (Streamlit, loader CLI, Postgres, yfinance), wired only in `bootstrap.py`. `app.py` and `update_db.py` are thin entry points. `tests/test_architecture.py` fails if domain or application import adapters, `bootstrap`, streamlit, psycopg, yfinance or plotly; pandas, NumPy and TA-Lib are allowed.
+
+- `TickerService` only reads stored data. `TickerLoader` is the only user of the market data provider. The app downloads only when a customer adds a ticker that isn't stored (`CustomerService.watch` → `TickerLoader.load_new`); refreshing is the loader CLI's job.
+- `PortfolioService` builds on `CustomerService` and `TickerService`; the calculations are in `domain/portfolio.py`.
+- The UI (`adapters/streamlit_app.py`) talks only to the services. Ticker queries go through `load('<TickerService method>', symbol, ...)`, cached for 15 minutes, so anything that changes data must clear that cache. The loader is a separate process and can't clear it.
+- Services take a `clock`, so tests can fix "today". Tests use the in-memory adapters in `tests/fakes.py`: a change to a port may need the fakes updated too. The UI, Postgres and yfinance adapters have almost no automated tests.
+
+### Portfolio accounting
+
+These rules span several modules and are easy to break:
+
+- Holdings are derived entirely from transactions. Use `CustomerService.transactions()`, which adds split shares, rather than the repository's raw rows. Split transactions are derived on read, never stored, and have no id.
+- Yahoo's prices and dividends are split-adjusted, but customers record the shares and prices they actually had. Apply `portfolio.unadjust` to historical prices and dividends before combining them with shares held.
+- Scrip dividends are shares received instead of cash: they count as holdings with zero cost and not as money invested. They are either recorded as such or matched to a dividend by date and amount.
+- Transactions are in the ticker's quote currency, which may be a minor unit such as pence (`GBp`, see `MINOR_UNITS`). Portfolio totals are in `BASE_CURRENCY` (EUR), using exchange rates stored as ordinary tickers (`USDEUR=X`).
+- The portfolio is valued on the latest date for which every stock held has a price, not today.
+- Dividend yields are percentages (4.35 = 4.35%); payout ratio, margins, returns and growth are fractions.
+
+### Database
+
+Plain SQL through psycopg, with no ORM or migration tool. `db/init/*.sql` runs in order when the database is created, and `make db-schema` runs all of it again to upgrade an existing one, so every script must be idempotent (`IF NOT EXISTS`, drop and re-add constraints). Put schema changes in a new numbered file.
+
+To add a company info field, change three places: the `Section` dataclass in `domain/models.py`, `INFO_KEYS` in `adapters/yfinance_provider.py`, and a column of the same name in the section's table (`SECTION_TABLES` in `adapters/postgres_repository.py`), whose SQL is generated from the dataclass fields.
