@@ -1,0 +1,51 @@
+# Architecture
+
+A single Python process (Streamlit) and a loader command, both over one Postgres database. Hexagonal: the core knows
+nothing about Streamlit, Postgres or Yahoo Finance.
+
+```
+Streamlit UI ─┐                                   ┌─ Postgres repositories ── Postgres
+              ├─► application services ─► ports ──┤
+Loader CLI ───┘            │                      └─ yfinance provider ────── Yahoo Finance
+                           ▼
+                        domain
+```
+
+| Layer | Folder | Contents |
+|---|---|---|
+| Domain | `stockanalyst/domain/` | Models and calculations, no I/O |
+| Application | `stockanalyst/application/` | Use cases and the ports they need |
+| Adapters | `stockanalyst/adapters/` | Streamlit UI, loader CLI, Postgres, yfinance |
+| Composition | `stockanalyst/bootstrap.py` | The only place that chooses the adapters |
+
+- **ARC-01** Domain and application must not import adapters, `bootstrap`, Streamlit, psycopg, yfinance or Plotly.
+  `tests/test_architecture.py` enforces it. pandas, NumPy and TA-Lib are allowed.
+- **ARC-02** The UI talks only to the services.
+
+## Services
+
+| Service | Responsibility |
+|---|---|
+| `TickerService` | Reads stored market data; never downloads |
+| `CustomerService` | Sign-in, followed tickers, transactions, dividend choices, alerts |
+| `PortfolioService` | Valuation, dividends earned, projection |
+| `TickerLoader` | The only one that uses the market data provider |
+
+## Ports
+
+| Port | Implementation |
+|---|---|
+| `MarketDataProvider` | `YFinanceProvider` |
+| `TickerRepository` | `PostgresTickerRepository` |
+| `CustomerRepository` | `PostgresCustomerRepository` |
+
+## Behaviour across features
+
+- **ARC-03** Ticker detail queries are cached for 15 minutes. Adding a ticker or recording a transaction clears the cache;
+  the loader, a separate process, doesn't, so refreshed data can take up to 15 minutes to appear there. Portfolio and
+  alerts are computed on every page run.
+- **ARC-04** If the database can't be reached, the page says so and suggests `make db-up`.
+- **ARC-05** Each repository call opens its own connection, committing on success and rolling back on error.
+- **ARC-06** Services take "today" from a clock that tests can replace. By default it is in UTC.
+- **ARC-07** The core is tested with in-memory adapters (`tests/fakes.py`). The UI and the Postgres and yfinance
+  adapters have almost no automated tests.

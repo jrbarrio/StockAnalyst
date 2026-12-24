@@ -1,0 +1,48 @@
+# Dividends received
+
+The Dividends tab of My portfolio. Customers don't enter cash dividends: they are derived from the shares held and
+Yahoo's dividend history.
+
+## Dividends earned
+
+- **DIV-01** A dividend is earned on the shares held at the close of the day before its ex-dividend date.
+- **DIV-02** Amount = shares × dividend per share as actually paid (split adjustment undone), converted at the rate of the
+  ex-dividend date.
+- **DIV-03** Amounts are gross, before withholding tax, and dated on the ex-dividend date rather than the payment date.
+
+## Cash or scrip
+
+- **DIV-04** Each payment is either cash or scrip. The first rule that applies decides:
+
+| Order | Source | Result |
+|---|---|---|
+| 1 | A Scrip dividend transaction matches it (DIV-05) | Scrip |
+| 2 | The customer chose how it was received | Their choice |
+| 3 | A purchase looks like its scrip shares (DIV-06) | Scrip, suggested |
+| 4 | None of these | Cash |
+
+- **DIV-05** A Scrip dividend transaction marks the nearest dividend earned on that stock whose ex-dividend date is from
+  15 days after the transaction to 60 days before it.
+- **DIV-06** A normal purchase in that same window, for 0.5 to 1.5 times the dividend's amount, suggests that the nearest
+  such dividend was taken as shares. Company equity purchases never suggest it.
+- **DIV-07** The customer can change "Received as" for any payment in the Dividend history, except those of rule 1: for
+  these, the scrip transaction has to be deleted.
+- **DIV-08** Only cash dividends count as dividends collected. Scrip dividends count as the shares received, so nothing is
+  counted twice.
+
+## Shares received for scrip dividends
+
+- **DIV-09** Shares recorded as a Scrip dividend are free: they aren't money invested and add no cost.
+- **DIV-10** So is any other purchase of the same stock in the DIV-05 window of a scrip payment, if it is worth at most
+  1.5 times that dividend. See [GAP-02](../known-gaps.md).
+
+## What the tab shows
+
+- **DIV-11** Figures: dividends collected, last 12 months, yield on the current value, worth of the scrip dividends.
+- **DIV-12** A chart of all dividends received per year, by stock (scrip hatched) or as totals split into cash and scrip.
+- **DIV-13** Dividend history, oldest first, for all tickers or one: ex-dividend date, ticker, shares, dividend per
+  share, amount and how it was received, with totals and the number of suggested scrip payments to check.
+- **DIV-14** The [projection of future dividends](future-dividends.md).
+
+Code: `domain/portfolio.py` (`dividend_payments`, `recorded_scrip`, `suggest_scrip`, `scrip_purchases`),
+`application/portfolio.py`. Tests: `tests/test_portfolio.py`.

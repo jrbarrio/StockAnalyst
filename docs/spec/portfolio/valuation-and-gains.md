@@ -1,0 +1,79 @@
+# Valuation and gains
+
+The Value tab of My portfolio. All totals are in the base currency (EUR).
+
+## Position in one stock
+
+- **POS-01** Average-cost method: a purchase adds its amount to the cost; a sale removes shares at the average cost.
+- **POS-02** Realized gain of a sale = `shares × (sale price - average cost)`.
+- **POS-03** Selling everything resets the cost: a later purchase starts from zero.
+- **POS-04** Scrip shares have no cost, so they lower the average cost.
+
+## Currency
+
+- **CUR-01** Holdings are converted with Yahoo's daily rates (`USDEUR=X`), using the rate of each day or the last known
+  one before it. Before the first known rate, the first one is used.
+- **CUR-02** Purchases and sales convert at the rate of their date, dividends at the rate of the ex-dividend date.
+- **CUR-03** Quotes in minor units (`GBp`, `GBX`, `ZAc`, `ILA`) are divided by 100.
+- **CUR-04** A ticker with no known currency is treated as quoted in EUR.
+
+## Valuation date
+
+- **VAL-01** Everything is valued on the latest date on which **every** stock held has a price, so no stock is valued at
+  an older price than the others. The page shows this date and names the stocks holding it back when others have newer
+  prices.
+- **VAL-02** Transactions after that date count on it, so a purchase recorded today shows up at once.
+- **VAL-03** The value on each day is shares held that day × that day's price × that day's rate. Prices and rates carry
+  over days without trading.
+
+## Figures
+
+- **GAIN-01** With `value` on the valuation date and dividends meaning cash dividends:
+
+| Figure | Definition |
+|---|---|
+| Value | Sum of the holdings |
+| Day change | Shares × (price - previous close) × rate, summed; % of the previous day's value |
+| Net invested | Purchases - sales |
+| Total gain | Value + dividends collected - net invested; % of net invested |
+| Gain (period) | Change in value - net purchases in the period + dividends in the period |
+| Gain % (period) | That gain / (value at the start + net purchases in the period, if positive) |
+| Dividends (period) | Cash dividends after the period's first day, up to its last |
+| Dividend yield | Dividends of the last 12 months / value |
+
+- **GAIN-02** Total gain has four parts, shown in its help text:
+  1. Current value of the scrip shares
+  2. Current value of the purchased shares minus their cost
+  3. Cash dividends collected
+  4. Gains on shares sold
+- **GAIN-03** Part 4 is the total minus the other three, so it also absorbs any difference between them.
+- **GAIN-04** Growth rates are defined in [Growth rates](growth-rates.md).
+
+## Charts
+
+- **VAL-04** Periods are those of the [ticker chart](../tickers/ticker-details.md#chart), counted back from the valuation
+  date. 10Y and Max use weekly points.
+- **VAL-05** Views:
+
+| View | Shows |
+|---|---|
+| Total value | Value, value plus dividends, net invested, dividends collected |
+| By stock | The same, with the value stacked by stock |
+| Gain | Value + dividends - net invested; green above 0, red below |
+
+- **VAL-06** With fewer than 3 days of history, points are drawn and a message suggests recording the real purchase
+  dates.
+- **VAL-07** A donut shows each holding's share of the value. Each stock keeps its colour in every chart.
+
+## Holdings table
+
+- **VAL-08** Largest first: ticker, name, shares, average cost and price (ticker's currency), purchase value and value
+  (EUR), weight, cash dividends, scrip shares, gain, day change, return over the period, and a button that opens the
+  ticker.
+- **VAL-09** The Gain column is price / average cost - 1 in the ticker's currency: it leaves out currency changes and
+  dividends.
+
+If there are no transactions, the page explains how to record the first one.
+
+Code: `application/portfolio.py` (`history`), `domain/portfolio.py` (`PortfolioHistory`, `Holding`).
+Tests: `tests/test_portfolio.py`.
