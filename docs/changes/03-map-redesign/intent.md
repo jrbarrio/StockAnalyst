@@ -1,6 +1,6 @@
 # 03 Map redesign: intent
 
-Status: agreed, 2026-12-24. Not planned yet.
+Status: planned, 2026-12-24. How to do it: [plan](plan.md).
 
 Redesign My portfolio, My tickers and Alerts after mockup C, chosen from three. Open the HTML to try the controls:
 
@@ -110,7 +110,7 @@ browser tests of these rules read the current layout, such as the donut and the 
 
 | Risk | Mitigation |
 |---|---|
-| Streamlit has no treemap or grid like these. Plotly draws treemaps, but whether a click on a tile can open a ticker hasn't been checked | Before planning the rest, try both in a small prototype: Plotly, then a Streamlit custom component |
+| Streamlit has no treemap or grid like these, and Plotly's treemap doesn't report clicks | Draw both with Streamlit custom components, which worked in a prototype (see the plan) |
 | Styling that relies on Streamlit's internal HTML breaks when it is updated | Use the theme settings first, and keep any custom CSS small and in one place |
 | Chart colours are fixed in the code for a light background, in about 20 places | Bring them together, and look at the screenshots of every page and tab |
 | At a glance makes My tickers slower | Use the cached ticker queries, and don't value the portfolio there |
