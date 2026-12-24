@@ -76,8 +76,9 @@ New error codes, whose messages never quote OpenRouter's answer or the key:
 | Code | Status | When |
 |---|---|---|
 | `copilot_not_configured` | 503 | There is no key, or OpenRouter rejects it |
-| `copilot_limit` | 429 | A limit of the key has been reached. Says when to try again, if OpenRouter does |
-| `copilot_rejected` | 422 | The same request would fail again: it is too long, the model can't be used or the question is refused. Added after the last review |
+| `copilot_limit` | 429 | A limit of requests has been reached, or one of spending that ends on a known date. Says when to try again, if OpenRouter does |
+| `copilot_spent` | 503 | There is no credit left, or a spending limit has been reached without a date on which it ends. Added after the reviews |
+| `copilot_rejected` | 422 | The same request would fail again: it is too long or its answer was cut off, the model can't be used, the key isn't allowed to do it, or the question is refused. Added after the reviews |
 | `copilot_unavailable` | 502 | The models are busy, take more than 60 s, or give an answer that is empty or makes no sense |
 
 None of them stops the page. "Try again" repeats only the last request to the model, so a change already made isn't made

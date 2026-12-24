@@ -124,8 +124,9 @@ def read(status, headers, body):
     except ValidationError:
         log.warning('OpenRouter gave an answer with an unexpected shape')
         raise CopilotUnavailable('unexpected answer') from None
-    if choice.error:
-        raise failure(choice.error.code, headers, choice.error.metadata or {})
+    if choice.error or choice.finish_reason == 'error':
+        problem = choice.error or Problem()
+        raise failure(problem.code, headers, problem.metadata or {})
     if choice.message.refusal or choice.finish_reason == 'content_filter':
         raise CopilotRejected('refused')
     if choice.finish_reason == 'length':  # cut off: half an answer could be taken for a whole one

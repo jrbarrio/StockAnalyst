@@ -143,6 +143,7 @@ def spent(source, **extra):
         (answering(502, text='<html>Bad gateway</html>'), CopilotUnavailable),
         (answering(200, {'error': {'code': 'overloaded'}}), CopilotUnavailable),
         (answering(200, {'choices': [{'message': {'content': 'Hal'}, 'error': {'code': 502}}]}), CopilotUnavailable),
+        (answering(200, {'choices': [{'message': {'content': 'Hal'}, 'finish_reason': 'error'}]}), CopilotUnavailable),
         (answering(200, text='not JSON'), CopilotUnavailable),
         (answering(200, text=''), CopilotUnavailable),
         (answering(200, []), CopilotUnavailable),

@@ -123,8 +123,9 @@ async def copilot_limit(request, error):
     if error.until:
         after = error.until + timedelta(minutes=1)  # only the minutes are shown
         return error_response(429, 'copilot_limit', f'{message} Try again after {after:%H:%M} UTC on {after:%d %b %Y}.')
-    advice = 'Add credit or raise the limit in OpenRouter.' if error.spent else 'Try again later.'
-    return error_response(429, 'copilot_limit', f'{message} {advice}')
+    if error.spent:  # waiting doesn't solve it
+        return error_response(503, 'copilot_spent', f'{message} Add credit or raise the limit in OpenRouter.')
+    return error_response(429, 'copilot_limit', f'{message} Try again later.')
 
 
 REJECTIONS = {

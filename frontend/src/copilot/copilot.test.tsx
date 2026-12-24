@@ -134,7 +134,6 @@ test('Stop ends the wait, and what arrives later is ignored', async () => {
 test.each([
   ['copilot_limit', 429, 'The limit has been reached. Try again after 00:01 UTC.'],
   ['copilot_unavailable', 502, 'The AI models are busy.'],
-  ['copilot_not_configured', 503, 'It needs a valid key.'],
   ['internal', 500, 'Something went wrong.'],
 ])('after the error %s, Try again repeats only the last request', async (code, status, message) => {
   const {ask, asked, used, user, log} = await openCopilot([
@@ -178,8 +177,12 @@ test('data cut off halfway is an outage, not an absence of data', async () => {
   expect(asked()).toHaveLength(1);
 });
 
-test('a request that would be rejected again has no Try again, and another question can be asked', async () => {
-  const rejected = new Failure(422, {code: 'copilot_rejected', message: 'This is too long.'});
+test.each([
+  ['copilot_rejected', 422],
+  ['copilot_spent', 503],
+  ['copilot_not_configured', 503],
+])('after the error %s there is no Try again, and another question can be asked', async (code, status) => {
+  const rejected = new Failure(status, {code, message: 'This is too long.'});
   const {ask, asked, log} = await openCopilot([step({tool: 'get_alerts'}), rejected, answer('Here it is.')]);
   await ask('Everything');
   expect(await within(log).findByRole('alert')).toHaveTextContent('This is too long.');

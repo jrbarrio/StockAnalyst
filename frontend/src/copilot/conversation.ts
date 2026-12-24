@@ -28,6 +28,8 @@ export interface State {
   canRetry: boolean; // the last request to the model, which failed
 }
 
+// The same request would fail again, at least until the owner solves it.
+const LASTING = ['copilot_rejected', 'copilot_spent', 'copilot_not_configured'];
 const MOST_STEPS = 8; // requests to the model for a question
 const LONGEST_PAST = 60_000; // characters of earlier questions and answers
 const LONGEST_PENDING = 230_000; // the last question and what was looked up for it
@@ -101,8 +103,8 @@ export class Conversation {
     } catch (error) {
       if (signal.aborted) return;
       const text = error instanceof ApiError ? error.message : 'Something went wrong.';
-      const rejected = error instanceof ApiError && error.code === 'copilot_rejected'; // it would be again
-      this.end({kind: 'problem', text}, this.asking && !rejected);
+      const lasting = error instanceof ApiError && LASTING.includes(error.code);
+      this.end({kind: 'problem', text}, this.asking && !lasting);
     }
   }
 

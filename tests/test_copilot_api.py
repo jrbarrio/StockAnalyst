@@ -112,7 +112,12 @@ def test_the_longest_texts_are_accepted(sign_in):
         (CopilotNotConfigured('SECRET'), (503, 'copilot_not_configured'), 'OPENROUTER_API_KEY'),
         (CopilotLimitReached(), (429, 'copilot_limit'), 'Try again later'),
         (CopilotLimitReached(datetime(2026, 12, 25, tzinfo=UTC)), (429, 'copilot_limit'), '00:01 UTC on 25 Dec 2026'),
-        (CopilotLimitReached(spent=True), (429, 'copilot_limit'), 'Add credit or raise the limit'),
+        (CopilotLimitReached(spent=True), (503, 'copilot_spent'), 'Add credit or raise the limit'),
+        (
+            CopilotLimitReached(datetime(2026, 12, 25, tzinfo=UTC), spent=True),
+            (429, 'copilot_limit'),
+            '00:01 UTC on 25 Dec 2026',
+        ),
         (CopilotRejected('too_long'), (422, 'copilot_rejected'), 'simpler'),
         (CopilotRejected('model'), (422, 'copilot_rejected'), 'OPENROUTER_MODEL'),
         (CopilotRejected('not_allowed'), (422, 'copilot_rejected'), 'Check the key'),
@@ -126,6 +131,15 @@ def test_errors(services, sign_in, error, expected, message):
     response = sign_in().post('/api/copilot', json=asked())
     assert code(response) == expected
     assert message in response.json()['message'] and 'SECRET' not in response.text
+
+
+@pytest.mark.parametrize('has_key', [True, False])
+def test_the_log_says_at_the_start_that_there_is_no_key(app, services, caplog, has_key):
+    if not has_key:
+        services.copilot.model = None
+    with browser(app):
+        pass
+    assert ('OPENROUTER_API_KEY' in caplog.text) == (not has_key)
 
 
 def test_the_session_says_whether_there_is_a_key(services, sign_in):
