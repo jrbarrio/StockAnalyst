@@ -11,11 +11,11 @@ the intent and plan of each one.
 | 02 Database backups and local access | Implemented | Merged into `main` | [intent](changes/02-db-backups/intent.md), [plan](changes/02-db-backups/plan.md) |
 | 03 Map redesign | Implemented, one check not done | Merged into `main` | [intent](changes/03-map-redesign/intent.md), [plan](changes/03-map-redesign/plan.md) |
 | 04 React frontend | Implemented | Merged into `main` | [intent](changes/04-react-frontend/intent.md), [plan](changes/04-react-frontend/plan.md) |
-| 05 Copilot | Plan written, not started | `copilot` | [intent](changes/05-copilot/intent.md), [plan](changes/05-copilot/plan.md) |
+| 05 Copilot | In progress | `copilot` | [intent](changes/05-copilot/intent.md), [plan](changes/05-copilot/plan.md) |
 
 ## Pending
 
-Change 05: the owner's [three confirmations](changes/05-copilot/plan.md#for-the-owner-to-confirm), then its five steps. The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
+Change 05: its [plan](changes/05-copilot/plan.md) says which steps are done. The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
 
 Known defects are in [known gaps](spec/known-gaps.md).
 

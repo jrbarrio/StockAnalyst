@@ -35,7 +35,7 @@ npm run format                   # fix the formatting
 
 `make db-reset` deletes all data, after a backup unless `SKIP_BACKUP=1`. Market data can be downloaded again; customers' transactions and dividend choices can't.
 
-The app and loader read `DATABASE_URL` from the environment, not `.env`, which only configures the Postgres container.
+The app and loader read `DATABASE_URL` from the environment. `.env` configures the Postgres container and the Copilot (`OPENROUTER_API_KEY`, `OPENROUTER_MODEL`): `make app` loads all of it, the loader none.
 
 ## Specifications
 
@@ -45,7 +45,7 @@ Code follows `docs/STANDARDS.md`; changes are reviewed against `docs/REVIEW.md`.
 
 ## Architecture
 
-Hexagonal: `domain/` (pure logic) ← `application/` (use cases and `ports.py` Protocols) ← `adapters/` (HTTP API, loader CLI, Postgres, yfinance), wired only in `bootstrap.py`. `app.py` and `update_db.py` are thin entry points. `tests/test_architecture.py` fails if domain or application import adapters, `bootstrap`, fastapi, starlette, uvicorn, psycopg or yfinance; pandas, NumPy and TA-Lib are allowed.
+Hexagonal: `domain/` (pure logic) ← `application/` (use cases and `ports.py` Protocols) ← `adapters/` (HTTP API, loader CLI, Postgres, yfinance, OpenRouter), wired only in `bootstrap.py`. `app.py` and `update_db.py` are thin entry points. `tests/test_architecture.py` fails if domain or application import adapters, `bootstrap`, fastapi, starlette, uvicorn, httpx2, psycopg or yfinance; pandas, NumPy and TA-Lib are allowed.
 
 - `TickerService` only reads stored data. `TickerLoader` is the only user of the market data provider. The app downloads only when a customer adds a ticker that isn't stored (`CustomerService.watch` → `TickerLoader.load_new`); refreshing is the loader CLI's job.
 - `PortfolioService` builds on `CustomerService` and `TickerService`; the calculations are in `domain/portfolio.py`.

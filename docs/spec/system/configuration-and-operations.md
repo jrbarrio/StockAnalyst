@@ -9,6 +9,8 @@ Python 3.14 or later with `uv`, Node 22.22 or later, Docker with Compose, and a 
 | Setting | Where | Default |
 |---|---|---|
 | `DATABASE_URL` | Environment of the app and the loader | `postgresql://stockanalyst:stockanalyst@localhost:5432/stockanalyst` |
+| `OPENROUTER_API_KEY` | `.env`, or the environment of the app: the key of the Copilot's language model | None: the Copilot says that it isn't configured |
+| `OPENROUTER_MODEL` | The same | `openrouter/free`, which picks a free model for each request |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | `.env`, read by Docker Compose | `stockanalyst` (all three), `5432` |
 | Google client id and secret, cookie secret | `secrets.toml` | None |
 | `APP_URL` | Environment of the app, and of `make frontend-dev`: the address customers open, and its port | `http://localhost:8501` |
@@ -16,9 +18,11 @@ Python 3.14 or later with `uv`, Node 22.22 or later, Docker with Compose, and a 
 | `BACKUP_DIR` | Environment of the backup commands; an absolute path | `~/backups/stockanalyst` |
 | Base currency | `BASE_CURRENCY` in `stockanalyst/config.py` | `EUR` |
 
-- **OPS-01** `.env` configures only the database container. If you change the user, password, database or port there, set
-  `DATABASE_URL` to match.
-- **OPS-02** `.env` and `secrets.toml` hold secrets and must not be committed. `.gitignore` covers both. The redirect URI
+- **OPS-01** `.env` configures the database container and the Copilot. `make app` loads it into the app's environment if it
+  exists; what is already in the environment wins. The loader doesn't read it. If you change the user, password, database
+  or port there, set `DATABASE_URL` to match, in the environment of both: in `.env` it would only reach the app.
+- **OPS-02** `.env` (the database password and the key of OpenRouter) and `secrets.toml` hold secrets and must not be committed.
+  `.gitignore` covers both. The redirect URI
   isn't a setting: it is `APP_URL` plus `/oauth2callback`.
 
 ## First run

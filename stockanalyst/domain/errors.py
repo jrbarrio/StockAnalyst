@@ -38,3 +38,19 @@ class ExchangeRateNotLoaded(Exception):
 
 class StorageUnavailable(Exception):
     """The repository cannot be reached (e.g. the database is not running)."""
+
+
+class CopilotNotConfigured(Exception):
+    """There is no key for the language model, or it is rejected."""
+
+
+class CopilotLimitReached(Exception):
+    """The key can't make more requests for now."""
+
+    def __init__(self, until=None):
+        super().__init__(f'limit reached until {until or "an unknown time"}')
+        self.until = until  # an aware datetime, or None if not known
+
+
+class CopilotUnavailable(Exception):
+    """The language model doesn't answer, or its answer makes no sense."""

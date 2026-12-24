@@ -1,11 +1,12 @@
 """The real services over in-memory data (see market.py), for the UI tests."""
 
+from stockanalyst.application.copilot import CopilotService
 from stockanalyst.application.customers import CustomerService
 from stockanalyst.application.loader import TickerLoader
 from stockanalyst.application.portfolio import PortfolioService
 from stockanalyst.application.service import TickerService
 from stockanalyst.bootstrap import Services
-from tests.fakes import FakeCustomerRepository, FakeProvider, FakeRepository
+from tests.fakes import FakeChatModel, FakeCustomerRepository, FakeProvider, FakeRepository
 from tests.ui.market import customer_data, downloadable_tickers, stored_tickers
 
 
@@ -31,4 +32,5 @@ def in_memory_services():
     tickers = TickerService(repository)
     loader = TickerLoader(repository, FakeProvider(downloadable_tickers()))
     customers = CustomerService(ScenarioCustomerRepository(), tickers, loader)
-    return Services(tickers, customers, PortfolioService(customers, tickers), loader)
+    copilot = CopilotService(FakeChatModel())
+    return Services(tickers, customers, PortfolioService(customers, tickers), loader, copilot)

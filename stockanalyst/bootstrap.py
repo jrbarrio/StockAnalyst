@@ -6,9 +6,11 @@ from dataclasses import dataclass
 from psycopg_pool import ConnectionPool
 
 from stockanalyst import config
+from stockanalyst.adapters.openrouter import OpenRouter
 from stockanalyst.adapters.postgres_customers import PostgresCustomerRepository
 from stockanalyst.adapters.postgres_repository import PostgresTickerRepository
 from stockanalyst.adapters.yfinance_provider import YFinanceProvider
+from stockanalyst.application.copilot import CopilotService
 from stockanalyst.application.customers import CustomerService
 from stockanalyst.application.loader import TickerLoader
 from stockanalyst.application.portfolio import PortfolioService
@@ -21,6 +23,7 @@ class Services:
     customers: CustomerService
     portfolio: PortfolioService
     loader: TickerLoader
+    copilot: CopilotService
 
 
 def connection_pool():
@@ -48,4 +51,6 @@ def build_services():
     loader = TickerLoader(repository, YFinanceProvider(), base_currency=config.BASE_CURRENCY)
     customers = CustomerService(PostgresCustomerRepository(pool), tickers, loader)
     portfolio = PortfolioService(customers, tickers, base_currency=config.BASE_CURRENCY)
-    return Services(tickers, customers, portfolio, loader)
+    key = config.OPENROUTER_API_KEY
+    copilot = CopilotService(OpenRouter(key, config.OPENROUTER_MODEL) if key else None)
+    return Services(tickers, customers, portfolio, loader, copilot)

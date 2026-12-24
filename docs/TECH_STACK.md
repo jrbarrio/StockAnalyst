@@ -16,6 +16,7 @@ Versions are the ones locked in `uv.lock` and `frontend/package-lock.json` when 
 | React, React Router | 19.3.1, 8.5.5 | Web client |
 | TanStack Query | 5.108.9 | Requests of the client and how long it keeps the answers |
 | Authlib | 1.8.0 | OpenID Connect sign-in. It needs httpx2, and itsdangerous for the session cookie |
+| httpx2 | 2.18.2 | Requests to OpenRouter |
 | Plotly.js | 4.4.0 | Interactive charts of the client |
 | pandas | 3.0.6 | Price series, portfolio calculations and tables |
 | NumPy | 2.5.3 | Numeric work in the technical analysis |
@@ -38,6 +39,7 @@ PostgreSQL runs them when it creates the database, and `make db-schema` applies 
 |---|---|---|
 | Yahoo Finance | Prices, exchange rates, company data, dividends, analyst ratings and news | yfinance, no API key |
 | Google Identity | Customer sign-in | OpenID Connect, needs an OAuth client |
+| OpenRouter | The language model of the Copilot, by default one of its free ones | HTTPS, needs an API key |
 
 ## Development tools
 
@@ -75,7 +77,7 @@ The `stockanalyst` package is hexagonal (ports and adapters):
 
 - `domain/`: models and pure logic, using only pandas, NumPy and TA-Lib
 - `application/`: use cases, and the ports they need as `typing.Protocol` interfaces
-- `adapters/`: the HTTP API, the loader CLI, PostgreSQL and yfinance
+- `adapters/`: the HTTP API, the loader CLI, PostgreSQL, yfinance and OpenRouter
 - `bootstrap.py`: connects the adapters to the use cases
 
 `frontend/` is the React client: `src/api/` asks the API, with types generated from its description, `src/pages/` and
@@ -89,7 +91,7 @@ imports another adapter or `bootstrap.py`.
 
 | Where | Sets |
 |---|---|
-| `.env` | PostgreSQL user, password, database and port for Docker Compose |
+| `.env` | PostgreSQL user, password, database and port for Docker Compose; `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` for the Copilot |
 | `DATABASE_URL` environment variable | Database the app and loader connect to. Defaults to the local one |
 | `secrets.toml` | Google OAuth client and cookie secret |
 | `APP_URL` environment variable | Address and port of the app. Defaults to `http://localhost:8501` |
@@ -97,7 +99,9 @@ imports another adapter or `bootstrap.py`.
 | `BACKUP_DIR` environment variable | Folder for database backups, as an absolute path. Defaults to `~/backups/stockanalyst` |
 | `stockanalyst/config.py` | Base currency, EUR |
 
-The app and loader do not read `.env`. If you change the PostgreSQL settings there, set `DATABASE_URL` to match.
+`make app` loads `.env` into the app's environment, and what is already there wins. The loader does not read it. If you
+change the PostgreSQL settings there, set `DATABASE_URL` to match, in the environment of both: a `DATABASE_URL` in `.env`
+would apply to the app but not to the loader.
 
 `.env` and `secrets.toml` are not committed. Each has an `.example` file to copy.
 
@@ -140,6 +144,10 @@ project root.
 
    Follow the steps at the top of that file to create the OAuth client, then fill in the client ID, client secret and
    cookie secret.
+
+4. If you want the Copilot, create a key at <https://openrouter.ai/settings/keys> and put it in `.env` as
+   `OPENROUTER_API_KEY`. A key without credits allows about 50 free requests a day, and each question takes several. The
+   questions, and the portfolio data needed to answer them, go to OpenRouter and the provider it chooses.
 
 ### Start and stop
 

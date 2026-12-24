@@ -12,6 +12,7 @@ FORBIDDEN = {
     'fastapi',
     'starlette',
     'uvicorn',
+    'httpx2',
     'psycopg',
     'yfinance',
 }

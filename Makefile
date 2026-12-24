@@ -34,8 +34,9 @@ frontend/node_modules/.package-lock.json: frontend/package-lock.json
 frontend/dist/index.html: frontend/node_modules/.package-lock.json frontend/index.html frontend/vite.config.ts $(shell find frontend/src -type f)
 	cd frontend && npm run build
 
+# What is already in the environment wins over .env.
 app: frontend/dist/index.html
-	uv run python app.py
+	uv run $(if $(wildcard .env),--env-file .env) python app.py
 
 frontend-dev: frontend/node_modules/.package-lock.json
 	cd frontend && npm run dev

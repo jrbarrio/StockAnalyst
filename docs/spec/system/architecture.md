@@ -1,14 +1,14 @@
 # Architecture
 
-A web app and a loader command, both over one Postgres database. Hexagonal: the core knows nothing about the web, Postgres
-or Yahoo Finance.
+A web app and a loader command, both over one Postgres database. Hexagonal: the core knows nothing about the web, Postgres,
+Yahoo Finance or OpenRouter.
 
 The web app is an HTTP API with a React client in the browser. One process serves both.
 
 ```
 React client ─► HTTP API ─┐                                  ┌─ Postgres repositories ── Postgres
-                          ├─► application services ─► ports ─┤
-              Loader CLI ─┘            │                     └─ yfinance provider ────── Yahoo Finance
+                          ├─► application services ─► ports ─┼─ yfinance provider ────── Yahoo Finance
+              Loader CLI ─┘            │                     └─ OpenRouter adapter ───── OpenRouter
                                        ▼
                                     domain
 ```
@@ -17,12 +17,12 @@ React client ─► HTTP API ─┐                                  ┌─ Post
 |---|---|---|
 | Domain | `stockanalyst/domain/` | Models and calculations, no I/O |
 | Application | `stockanalyst/application/` | Use cases and the ports they need |
-| Adapters | `stockanalyst/adapters/` | HTTP API (`api/`), loader CLI, Postgres, yfinance |
+| Adapters | `stockanalyst/adapters/` | HTTP API (`api/`), loader CLI, Postgres, yfinance, OpenRouter |
 | Composition | `stockanalyst/bootstrap.py` | The only place that chooses the adapters |
 | Client | `frontend/` | The React client of the API, in TypeScript. No calculations: only formats and draws |
 
-- **ARC-01** Domain and application must not import adapters, `bootstrap`, FastAPI, Starlette, uvicorn, psycopg or
-  yfinance. pandas, NumPy and TA-Lib are allowed. The API must not import other adapters or `bootstrap`.
+- **ARC-01** Domain and application must not import adapters, `bootstrap`, FastAPI, Starlette, uvicorn, httpx2,
+  psycopg or yfinance. pandas, NumPy and TA-Lib are allowed. The API must not import other adapters or `bootstrap`.
   `tests/test_architecture.py` enforces both.
 - **ARC-02** The API talks only to the services, and the React client only to the API.
 
@@ -34,6 +34,7 @@ React client ─► HTTP API ─┐                                  ┌─ Post
 | `CustomerService` | Sign-in, followed tickers, transactions, dividend choices, alerts |
 | `PortfolioService` | Valuation, dividends earned, projection |
 | `TickerLoader` | The only one that uses the market data provider |
+| `CopilotService` | The next step of a conversation with the Copilot; the only one that uses the language model |
 
 ## Ports
 
@@ -42,6 +43,7 @@ React client ─► HTTP API ─┐                                  ┌─ Post
 | `MarketDataProvider` | `YFinanceProvider` |
 | `TickerRepository` | `PostgresTickerRepository` |
 | `CustomerRepository` | `PostgresCustomerRepository` |
+| `ChatModel` | `OpenRouter` |
 
 ## Behaviour across features
 

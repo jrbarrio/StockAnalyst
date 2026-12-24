@@ -4,12 +4,12 @@ Implements the [intent](intent.md). There are five steps, each in its own commit
 which nothing uses yet; the third gives a Copilot that only reads; the fourth lets it make changes. Each step updates its
 specs first, and ends with `npm run check` passing.
 
-Not started.
+Started on 2026-12-24.
 
 ## Before starting
 
-Checked on 2026-12-24, against the code, the sample data of the UI tests and OpenRouter's public documentation. Nothing
-has been tried with a real key yet: that is the first task of step 1.
+Checked on 2026-12-24, against the code, the sample data of the UI tests and OpenRouter's public documentation. Step 1
+checked with a real key what the documentation doesn't settle.
 
 | Fact | Consequence |
 |---|---|
@@ -142,16 +142,20 @@ What protects the data is the confirmation and the short list of tools, not the 
 
 ## Step 1: the model
 
-- [ ] The owner puts `OPENROUTER_API_KEY` in `.env`, which Claude Code can neither read nor change.
-- [ ] Before writing the adapter, a throwaway script outside the repository checks with the key, and invented data, what
+- [x] The owner puts `OPENROUTER_API_KEY` in `.env`, which Claude Code can neither read nor change.
+- [x] Before writing the adapter, a throwaway script outside the repository checks with the key, and invented data, what
       the documentation doesn't settle: that `openrouter/free` calls tools, accepts `require_parameters`, and accepts a
       conversation begun by another model. If tools don't work well enough, stop and decide the default model with the owner.
-- [ ] `ChatModel` in `ports.py`, `application/copilot.py` and `adapters/openrouter.py`, wired in `bootstrap.py`.
-- [ ] `config.py`: `OPENROUTER_API_KEY`, and `OPENROUTER_MODEL`, by default `openrouter/free`.
-- [ ] `Makefile`: `make app` loads `.env` if it exists. `.env.example`: the two settings, without a value for the key.
-- [ ] The request has no customer's name, email or number, and no headers that identify the app.
-- [ ] Tests with `MockTransport`: text, tools, each error of the table, an error with status 200, an empty answer, one that
+- [x] `ChatModel` in `ports.py`, `application/copilot.py` and `adapters/openrouter.py`, wired in `bootstrap.py`.
+- [x] `config.py`: `OPENROUTER_API_KEY`, and `OPENROUTER_MODEL`, by default `openrouter/free`.
+- [x] `Makefile`: `make app` loads `.env` if it exists. `.env.example`: the two settings, without a value for the key.
+- [x] The request has no customer's name, email or number, and no headers that identify the app.
+- [x] Tests with `MockTransport`: text, tools, each error of the table, an error with status 200, an empty answer, one that
       isn't JSON, one with an unexpected shape, and a timeout. Neither the messages nor the log contain the key.
+
+Checked on 2026-12-24 with 6 requests: `openrouter/free` called the right tool 3 times out of 3, accepted
+`require_parameters`, and 3 times out of 3 continued a conversation begun by another model. Three different models
+answered, in 2 to 18 s.
 
 Check: the tests pass without a key and without network.
 
@@ -212,11 +216,11 @@ Check: the six success criteria.
 
 With the step that changes it:
 
-- [ ] Step 1: `system/configuration-and-operations.md`: the two settings, **OPS-01** (`.env` also configures the Copilot,
+- [x] Step 1: `system/configuration-and-operations.md`: the two settings, **OPS-01** (`.env` also configures the Copilot,
       and `make app` loads it) and **OPS-02**. The same in `docs/TECH_STACK.md` and `CLAUDE.md`, which say that the app
       doesn't read it. As everything in the file is loaded, a `DATABASE_URL` there would now apply to the app, but not to
       the loader: say so.
-- [ ] Step 1: `system/architecture.md`: the new port and service, and **ARC-01** and `tests/test_architecture.py`, which
+- [x] Step 1: `system/architecture.md`: the new port and service, and **ARC-01** and `tests/test_architecture.py`, which
       forbid `httpx2` in the core.
 - [ ] Step 2: a new area, `docs/spec/copilot/copilot.md`, with **COP** rules, and its line in `spec.md`. Each step adds the
       rules it implements: what it can do and can't, confirmation, what is sent and what never is, untrusted text, limits
@@ -227,7 +231,7 @@ With the step that changes it:
 
 ## For the owner to confirm
 
-The plan assumes the first option of each:
+The owner asked on 2026-12-24 to implement the plan as it is written, which assumes the first option of each:
 
 1. **The button** goes in a new top bar over the main area, not in the sidebar, which is closed on a phone.
 2. **My profile** is the one thing shown in the app that the Copilot can't look up, because the intent says that the name

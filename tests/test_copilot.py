@@ -1,0 +1,174 @@
+"""The Copilot's service, and its adapter of OpenRouter over a stand-in for the network."""
+
+import asyncio
+import json
+import logging
+from datetime import UTC, datetime
+
+import httpx2
+import pytest
+
+from stockanalyst.adapters.openrouter import LARGEST_ANSWER, OpenRouter
+from stockanalyst.application.copilot import CopilotService
+from stockanalyst.domain.chat import Message, Reply, Tool, ToolCall
+from stockanalyst.domain.errors import CopilotLimitReached, CopilotNotConfigured, CopilotUnavailable
+from tests.fakes import FakeChatModel
+
+KEY = 'the-secret-key'
+QUESTION = Message('user', 'How is my portfolio?')
+TOOL = Tool('get_portfolio', 'The value', {'type': 'object', 'properties': {}})
+RESET = str(1_798_000_000_000)
+
+
+# --- Service -----------------------------------------------------------------------
+
+
+def service(*replies):
+    return CopilotService(FakeChatModel(*replies), clock=lambda: datetime(2026, 12, 24, tzinfo=UTC))
+
+
+def test_the_model_gets_the_instructions_the_conversation_and_the_tools():
+    copilot = service(Reply('Fine.'))
+    assert copilot.reply([QUESTION], [TOOL], 'My tickers', 'ACME.MC') == Reply('Fine.')
+    [([instructions, question], tools)] = copilot.model.asked
+    assert (instructions.role, question, tools) == ('system', QUESTION, [TOOL])
+    for known in ('Thursday, 24 December 2026', 'My tickers', 'ACME.MC'):
+        assert known in instructions.text
+
+
+def test_without_a_model_it_is_not_configured():
+    copilot = CopilotService(None)
+    assert not copilot.configured
+    with pytest.raises(CopilotNotConfigured):
+        copilot.reply([QUESTION], [], 'Alerts')
+
+
+def test_an_empty_answer_is_an_error():
+    with pytest.raises(CopilotUnavailable):
+        service(Reply(' \n')).reply([QUESTION], [], 'Alerts')
+
+
+# --- OpenRouter --------------------------------------------------------------------
+
+
+def openrouter(answer, seconds=5.0):
+    return OpenRouter(KEY, 'some/model', httpx2.MockTransport(answer), seconds)
+
+
+def answering(status=200, content=None, headers=None, text=None):
+    def answer(request):
+        return httpx2.Response(status, headers=headers, content=json.dumps(content) if text is None else text)
+
+    return openrouter(answer)
+
+
+def message(**content):
+    return {'choices': [{'message': {'role': 'assistant', **content}}]}
+
+
+def called(name, arguments):
+    return {'id': 'repeated', 'type': 'function', 'function': {'name': name, 'arguments': arguments}}
+
+
+def test_the_request_has_the_conversation_the_tools_and_the_key_only_in_its_header():
+    requests = []
+
+    def answer(request):
+        requests.append(request)
+        return httpx2.Response(200, json=message(content='Fine.'))
+
+    asked = Message('assistant', '', (ToolCall('c1', 'get_portfolio', '{}'),))
+    result = Message('tool', '{"value": 1}', call_id='c1')
+    assert openrouter(answer).reply([QUESTION, asked, result], [TOOL]) == Reply('Fine.')
+
+    [request] = requests
+    assert request.headers['Authorization'] == f'Bearer {KEY}'
+    assert not {'http-referer', 'x-title', 'x-openrouter-title'} & set(request.headers)
+    assert KEY not in request.content.decode()
+    assert json.loads(request.content) == {
+        'model': 'some/model',
+        'messages': [
+            {'role': 'user', 'content': QUESTION.text},
+            {
+                'role': 'assistant',
+                'content': '',
+                'tool_calls': [
+                    {'id': 'c1', 'type': 'function', 'function': {'name': 'get_portfolio', 'arguments': '{}'}}
+                ],
+            },
+            {'role': 'tool', 'content': '{"value": 1}', 'tool_call_id': 'c1'},
+        ],
+        'tools': [
+            {
+                'type': 'function',
+                'function': {'name': 'get_portfolio', 'description': 'The value', 'parameters': TOOL.parameters},
+            }
+        ],
+        'provider': {'require_parameters': True},
+    }
+
+
+def test_the_tools_the_model_asks_for_have_different_ids():
+    calls = [called('get_news', '{"symbol": "A"}'), called('get_news', None)]
+    reply = answering(content=message(content=None, tool_calls=calls)).reply([QUESTION], [TOOL])
+    assert reply.text == ''
+    assert [(call.name, call.arguments) for call in reply.calls] == [
+        ('get_news', '{"symbol": "A"}'),
+        ('get_news', '{}'),
+    ]
+    assert len({call.id for call in reply.calls}) == 2
+
+
+def limit(**extra):
+    return {'error': {'code': 429, 'message': f'Rate limit exceeded for {KEY}', **extra}}
+
+
+@pytest.mark.parametrize(
+    'model, error',
+    [
+        (answering(401, {'error': {'code': 401, 'message': KEY}}), CopilotNotConfigured),
+        (answering(402, {'error': {'code': 402}}), CopilotLimitReached),
+        (answering(429, limit(), {'X-RateLimit-Reset': RESET}), CopilotLimitReached),
+        (answering(429, limit(metadata={'headers': {'X-RateLimit-Reset': RESET}})), CopilotLimitReached),
+        (answering(200, limit(metadata={'headers': {'X-RateLimit-Reset': RESET}})), CopilotLimitReached),
+        (answering(429, limit()), CopilotUnavailable),
+        (answering(429, limit(metadata={'headers': 'none'})), CopilotUnavailable),
+        (answering(502, text='<html>Bad gateway</html>'), CopilotUnavailable),
+        (answering(200, {'error': {'code': 'overloaded'}}), CopilotUnavailable),
+        (answering(200, {'choices': [{'message': {'content': 'Hal'}, 'error': {'code': 502}}]}), CopilotUnavailable),
+        (answering(200, text='not JSON'), CopilotUnavailable),
+        (answering(200, text=''), CopilotUnavailable),
+        (answering(200, []), CopilotUnavailable),
+        (answering(200, {'choices': []}), CopilotUnavailable),
+        (answering(200, {'choices': [{'message': {'content': ['parts']}}]}), CopilotUnavailable),
+        (answering(200, message(tool_calls=[{'function': 'get_news'}])), CopilotUnavailable),
+        (answering(200, text=' ' * (LARGEST_ANSWER + 1)), CopilotUnavailable),
+    ],
+)
+def test_errors(model, error, caplog):
+    with caplog.at_level(logging.DEBUG), pytest.raises(error) as raised:
+        model.reply([QUESTION], [TOOL])
+    assert KEY not in caplog.text + str(raised.value)
+
+
+@pytest.mark.parametrize('reset, until', [(RESET, datetime(2026, 12, 23, 4, 26, 40, tzinfo=UTC)), ('soon', None)])
+def test_a_limit_says_when_it_ends_if_openrouter_does(reset, until):
+    with pytest.raises(CopilotLimitReached) as raised:
+        answering(429, limit(), {'X-RateLimit-Reset': reset}).reply([QUESTION], [TOOL])
+    assert raised.value.until == until
+
+
+def test_a_model_that_cannot_be_reached():
+    def answer(request):
+        raise httpx2.ConnectError('no network')
+
+    with pytest.raises(CopilotUnavailable):
+        openrouter(answer).reply([QUESTION], [TOOL])
+
+
+def test_a_model_that_takes_too_long():
+    async def answer(request):
+        await asyncio.sleep(5)
+
+    with pytest.raises(CopilotUnavailable):
+        openrouter(answer, seconds=0.05).reply([QUESTION], [TOOL])

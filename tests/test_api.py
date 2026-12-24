@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from stockanalyst.adapters.api.app import SESSION_COOKIE, create_app
 from stockanalyst.adapters.api.settings import Settings, load_settings
+from stockanalyst.application.copilot import CopilotService
 from stockanalyst.application.customers import CustomerService
 from stockanalyst.application.loader import TickerLoader
 from stockanalyst.application.portfolio import PortfolioService
@@ -16,7 +17,7 @@ from stockanalyst.application.service import TickerService
 from stockanalyst.bootstrap import Services
 from stockanalyst.domain.errors import StorageUnavailable
 from stockanalyst.domain.models import CompanyInfo, Identity
-from tests.fakes import FakeCustomerRepository, FakeProvider, FakeRepository, daily_prices, snapshot
+from tests.fakes import FakeChatModel, FakeCustomerRepository, FakeProvider, FakeRepository, daily_prices, snapshot
 
 APP_URL = 'http://localhost:8501'
 NOW = datetime(2026, 9, 27, 12, 0, tzinfo=UTC)
@@ -47,7 +48,8 @@ def services():
     tickers = TickerService(repository, clock)
     loader = TickerLoader(repository, FakeProvider({'SAN.MC': snapshot('SAN.MC')}))
     customers = CustomerService(FakeCustomerRepository(clock), tickers, loader)
-    return Services(tickers, customers, PortfolioService(customers, tickers, clock=clock), loader)
+    portfolio = PortfolioService(customers, tickers, clock=clock)
+    return Services(tickers, customers, portfolio, loader, CopilotService(FakeChatModel(), clock))
 
 
 @pytest.fixture

@@ -1,10 +1,12 @@
 """Ports: the interfaces the application core needs from the outside world. Adapters implement them."""
 
+from collections.abc import Sequence
 from datetime import date, datetime
 from typing import Protocol
 
 import pandas as pd
 
+from stockanalyst.domain.chat import Message, Reply, Tool
 from stockanalyst.domain.customers import Customer, VerifiedIdentity, WatchlistEntry
 from stockanalyst.domain.models import (
     CompanyInfo,
@@ -103,3 +105,11 @@ class CustomerRepository(Protocol):
 
     def watched_symbols(self) -> list[str]:
         """Every ticker followed by at least one customer."""
+
+
+class ChatModel(Protocol):
+    """The language model behind the Copilot (OpenRouter)."""
+
+    def reply(self, messages: Sequence[Message], tools: Sequence[Tool]) -> Reply:
+        """The next step of the conversation, with text, calls or both. Raises CopilotNotConfigured,
+        CopilotLimitReached or CopilotUnavailable."""

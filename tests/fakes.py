@@ -6,6 +6,7 @@ from itertools import count
 
 import pandas as pd
 
+from stockanalyst.domain.chat import Reply
 from stockanalyst.domain.customers import Customer, WatchlistEntry
 from stockanalyst.domain.models import PRICE_COLUMNS, CompanyInfo, Identity, MarketData, TickerSnapshot
 
@@ -163,3 +164,18 @@ class FakeCustomerRepository:
 
     def watched_symbols(self):
         return list({s for symbols in self.watchlists.values() for s in symbols})
+
+
+class FakeChatModel:
+    """Answers with each of `replies` in turn, or raises it. `asked` has the messages and the tools of each request."""
+
+    def __init__(self, *replies):
+        self.replies = list(replies)
+        self.asked = []
+
+    def reply(self, messages, tools):
+        self.asked.append((messages, tools))
+        reply = self.replies.pop(0) if self.replies else Reply('Nothing else to say.')
+        if isinstance(reply, Exception):
+            raise reply
+        return reply

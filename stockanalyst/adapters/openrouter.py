@@ -1,0 +1,163 @@
+"""The Copilot's language model, through OpenRouter: https://openrouter.ai/docs/api-reference/chat-completion"""
+
+import asyncio
+import logging
+from datetime import UTC, datetime
+from typing import Any
+from uuid import uuid4
+
+import httpx2
+from pydantic import BaseModel, Field, ValidationError
+
+from stockanalyst.domain.chat import Reply, ToolCall
+from stockanalyst.domain.errors import CopilotLimitReached, CopilotNotConfigured, CopilotUnavailable
+
+log = logging.getLogger(__name__)
+
+URL = 'https://openrouter.ai/api/v1/chat/completions'
+SECONDS = 60  # for the whole answer
+LARGEST_ANSWER = 1_000_000  # bytes
+RESET = 'x-ratelimit-reset'  # when a limit of the key ends; a provider that is busy doesn't send it
+
+
+class CalledFunction(BaseModel):
+    name: str
+    arguments: str | None = None
+
+
+class Call(BaseModel):
+    function: CalledFunction
+
+
+class AnswerMessage(BaseModel):
+    content: str | None = None
+    tool_calls: list[Call] | None = None
+
+
+class Problem(BaseModel):
+    code: int | str | None = None
+    metadata: dict[str, Any] | None = None
+
+
+class Choice(BaseModel):
+    message: AnswerMessage
+    error: Problem | None = None  # the model stopped halfway
+
+
+class Answer(BaseModel):
+    choices: list[Choice] = Field(min_length=1)
+
+
+class Failed(BaseModel):
+    error: Problem
+
+
+class OpenRouter:
+    def __init__(self, key, model, transport=None, seconds=SECONDS):
+        self.key = key
+        self.model = model
+        self.transport = transport  # a stand-in for the network, for the tests
+        self.seconds = seconds
+
+    def reply(self, messages, tools):
+        request = {
+            'model': self.model,
+            'messages': [written(message) for message in messages],
+            'tools': [described(tool) for tool in tools],
+            'provider': {'require_parameters': True},  # only models that can use the tools
+        }
+        try:
+            status, headers, body = asyncio.run(self._send(request))
+        except (httpx2.HTTPError, TimeoutError) as error:
+            log.warning('OpenRouter did not answer: %s', type(error).__name__)
+            raise CopilotUnavailable('no answer') from None
+        return read(status, headers, body)
+
+    async def _send(self, request):
+        """Asynchronous only to limit the time of the whole answer: the client's own limits are for each part."""
+        body = b''
+        async with (
+            asyncio.timeout(self.seconds),
+            httpx2.AsyncClient(transport=self.transport, timeout=None) as client,
+            client.stream('POST', URL, json=request, headers={'Authorization': f'Bearer {self.key}'}) as response,
+        ):
+            async for part in response.aiter_bytes():
+                body += part
+                if len(body) > LARGEST_ANSWER:
+                    raise CopilotUnavailable('answer too large')
+        return response.status_code, response.headers, body
+
+
+def written(message):
+    content: dict[str, Any] = {'role': message.role, 'content': message.text}
+    if message.calls:
+        content['tool_calls'] = [
+            {'id': call.id, 'type': 'function', 'function': {'name': call.name, 'arguments': call.arguments}}
+            for call in message.calls
+        ]
+    if message.call_id is not None:
+        content['tool_call_id'] = message.call_id
+    return content
+
+
+def described(tool):
+    return {
+        'type': 'function',
+        'function': {'name': tool.name, 'description': tool.description, 'parameters': tool.parameters},
+    }
+
+
+def read(status, headers, body):
+    if problem := problem_in(body):
+        # An error can come with the status 200, and its code isn't always a number.
+        raise failure(problem.code if status == 200 else status, headers, problem.metadata or {})
+    if status != 200:
+        raise failure(status, headers, {})
+    try:
+        choice = Answer.model_validate_json(body).choices[0]
+    except ValidationError:
+        log.warning('OpenRouter gave an answer with an unexpected shape')
+        raise CopilotUnavailable('unexpected answer') from None
+    if choice.error:
+        raise failure(choice.error.code, headers, choice.error.metadata or {})
+    # With ids of our own: those of the models can be missing or repeated.
+    calls = tuple(
+        ToolCall(uuid4().hex[:9], call.function.name, call.function.arguments or '{}')
+        for call in choice.message.tool_calls or []
+    )
+    return Reply(choice.message.content or '', calls)
+
+
+def problem_in(body):
+    try:
+        return Failed.model_validate_json(body).error
+    except ValidationError:
+        return None
+
+
+def failure(code, headers, metadata):
+    log.warning('OpenRouter answered with the error %s', code)  # not its message, which may quote the conversation
+    code = str(code)
+    if code == '401':
+        return CopilotNotConfigured('key rejected')
+    if code == '402':  # no credit left, which stops the free models too
+        return CopilotLimitReached()
+    reset = headers.get(RESET) or reset_in(metadata)
+    if code == '429' and reset is not None:
+        return CopilotLimitReached(moment(reset))
+    return CopilotUnavailable(f'error {code}')
+
+
+def reset_in(metadata):
+    """OpenRouter also puts the headers of a limit in the body of the error."""
+    headers = metadata.get('headers')
+    if not isinstance(headers, dict):
+        return None
+    return next((value for name, value in headers.items() if name.lower() == RESET), None)
+
+
+def moment(milliseconds):
+    try:
+        return datetime.fromtimestamp(int(milliseconds) / 1000, UTC)
+    except TypeError, ValueError, OverflowError, OSError:
+        return None

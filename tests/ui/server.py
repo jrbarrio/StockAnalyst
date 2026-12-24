@@ -52,6 +52,7 @@ class AppServer:
                     'TZ': 'UTC',
                     'APP_URL': self.url,
                     'SECRETS_FILE': str(secrets),
+                    'OPENROUTER_API_KEY': '',
                     **environment,
                 },
             )
