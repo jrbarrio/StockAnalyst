@@ -18,9 +18,9 @@ export function Layout({customer, children}: {customer: Schemas['Account']; chil
   const location = useLocation();
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
-    setMenuOpen(false);
     main.current?.scrollTo(0, 0);
-  }, [location]);
+  }, [location.pathname]);
+  useEffect(() => setMenuOpen(false), [location]);
 
   return (
     <SidebarSlot value={slot}>

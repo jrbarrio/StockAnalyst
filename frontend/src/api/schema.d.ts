@@ -12,7 +12,27 @@ export interface paths {
             cookie?: never;
         };
         /** Session */
-        get: operations["session_api_session_get"];
+        get: operations["session"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alerts
+         * @description Best matches first.
+         */
+        get: operations["alerts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -38,6 +58,47 @@ export interface components {
             /** Last Login At */
             last_login_at: string | null;
         };
+        /** Alert */
+        Alert: {
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string | null;
+            /** Owned */
+            owned: boolean;
+            /** Entry Signal */
+            entry_signal: boolean;
+            screen: components["schemas"]["Screen"];
+        };
+        /** AlertTotals */
+        AlertTotals: {
+            /** All Met */
+            all_met: number;
+            /** Entry Signals */
+            entry_signals: number;
+            /** Checked */
+            checked: number;
+        };
+        /** Alerts */
+        Alerts: {
+            /** Alerts */
+            alerts: components["schemas"]["Alert"][];
+            totals: components["schemas"]["AlertTotals"];
+        };
+        /** Criterion */
+        Criterion: {
+            /** Name */
+            name: string;
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "fundamental" | "timing";
+            /** Met */
+            met: boolean | null;
+            /** Detail */
+            detail: string;
+        };
         /** Error */
         Error: {
             /**
@@ -47,6 +108,26 @@ export interface components {
             code: "not_signed_in" | "forbidden_origin" | "not_found" | "ticker_not_found" | "oversold" | "exchange_rate_not_loaded" | "invalid_input" | "storage_unavailable" | "internal";
             /** Message */
             message: string;
+        };
+        /** Screen */
+        Screen: {
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "all criteria met" | "fundamentals met, timing signals pending" | "fundamentals not met";
+            /** Criteria */
+            criteria: components["schemas"]["Criterion"][];
+            /** Fundamentals Met */
+            fundamentals_met: number;
+            /** Fundamentals */
+            fundamentals: number;
+            /** Timing Met */
+            timing_met: number;
+            /** Timing */
+            timing: number;
+            /** Min Timing */
+            min_timing: number;
         };
         /** SessionState */
         SessionState: {
@@ -63,7 +144,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    session_api_session_get: {
+    session: {
         parameters: {
             query?: never;
             header?: never;
@@ -79,6 +160,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionState"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    alerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Alerts"];
                 };
             };
             /** @description Default Response */

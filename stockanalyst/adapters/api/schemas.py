@@ -31,3 +31,43 @@ class Account(Model):
 class SessionState(Model):
     sign_in_configured: bool
     customer: Account | None  # None: nobody is signed in
+
+
+# ---------------------------------------------------------------------------
+# Alerts
+# ---------------------------------------------------------------------------
+
+class Criterion(Model):
+    name: str
+    group: Literal['fundamental', 'timing']
+    met: bool | None  # None: not enough data to tell
+    detail: str
+
+
+class Screen(Model):
+    verdict: Literal['all criteria met', 'fundamentals met, timing signals pending', 'fundamentals not met']
+    criteria: list[Criterion]
+    fundamentals_met: int
+    fundamentals: int  # how many there are
+    timing_met: int
+    timing: int
+    min_timing: int    # how many timing signals are needed
+
+
+class Alert(Model):
+    symbol: str
+    name: str | None
+    owned: bool
+    entry_signal: bool
+    screen: Screen
+
+
+class AlertTotals(Model):
+    all_met: int
+    entry_signals: int
+    checked: int
+
+
+class Alerts(Model):
+    alerts: list[Alert]
+    totals: AlertTotals

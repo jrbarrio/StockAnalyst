@@ -147,9 +147,9 @@ Check: the tests of accounts, outage and theme pass on React, and an existing cu
 
 ## Step 4: Alerts
 
-- [ ] `GET /api/alerts`, the grid, the ranking and the selected ticker's criteria. The grid's drawing comes from
+- [x] `GET /api/alerts`, the grid, the ranking and the selected ticker's criteria. The grid's drawing comes from
       `alerts_grid.js`, rewritten as a component.
-- [ ] Open leads to `/stock?symbol=…`.
+- [x] Open leads to `/stock?symbol=…`.
 
 Check: the alerts tests pass on React, including 41 tickers in one cell.
 

@@ -20,6 +20,8 @@ export const sessionQuery = queryOptions({
   queryKey: ['session'], queryFn: () => request('get', '/api/session', {}), staleTime: Infinity,
 });
 
+export const alertsQuery = queryOptions({queryKey: ['alerts'], queryFn: () => request('get', '/api/alerts', {})});
+
 /** A change to the customer's data. Whatever the pages keep may be wrong after it. */
 export function useChange<Input, Output>(change: (input: Input) => Promise<Output>) {
   return useMutation({

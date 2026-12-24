@@ -229,3 +229,11 @@ def test_the_description_that_the_client_is_built_with_is_up_to_date():
     from stockanalyst.adapters.api.settings import PROJECT
     written = json.loads((PROJECT / 'frontend' / 'openapi.json').read_text())
     assert written == description(), 'run: make api-types'
+
+
+# --- Alerts ------------------------------------------------------------------------
+
+def test_alerts(sign_in):
+    client = sign_in()
+    assert client.get('/api/alerts').json() == {
+        'alerts': [], 'totals': {'all_met': 0, 'entry_signals': 0, 'checked': 0}}

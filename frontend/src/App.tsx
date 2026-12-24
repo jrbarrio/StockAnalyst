@@ -7,6 +7,7 @@ import {queryClient, sessionQuery} from './api/queries';
 import {ErrorBoundary} from './components/ErrorBoundary';
 import {Layout} from './components/Layout';
 import {Message} from './components/Message';
+import {Alerts} from './pages/Alerts';
 import {Profile} from './pages/Profile';
 import {SignIn} from './pages/SignIn';
 
@@ -38,7 +39,7 @@ function Pages({customer}: {customer: Schemas['Account']}) {
     <Routes>
       <Route path="/" element={<ToCome title="My portfolio" />} />
       <Route path="/stock" element={<ToCome title="My tickers" />} />
-      <Route path="/alerts" element={<ToCome title="Alerts" />} />
+      <Route path="/alerts" element={<Alerts />} />
       <Route path="/profile" element={<Profile customer={customer} />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

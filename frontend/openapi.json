@@ -8,7 +8,7 @@
     "/api/session": {
       "get": {
         "summary": "Session",
-        "operationId": "session_api_session_get",
+        "operationId": "session",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -16,6 +16,35 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SessionState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/alerts": {
+      "get": {
+        "summary": "Alerts",
+        "description": "Best matches first.",
+        "operationId": "alerts",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alerts"
                 }
               }
             }
@@ -92,6 +121,127 @@
         ],
         "title": "Account"
       },
+      "Alert": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "owned": {
+            "type": "boolean",
+            "title": "Owned"
+          },
+          "entry_signal": {
+            "type": "boolean",
+            "title": "Entry Signal"
+          },
+          "screen": {
+            "$ref": "#/components/schemas/Screen"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "name",
+          "owned",
+          "entry_signal",
+          "screen"
+        ],
+        "title": "Alert"
+      },
+      "AlertTotals": {
+        "properties": {
+          "all_met": {
+            "type": "integer",
+            "title": "All Met"
+          },
+          "entry_signals": {
+            "type": "integer",
+            "title": "Entry Signals"
+          },
+          "checked": {
+            "type": "integer",
+            "title": "Checked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "all_met",
+          "entry_signals",
+          "checked"
+        ],
+        "title": "AlertTotals"
+      },
+      "Alerts": {
+        "properties": {
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/Alert"
+            },
+            "type": "array",
+            "title": "Alerts"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AlertTotals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alerts",
+          "totals"
+        ],
+        "title": "Alerts"
+      },
+      "Criterion": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "fundamental",
+              "timing"
+            ],
+            "title": "Group"
+          },
+          "met": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Met"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "group",
+          "met",
+          "detail"
+        ],
+        "title": "Criterion"
+      },
       "Error": {
         "properties": {
           "code": {
@@ -120,6 +270,57 @@
           "message"
         ],
         "title": "Error"
+      },
+      "Screen": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "all criteria met",
+              "fundamentals met, timing signals pending",
+              "fundamentals not met"
+            ],
+            "title": "Verdict"
+          },
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/Criterion"
+            },
+            "type": "array",
+            "title": "Criteria"
+          },
+          "fundamentals_met": {
+            "type": "integer",
+            "title": "Fundamentals Met"
+          },
+          "fundamentals": {
+            "type": "integer",
+            "title": "Fundamentals"
+          },
+          "timing_met": {
+            "type": "integer",
+            "title": "Timing Met"
+          },
+          "timing": {
+            "type": "integer",
+            "title": "Timing"
+          },
+          "min_timing": {
+            "type": "integer",
+            "title": "Min Timing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict",
+          "criteria",
+          "fundamentals_met",
+          "fundamentals",
+          "timing_met",
+          "timing",
+          "min_timing"
+        ],
+        "title": "Screen"
       },
       "SessionState": {
         "properties": {

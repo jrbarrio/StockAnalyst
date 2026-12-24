@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
-from stockanalyst.adapters.api import session
+from stockanalyst.adapters.api import alerts, session
 from stockanalyst.adapters.api.dependencies import SignedInCustomer
 from stockanalyst.adapters.api.errors import HANDLERS
 from stockanalyst.adapters.api.guard import Guard
@@ -24,13 +24,14 @@ pages = APIRouter(include_in_schema=False)
 def create_app(services, settings):
     """`services` is a bootstrap.Services."""
     app = FastAPI(title='StockAnalyst', version='1', openapi_url=None, exception_handlers=HANDLERS,
-                  responses={'default': {'model': Error}})
+                  responses={'default': {'model': Error}}, generate_unique_id_function=lambda route: route.name)
     app.state.services = services
     app.state.settings = settings
     app.state.google = google_client(settings)
 
     app.include_router(session.router)
-    app.include_router(pages)
+    app.include_router(alerts.router)
+    app.include_router(pages)  # the last one: it answers whatever is left
     app.mount('/assets', ClientFiles(directory=settings.client_folder / 'assets', check_dir=False))
 
     # The last one added is the first to see a request.
