@@ -1,0 +1,217 @@
+from datetime import date
+
+import pytest
+
+from stockanalyst.application.customers import CustomerService
+from stockanalyst.application.loader import TickerLoader
+from stockanalyst.application.service import TickerService
+from stockanalyst.domain.customers import VerifiedIdentity
+from stockanalyst.domain.portfolio import BUY, SELL, OversoldError
+from stockanalyst.domain.errors import TickerNotFound, TickerNotLoaded
+from tests.fakes import FakeCustomerRepository, FakeProvider, FakeRepository, snapshot
+
+ANA = VerifiedIdentity('google', 'sub-ana', 'ana@example.com', 'Ana')
+LUIS = VerifiedIdentity('google', 'sub-luis', 'luis@example.com', 'Luis')
+
+
+@pytest.fixture
+def setup():
+    repository = FakeRepository()
+    for symbol in ['TEF.MC', 'SAN.MC', 'AAPL']:   # loaded beforehand by the loader
+        repository.save(snapshot(symbol))
+    return CustomerService(FakeCustomerRepository(), TickerService(repository)), repository
+
+
+def test_first_sign_in_registers_and_later_sign_ins_find_the_same_customer(setup):
+    customers, _ = setup
+    first = customers.sign_in(ANA)
+    again = customers.sign_in(VerifiedIdentity('google', 'sub-ana', 'ana@new-domain.com', 'Ana'))
+    assert again.id == first.id
+    assert again.email == 'ana@new-domain.com'
+    assert customers.sign_in(LUIS).id != first.id
+
+
+def test_sign_in_requires_subject_and_email(setup):
+    customers, _ = setup
+    with pytest.raises(ValueError):
+        customers.sign_in(VerifiedIdentity('google', '', 'x@example.com'))
+
+
+def test_new_customer_has_an_empty_list(setup):
+    customers, _ = setup
+    assert customers.watchlist(customers.sign_in(ANA)) == []
+
+
+def test_each_customer_has_their_own_list(setup):
+    customers, _ = setup
+    ana, luis = customers.sign_in(ANA), customers.sign_in(LUIS)
+    customers.watch(ana, 'TEF.MC')
+    customers.watch(ana, 'SAN.MC')
+    customers.watch(luis, 'AAPL')
+    assert customers.watchlist(ana) == ['TEF.MC', 'SAN.MC']
+    assert customers.watchlist(luis) == ['AAPL']
+
+
+def test_watch_normalizes_and_ignores_duplicates(setup):
+    customers, _ = setup
+    ana = customers.sign_in(ANA)
+    assert customers.watch(ana, '  tef.mc ') == 'TEF.MC'
+    customers.watch(ana, 'TEF.MC')
+    assert customers.watchlist(ana) == ['TEF.MC']
+
+
+def test_without_a_loader_watch_only_accepts_stored_tickers(setup):
+    customers, _ = setup
+    ana = customers.sign_in(ANA)
+    with pytest.raises(TickerNotLoaded, match='update_db.py NOPE'):
+        customers.watch(ana, 'NOPE')
+    with pytest.raises(TickerNotLoaded):
+        customers.record(ana, 'NOPE', BUY, 1, date(2026, 9, 1), 10)
+    assert customers.watchlist(ana) == []
+
+
+def test_watch_downloads_a_new_ticker_once_when_there_is_a_loader():
+    repository = FakeRepository()
+    provider = FakeProvider({'TEF.MC': snapshot('TEF.MC')})
+    customers = CustomerService(FakeCustomerRepository(), TickerService(repository), TickerLoader(repository, provider))
+    ana = customers.sign_in(ANA)
+    customers.watch(ana, 'tef.mc')
+    customers.watch(ana, 'TEF.MC')
+    assert provider.fetched == ['TEF.MC'] and customers.watchlist(ana) == ['TEF.MC']
+    with pytest.raises(TickerNotFound):
+        customers.watch(ana, 'NOPE')
+    assert customers.watchlist(ana) == ['TEF.MC']
+
+
+def test_unwatch(setup):
+    customers, _ = setup
+    ana = customers.sign_in(ANA)
+    customers.watch(ana, 'TEF.MC')
+    customers.unwatch(ana, 'tef.mc')
+    assert customers.watchlist(ana) == []
+
+
+def test_loader_symbols_are_every_followed_ticker_once(setup):
+    customers, _ = setup
+    ana, luis = customers.sign_in(ANA), customers.sign_in(LUIS)
+    customers.watch(ana, 'TEF.MC')
+    customers.watch(ana, 'AAPL')
+    customers.watch(luis, 'TEF.MC')
+    assert customers.symbols_to_load() == ['AAPL', 'TEF.MC']
+
+
+def test_watchlist_items_show_stored_name_and_price(setup):
+    customers, _ = setup
+    ana = customers.sign_in(ANA)
+    customers.watch(ana, 'TEF.MC')
+    [item] = customers.watchlist_items(ana)
+    assert (item.symbol, item.name, item.price) == ('TEF.MC', 'TEF.MC Inc.', 10.0)
+    assert item.change is None  # the fake snapshot has no previous close
+
+
+def buy(customers, customer, symbol, shares, day=date(2026, 9, 1), price=10.0):
+    return customers.record(customer, symbol, BUY, shares, day, price)
+
+
+def test_purchases_put_tickers_in_the_portfolio(setup):
+    customers, _ = setup
+    ana = customers.sign_in(ANA)
+    buy(customers, ana, 'tef.mc', 150)
+    customers.watch(ana, 'SAN.MC')
+    assert [(i.symbol, i.shares) for i in customers.portfolio(ana)] == [('TEF.MC', 150)]
+    assert [i.symbol for i in customers.observation(ana)] == ['SAN.MC']
+
+
+def test_buying_an_observed_ticker_moves_it_to_the_portfolio(setup):
+    customers, _ = setup
+    ana = customers.sign_in(ANA)
+    customers.watch(ana, 'SAN.MC')
+    buy(customers, ana, 'SAN.MC', 20)
+    assert [i.symbol for i in customers.portfolio(ana)] == ['SAN.MC']
+    assert customers.observation(ana) == []
+
+
+def test_selling_everything_moves_a_holding_to_observation(setup):
+    customers, _ = setup
+    ana = customers.sign_in(ANA)
+    buy(customers, ana, 'TEF.MC', 10)
+    buy(customers, ana, 'TEF.MC', 5, day=date(2026, 9, 2))
+    sale = customers.sell_all(ana, 'TEF.MC', date(2026, 9, 10), price=12)
+    assert sale.shares == 15
+    assert customers.portfolio(ana) == []
+    assert [i.symbol for i in customers.observation(ana)] == ['TEF.MC']
+    assert customers.positions(ana)['TEF.MC'].realized_gain == pytest.approx(30)
+
+
+def test_price_defaults_to_that_days_close(setup):
+    customers, _ = setup
+    ana = customers.sign_in(ANA)
+    t = customers.record(ana, 'TEF.MC', BUY, 3, date(2026, 9, 1))
+    assert t.price == 10.0  # the fake snapshots close at 10
+
+
+def test_cannot_sell_more_than_held_at_that_date(setup):
+    customers, _ = setup
+    ana = customers.sign_in(ANA)
+    buy(customers, ana, 'TEF.MC', 10, day=date(2026, 9, 10))
+    with pytest.raises(OversoldError):
+        customers.record(ana, 'TEF.MC', SELL, 5, date(2026, 9, 5), 10)  # before the purchase
+    with pytest.raises(OversoldError):
+        customers.record(ana, 'TEF.MC', SELL, 11, date(2026, 9, 11), 10)
+
+
+@pytest.mark.parametrize('shares, day', [(0, date(2026, 9, 1)), (-1, date(2026, 9, 1)), (1, date(2027, 1, 1)),
+                                         (1, date(1999, 12, 31))])
+def test_invalid_transactions_are_rejected(setup, shares, day):
+    customers, _ = setup
+    ana = customers.sign_in(ANA)
+    with pytest.raises(ValueError):
+        customers.record(ana, 'TEF.MC', BUY, shares, day, 10)
+    assert customers.transactions(ana) == []
+
+
+def test_deleting_a_purchase_that_a_later_sale_needs_is_refused(setup):
+    customers, _ = setup
+    ana = customers.sign_in(ANA)
+    purchase = buy(customers, ana, 'TEF.MC', 10)
+    customers.record(ana, 'TEF.MC', SELL, 4, date(2026, 9, 5), 11)
+    with pytest.raises(OversoldError):
+        customers.delete_transaction(ana, purchase.id)
+    extra = buy(customers, ana, 'TEF.MC', 1, day=date(2026, 9, 6))
+    customers.delete_transaction(ana, extra.id)
+    assert [i.shares for i in customers.portfolio(ana)] == [6]
+
+
+def test_unwatch_deletes_the_tickers_transactions(setup):
+    customers, _ = setup
+    ana = customers.sign_in(ANA)
+    buy(customers, ana, 'TEF.MC', 10)
+    customers.unwatch(ana, 'TEF.MC')
+    assert customers.transactions(ana) == []
+
+
+def test_watching_an_owned_ticker_keeps_it_in_the_portfolio(setup):
+    customers, _ = setup
+    ana = customers.sign_in(ANA)
+    buy(customers, ana, 'TEF.MC', 10)
+    customers.watch(ana, 'TEF.MC')
+    assert [(i.symbol, i.shares) for i in customers.portfolio(ana)] == [('TEF.MC', 10)]
+
+
+def test_purchases_can_go_back_to_2000(setup):
+    customers, _ = setup
+    ana = customers.sign_in(ANA)
+    t = customers.record(ana, 'TEF.MC', BUY, 10, date(2000, 1, 3), 15.2)
+    assert t.trade_date == date(2000, 1, 3)
+
+
+def test_company_equity_purchases_are_recorded_as_such(setup):
+    customers, _ = setup
+    ana = customers.sign_in(ANA)
+    t = customers.record(ana, 'AAPL', BUY, 4, date(2026, 5, 15), 217.17, company_equity=True)
+    assert customers.transactions(ana)[0].company_equity
+    assert customers.positions(ana)['AAPL'].avg_cost == pytest.approx(217.17)  # a normal purchase otherwise
+    assert not customers.record(ana, 'AAPL', BUY, 1, date(2026, 6, 1), 200).company_equity
+    with pytest.raises(ValueError):
+        customers.record(ana, 'AAPL', SELL, 1, date(2026, 7, 1), 250, company_equity=True)
+    assert t.id

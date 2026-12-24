@@ -1,0 +1,118 @@
+"""In-memory adapters for the application's ports, so the core can be tested without Postgres or Yahoo."""
+from datetime import datetime, timezone
+
+import pandas as pd
+
+from dataclasses import replace
+
+from stockanalyst.domain.customers import Customer, WatchlistEntry
+from stockanalyst.domain.models import PRICE_COLUMNS, CompanyInfo, Identity, MarketData, TickerSnapshot
+
+
+def daily_prices(start='2024-01-01', end='2026-09-25', close=10.0):
+    index = pd.bdate_range(start, end, name='date')
+    data = pd.DataFrame(0.0, index=index, columns=PRICE_COLUMNS)
+    data[['open', 'high', 'low', 'close', 'adj_close']] = close
+    data['volume'] = 1000.0
+    return data
+
+
+def snapshot(symbol, prices=None):
+    return TickerSnapshot(
+        symbol=symbol,
+        prices=daily_prices() if prices is None else prices,
+        info=CompanyInfo(identity=Identity(long_name=f'{symbol} Inc.'), market_data=MarketData(current_price=10.0)),
+    )
+
+
+class FakeProvider:
+    def __init__(self, snapshots=None, error=None):
+        self.snapshots = snapshots or {}
+        self.error = error
+        self.fetched = []
+
+    def fetch(self, symbol):
+        self.fetched.append(symbol)
+        if self.error:
+            raise self.error
+        return self.snapshots.get(symbol) or TickerSnapshot(symbol, pd.DataFrame(columns=PRICE_COLUMNS))
+
+
+class FakeRepository:
+    def __init__(self, clock=lambda: datetime.now(timezone.utc)):
+        self.clock = clock
+        self.saved = {}
+        self.updated = {}
+
+    def save(self, snapshot):
+        self.saved[snapshot.symbol] = snapshot
+        self.updated[snapshot.symbol] = self.clock()
+
+    def last_updated(self, symbol):
+        return self.updated.get(symbol)
+
+    def last_price_date(self, symbol):
+        snapshot = self.saved.get(symbol)
+        return snapshot.prices.index[-1].date() if snapshot is not None and not snapshot.prices.empty else None
+
+    def prices(self, symbol):
+        return self.saved[symbol].prices
+
+    def dividends(self, symbol):
+        return self.saved[symbol].dividends
+
+    def company_info(self, symbol):
+        snap = self.saved.get(symbol)
+        return snap.info if snap else None
+
+
+class FakeCustomerRepository:
+    def __init__(self):
+        self.customers = {}  # (provider, subject) -> Customer
+        self.watchlists = {}  # customer id -> [symbols]
+        self.trades = {}  # customer id -> [Transaction]
+        self.kinds = {}  # customer id -> {(symbol, ex_date): kind}
+
+    def sign_in(self, identity):
+        key = (identity.provider, identity.subject)
+        existing = self.customers.get(key)
+        customer = Customer(existing.id if existing else len(self.customers) + 1, identity.email, identity.name)
+        self.customers[key] = customer
+        return customer
+
+    def watchlist(self, customer_id):
+        trades = self.trades.get(customer_id, [])
+        return [WatchlistEntry(s, shares=sum(t.signed_shares for t in trades if t.symbol == s))
+                for s in self.watchlists.get(customer_id, [])]
+
+    def add_to_watchlist(self, customer_id, symbol):
+        symbols = self.watchlists.setdefault(customer_id, [])
+        if symbol not in symbols:
+            symbols.append(symbol)
+
+    def remove_from_watchlist(self, customer_id, symbol):
+        if symbol in self.watchlists.get(customer_id, []):
+            self.watchlists[customer_id].remove(symbol)
+            self.trades[customer_id] = [t for t in self.trades.get(customer_id, []) if t.symbol != symbol]
+
+    def transactions(self, customer_id):
+        return sorted(self.trades.get(customer_id, []), key=lambda t: (t.trade_date, t.id))
+
+    def add_transaction(self, customer_id, transaction):
+        assert transaction.symbol in self.watchlists.get(customer_id, [])  # like the database foreign key
+        transaction_id = sum(len(v) for v in self.trades.values()) + 1
+        self.trades.setdefault(customer_id, []).append(replace(transaction, id=transaction_id))
+        return transaction_id
+
+    def delete_transaction(self, customer_id, transaction_id):
+        self.trades[customer_id] = [t for t in self.trades.get(customer_id, []) if t.id != transaction_id]
+
+    def dividend_kinds(self, customer_id):
+        return dict(self.kinds.get(customer_id, {}))
+
+    def set_dividend_kind(self, customer_id, symbol, ex_date, kind):
+        assert symbol in self.watchlists.get(customer_id, [])  # like the database foreign key
+        self.kinds.setdefault(customer_id, {})[symbol, ex_date] = kind
+
+    def watched_symbols(self):
+        return list({s for symbols in self.watchlists.values() for s in symbols})

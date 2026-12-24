@@ -1,0 +1,19 @@
+class TickerNotFound(Exception):
+    """The market data provider has no prices for this symbol."""
+
+    def __init__(self, symbol, reason=None):
+        super().__init__(f'no data returned for {symbol}' + (f' ({reason})' if reason else ''))
+        self.symbol = symbol
+
+
+class TickerNotLoaded(TickerNotFound):
+    """The ticker is not in the database yet; the loader (update_db.py) has to download it first."""
+
+    def __init__(self, symbol):
+        super().__init__(symbol)
+        self.args = (f'{symbol} has not been loaded into the database yet; '
+                     f'run: uv run python update_db.py {symbol}',)
+
+
+class StorageUnavailable(Exception):
+    """The repository cannot be reached (e.g. the database is not running)."""

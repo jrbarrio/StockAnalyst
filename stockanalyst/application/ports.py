@@ -1,0 +1,89 @@
+"""Ports: the interfaces the application core needs from the outside world. Adapters implement them."""
+from datetime import date, datetime
+from typing import Protocol
+
+import pandas as pd
+
+from stockanalyst.domain.customers import Customer, VerifiedIdentity, WatchlistEntry
+from stockanalyst.domain.portfolio import Transaction
+from stockanalyst.domain.models import (
+    CompanyInfo, Frequency, InstitutionalHolder, NewsArticle, PriceTargets, RecommendationTrend, Statement,
+    TickerSnapshot,
+)
+
+
+class MarketDataProvider(Protocol):
+    """Where ticker data comes from (Yahoo Finance)."""
+
+    def fetch(self, symbol: str) -> TickerSnapshot:
+        """Everything available for `symbol`. An unknown symbol returns a snapshot with empty prices."""
+
+
+class TickerRepository(Protocol):
+    """Where ticker data is stored and read back (Postgres). Raises StorageUnavailable if it can't be reached."""
+
+    def save(self, snapshot: TickerSnapshot) -> None:
+        """Store a snapshot atomically and mark the ticker as updated now."""
+
+    def last_updated(self, symbol: str) -> datetime | None:
+        """When `symbol` was last saved, or None if it has never been fully saved."""
+
+    def last_price_date(self, symbol: str) -> date | None:
+        """Trading day of the latest stored price, or None if there are no prices."""
+
+    def prices(self, symbol: str) -> pd.DataFrame:
+        """Daily prices, oldest first (see models.PRICE_COLUMNS)."""
+
+    def dividends(self, symbol: str) -> pd.Series:
+        """Dividend per share indexed by ex-dividend date, oldest first."""
+
+    def company_info(self, symbol: str) -> CompanyInfo | None:
+        """None if the ticker is not stored."""
+
+    def statement(self, symbol: str, statement: Statement, frequency: Frequency) -> pd.DataFrame: ...
+
+    def recommendations(self, symbol: str) -> list[RecommendationTrend]:
+        """Most recent month first."""
+
+    def price_targets(self, symbol: str) -> PriceTargets | None: ...
+
+    def major_holders(self, symbol: str) -> dict[str, float]: ...
+
+    def institutional_holders(self, symbol: str) -> list[InstitutionalHolder]:
+        """Largest holding first."""
+
+    def news(self, symbol: str, limit: int) -> list[NewsArticle]:
+        """Newest first."""
+
+
+class CustomerRepository(Protocol):
+    """Where customers and their watchlists are stored. Raises StorageUnavailable if it can't be reached."""
+
+    def sign_in(self, identity: VerifiedIdentity) -> Customer:
+        """Register the customer on first sign-in (update email/name otherwise) and record the login."""
+
+    def watchlist(self, customer_id: int) -> list[WatchlistEntry]:
+        """Tickers the customer follows, in the order they were added, with the net shares of their transactions."""
+
+    def add_to_watchlist(self, customer_id: int, symbol: str) -> None:
+        """Follow a ticker that is already stored. Adding it twice is a no-op."""
+
+    def remove_from_watchlist(self, customer_id: int, symbol: str) -> None:
+        """Stop following a ticker; its transactions are removed too."""
+
+    def transactions(self, customer_id: int) -> list[Transaction]:
+        """All the customer's transactions, oldest first."""
+
+    def add_transaction(self, customer_id: int, transaction: Transaction) -> int:
+        """Store a transaction for a ticker the customer follows. Returns its id."""
+
+    def delete_transaction(self, customer_id: int, transaction_id: int) -> None: ...
+
+    def dividend_kinds(self, customer_id: int) -> dict:
+        """{(symbol, ex_date): 'cash' | 'scrip'} for the payments whose type the customer has set."""
+
+    def set_dividend_kind(self, customer_id: int, symbol: str, ex_date, kind: str) -> None:
+        """Record how a dividend payment was received (the ticker must be one the customer follows)."""
+
+    def watched_symbols(self) -> list[str]:
+        """Every ticker followed by at least one customer."""

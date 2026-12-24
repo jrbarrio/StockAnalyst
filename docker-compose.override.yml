@@ -1,0 +1,6 @@
+# Local workaround: this machine can't reach containers over Docker's bridge network, so Postgres uses the host's
+# network and listens on localhost:5432 directly. Same data volume. Delete this file to go back to the bridge.
+services:
+  db:
+    network_mode: host
+    ports: !reset []
