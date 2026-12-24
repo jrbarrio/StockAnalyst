@@ -1013,6 +1013,22 @@ dialog::backdrop {
   gap: 8px;
   overflow-wrap: anywhere;
 }
+.confirmation {
+  border-color: var(--primary);
+}
+.confirmation dl > div {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.confirmation dt {
+  color: var(--muted);
+}
+.confirmation dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .question-form {
   display: flex;
   flex-direction: column;

@@ -211,7 +211,6 @@ ToolUse = Annotated[
     Field(discriminator='tool'),
 ]
 USES: dict[str, type[Use]] = {use.model_fields['tool'].default: use for use in Use.__subclasses__()}
-OFFERED = {name: use for name, use in USES.items() if not use.changes_data}
 
 
 class CheckedCall(Model):
@@ -241,19 +240,19 @@ def described(name, use):
     return Tool(name, ' '.join(use.__doc__.split()), parameters)
 
 
-TOOLS = [described(name, use) for name, use in OFFERED.items()]
+TOOLS = [described(name, use) for name, use in USES.items()]
 
 
 def checked(call):
     arguments = call.arguments
     use, problem = None, None
-    if call.name not in OFFERED:
+    if call.name not in USES:
         problem = 'There is no such tool.'
     elif not is_object(arguments):
         problem = 'The arguments are not a JSON object.'
     else:
         try:
-            use = OFFERED[call.name].model_validate_json(arguments)
+            use = USES[call.name].model_validate_json(arguments)
         except ValidationError as error:
             problem = explained(error)
     # What isn't well formed can't be sent back: some models reject the whole conversation.

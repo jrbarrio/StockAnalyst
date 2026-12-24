@@ -1,8 +1,9 @@
 /** A conversation with the Copilot. It asks the API for each step, uses the tools that the step wants and sends their
  * results, until there is an answer. */
 import {ApiError, request, type Schemas, stopsThePage} from '../api/client';
-import {noticeError} from '../api/queries';
-import {labelOf, read, type ReadingUse} from './tools';
+import {discardKeptData, noticeError} from '../api/queries';
+import {prepare, type Proposal} from './changes';
+import {changesData, type ChangingUse, labelOf, read, type ReadingUse} from './tools';
 
 type Message = Schemas['Conversation']['messages'][number];
 type Call = Schemas['CheckedCall'];
@@ -11,7 +12,14 @@ export type View = Pick<Schemas['Conversation'], 'page' | 'symbol'>;
 export type Entry = {id: number} & (
   | {kind: 'question' | 'answer' | 'problem' | 'note'; text: string}
   | {kind: 'tool'; label: string; state: 'running' | 'done' | 'failed'}
+  | {
+      kind: 'proposal';
+      proposal: Proposal;
+      state: 'waiting' | 'sending' | 'done' | 'cancelled' | 'failed';
+      problem?: string;
+    }
 );
+export type ProposalEntry = Extract<Entry, {kind: 'proposal'}>;
 type Content<E = Entry> = E extends Entry ? Omit<E, 'id'> : never;
 
 export interface State {
@@ -33,6 +41,7 @@ export class Conversation {
   private steps = 0;
   private asking = false;
   private running = new AbortController();
+  private decide: (confirmed: boolean) => void = () => {};
 
   readonly subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -57,9 +66,20 @@ export class Conversation {
     void this.run();
   }
 
+  /** The answer to the change that is waiting for one. */
+  confirm() {
+    this.decide(true);
+  }
+
+  cancel() {
+    this.decide(false);
+  }
+
+  /** Not while a change is being sent: nobody would know whether it was made. */
   stop() {
-    if (!this.state.busy) return;
+    if (!this.state.busy || isSending(this.state)) return;
     this.running.abort();
+    this.decide(false);
     const entries = this.state.entries.map(entry =>
       entry.kind === 'tool' && entry.state === 'running' ? {...entry, state: 'failed' as const} : entry,
     );
@@ -97,7 +117,7 @@ export class Conversation {
         calls: calls.map(({id, name, arguments: written}) => ({id, name, arguments: written})),
       });
       for (const call of calls) {
-        const result = await this.use(call);
+        const result = await this.use(call, signal);
         if (signal.aborted) return;
         this.pending.push({role: 'tool', call_id: call.id, text: this.fitting(result)});
       }
@@ -119,12 +139,12 @@ export class Conversation {
   }
 
   /** What to tell the model about a tool it wants to use, after using it. */
-  private async use({name, use, problem}: Call) {
+  private async use({name, use, problem}: Call, signal: AbortSignal) {
     if (!use) {
       this.add({kind: 'tool', label: name, state: 'failed'});
       return problem ?? 'It could not be used.';
     }
-    return this.look(use as ReadingUse);
+    return changesData(use) ? this.propose(use, signal) : this.look(use);
   }
 
   private async look(use: ReadingUse) {
@@ -137,6 +157,41 @@ export class Conversation {
       this.change(id, {state: 'failed'});
       return refusal(error);
     }
+  }
+
+  private async propose(use: ChangingUse, signal: AbortSignal) {
+    let proposal;
+    try {
+      proposal = await prepare(use);
+    } catch (error) {
+      return refusal(error);
+    }
+    if (typeof proposal === 'string') return proposal;
+    if (signal.aborted) return '';
+    const id = this.add({kind: 'proposal', proposal, state: 'waiting'});
+    if (!(await this.decision(id))) return 'The customer declined: nothing was changed.';
+    try {
+      const result = await proposal.send();
+      this.change(id, {state: 'done'});
+      return `Done. ${JSON.stringify(result ?? {})}`;
+    } catch (error) {
+      const problem = mayHaveBeenMade(error) ? UNKNOWN_RESULT : (error as Error).message;
+      this.change(id, {state: 'failed', problem});
+      if (!mayHaveBeenMade(error)) return refusal(error);
+      void discardKeptData();
+      throw new ApiError('internal', 'The conversation has stopped because of the change above.');
+    }
+  }
+
+  /** Whether the customer confirms the change. Only the first answer counts, so a double click sends it once. */
+  private decision(id: number) {
+    return new Promise<boolean>(resolve => {
+      this.decide = confirmed => {
+        this.decide = () => {};
+        this.change(id, {state: confirmed ? 'sending' : 'cancelled'});
+        resolve(confirmed);
+      };
+    });
   }
 
   private fitting(result: string) {
@@ -169,6 +224,22 @@ export class Conversation {
     this.state = {...this.state, ...changes};
     this.listeners.forEach(notify => notify());
   }
+}
+
+const UNKNOWN_RESULT =
+  'There was no clear answer, so it may or may not have been made. Check the page before trying again.';
+
+/** Whether the change could have been made even though it failed. */
+function mayHaveBeenMade(error: unknown) {
+  return !(error instanceof ApiError) || ['unreachable', 'internal', 'storage_unavailable'].includes(error.code);
+}
+
+export function isWaiting({entries}: State) {
+  return entries.some(entry => entry.kind === 'proposal' && entry.state === 'waiting');
+}
+
+export function isSending({entries}: State) {
+  return entries.some(entry => entry.kind === 'proposal' && entry.state === 'sending');
 }
 
 /** The message of an error that the model can do something about. The rest end the conversation. */

@@ -5,9 +5,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from stockanalyst.adapters.api import copilot_tools
 from stockanalyst.adapters.api.copilot import LONGEST_CONVERSATION, LONGEST_QUESTION, LONGEST_RESULT
-from stockanalyst.adapters.api.copilot_tools import OFFERED, USES, checked, described
+from stockanalyst.adapters.api.copilot_tools import USES, checked, described
 from stockanalyst.domain.chat import Reply, ToolCall
 from stockanalyst.domain.errors import CopilotLimitReached, CopilotNotConfigured, CopilotUnavailable
 from tests.test_api import LUIS, app, browser, code, services, settings, sign_in
@@ -20,11 +19,6 @@ TICKER_TOOLS = [name for name, use in USES.items() if 'symbol' in use.model_fiel
 
 def asked(*messages, **changes):
     return {'messages': [*(messages or [QUESTION])], 'page': 'portfolio', **changes}
-
-
-@pytest.fixture
-def every_tool(monkeypatch):
-    monkeypatch.setattr(copilot_tools, 'OFFERED', USES)
 
 
 def call(name, arguments):
@@ -62,7 +56,7 @@ def test_a_call_goes_to_the_client_and_its_result_back_to_the_model(services, si
     assert [m.role for m in messages] == ['system', 'user', 'assistant', 'tool']
     assert messages[2].calls == (ToolCall('c1', 'get_prices', '{"symbol": "tef.mc", "period": "1mo"}'),)
     assert messages[3].call_id == 'c1'
-    assert [tool.name for tool in tools] == list(OFFERED)
+    assert [tool.name for tool in tools] == list(USES)
 
 
 def test_the_model_is_not_told_who_the_customer_is(services, sign_in):
@@ -102,7 +96,7 @@ def test_what_is_not_accepted(services, sign_in, body):
 
 def test_tools_sent_by_the_client_are_ignored(services, sign_in):
     sign_in().post('/api/copilot', json=asked(tools=[{'name': 'delete_everything'}]))
-    assert [tool.name for tool in services.copilot.model.asked[0][1]] == list(OFFERED)
+    assert [tool.name for tool in services.copilot.model.asked[0][1]] == list(USES)
 
 
 def test_the_longest_texts_are_accepted(sign_in):
@@ -170,7 +164,6 @@ def test_only_three_tools_change_something():
 BUY = {'symbol': 'TEF.MC', 'type': 'buy', 'date': '2026-01-02', 'shares': 10}
 
 
-@pytest.mark.usefixtures('every_tool')
 def test_good_arguments():
     checked_call = call('record_transaction', {**BUY, 'symbol': ' tef.mc ', 'price': 4.123456789})
     assert checked_call.problem is None
@@ -187,7 +180,6 @@ def test_good_arguments():
         assert call('get_news', {'symbol': symbol}).use.symbol == symbol
 
 
-@pytest.mark.usefixtures('every_tool')
 @pytest.mark.parametrize('name', TICKER_TOOLS)
 @pytest.mark.parametrize(
     'symbol', ['..', '.', '', '../x', 'A/B', 'A?b', 'A#b', '%2e%2e', 'A B', 'Ñ', 'A' * 31, 5, None]
@@ -200,7 +192,6 @@ def test_symbols_that_could_lead_elsewhere(name, symbol):
     assert result.use is None and 'symbol' in result.problem
 
 
-@pytest.mark.usefixtures('every_tool')
 @pytest.mark.parametrize(
     'name, arguments',
     [

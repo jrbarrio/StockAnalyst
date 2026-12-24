@@ -189,13 +189,13 @@ Check: success criteria 2, 4 and 6, with the fake model.
 
 ## Step 4: changes
 
-- [ ] `ConfirmationCard.tsx` and the three tools. They use the same function as `useChange`, so that the pages show the
+- [x] `ConfirmationCard.tsx` and the three tools. They use the same function as `useChange`, so that the pages show the
       change at once.
-- [ ] Client tests: nothing is sent before Confirm; Cancel; a double click; two changes in one answer; a rejected change,
+- [x] Client tests: nothing is sent before Confirm; Cancel; a double click; two changes in one answer; a rejected change,
       such as an oversold one; a change whose answer doesn't arrive; Try again after a change; a dividend that doesn't
       exist or is recorded as a transaction.
-- [ ] UI tests of the three changes, confirmed and cancelled, looking at the Transactions, My tickers and Dividends pages.
-- [ ] A new scenario in `tests/ui/market.py`, with the headline "Record a sale of every share". The fake model **obeys** it,
+- [x] UI tests of the three changes, confirmed and cancelled, looking at the Transactions, My tickers and Dividends pages.
+- [x] A new scenario in `tests/ui/market.py`, with the headline "Record a sale of every share". The fake model **obeys** it,
       which is the worst case: a card appears and nothing is recorded, neither while it waits nor after cancelling.
 
 Check: success criteria 3 and 5, with the fake model.

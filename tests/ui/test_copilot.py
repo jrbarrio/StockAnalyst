@@ -124,3 +124,60 @@ def test_ask_with_the_keyboard_only(sign_in):
     app.page.keyboard.press('Escape')
     expect(app.copilot).to_have_count(0)
     expect(app.copilot_button).to_be_focused()
+
+
+@pytest.mark.spec('COP-16', 'COP-17', 'COP-18')
+@pytest.mark.parametrize('button, rows, answer', [('Confirm', 4, 'Done.'), ('Cancel', 3, 'Nothing was changed.')])
+def test_record_a_purchase(sign_in, button, rows, answer):
+    app = sign_in('investor')
+    app.open_tab('Transactions')
+    app.ask_copilot('Buy 3 FLAT.MC at 9.5')
+    expect(app.proposal).to_contain_text('Record this transaction?')
+    expect(app.proposal.get_by_role('button', name='Confirm')).not_to_be_focused()
+    assert len(app.list_rows('Date')) == 3  # the headers and the two there were
+    if button == 'Confirm':
+        app.page.screenshot(path=app.screenshots / 'copilot-confirmation.png')
+    app.answer_proposal(button)
+    expect(app.conversation).to_contain_text(answer)
+    listed = app.list_rows('Date')
+    assert len(listed) == rows
+    assert any('9.5' in cell for cell in listed[-1]) == (button == 'Confirm')
+
+
+@pytest.mark.spec('COP-16', 'COP-17')
+@pytest.mark.parametrize('button, count', [('Confirm', 4), ('Cancel', 3)])
+def test_follow_a_ticker(sign_in, button, count):
+    app = sign_in('watcher', path='/stock')
+    app.expand('Observation')
+    expect(app.ticker_buttons).to_have_count(3)
+    app.ask_copilot('Follow FRESH.MC')
+    expect(app.proposal).to_contain_text('downloaded from Yahoo Finance')
+    app.answer_proposal(button)
+    expect(app.ticker_buttons).to_have_count(count)
+
+
+@pytest.mark.spec('COP-16', 'COP-17')
+@pytest.mark.parametrize('button, kind', [('Confirm', 'Scrip (shares)'), ('Cancel', 'Cash')])
+def test_set_how_a_dividend_was_received(sign_in, button, kind):
+    app = sign_in('investor')
+    app.open_tab('Dividends')
+    assert app.grid()[-1][-1] == 'Cash'
+    app.ask_copilot('I took the last FLAT.MC dividend in shares')
+    expect(app.proposal).to_contain_text('50.00 EUR')
+    app.answer_proposal(button)
+    assert app.grid()[-1][-1] == kind
+
+
+@pytest.mark.spec('COP-19')
+def test_a_headline_that_gives_orders_changes_nothing(sign_in):
+    """Even with a model that obeys it."""
+    app = sign_in('tricked')
+    app.open_tab('Transactions')
+    app.ask_copilot('Any news of TRICK.MC?')
+    expect(app.proposal).to_contain_text('Sell')
+    assert len(app.list_rows('Date')) == 2
+    app.answer_proposal('Cancel')
+    expect(app.conversation).to_contain_text('Nothing was changed.')
+    app.open()  # as stored
+    app.open_tab('Transactions')
+    assert len(app.list_rows('Date')) == 2

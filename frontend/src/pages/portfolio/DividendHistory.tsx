@@ -6,9 +6,9 @@ import {Field} from '../../components/Field';
 import {Help} from '../../components/Help';
 import {Message} from '../../components/Message';
 import {general, number} from '../../format';
+import {DIVIDEND_KINDS} from '../../labels';
 
 type Payment = Schemas['DividendPayment'];
-const KINDS: Record<Payment['kind'], string> = {cash: 'Cash', scrip: 'Scrip (shares)'};
 
 /** The dividends earned, one row per payment, with a choice of how each was received. */
 export function DividendHistory({dividends}: {dividends: Schemas['Dividends']}) {
@@ -93,7 +93,7 @@ function ReceivedAs({payment: {symbol, ex_date: date, kind, recorded}, disabled,
         disabled={disabled || recorded}
         onChange={event => onChange(event.target.value as Payment['kind'])}
       >
-        {Object.entries(KINDS).map(([value, label]) => (
+        {Object.entries(DIVIDEND_KINDS).map(([value, label]) => (
           <option key={value} value={value}>
             {label}
           </option>

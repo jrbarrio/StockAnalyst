@@ -4,7 +4,8 @@ import {shownTicker} from '../addresses';
 import {queryClient, watchlistQuery} from '../api/queries';
 import {Icon} from '../components/Icon';
 import {Message} from '../components/Message';
-import {Conversation, type Entry, type View} from './conversation';
+import {ConfirmationCard} from './ConfirmationCard';
+import {Conversation, type Entry, isSending, isWaiting, type View} from './conversation';
 
 const LONGEST_QUESTION = 4000;
 const PAGES: Record<string, View['page']> = {'/stock': 'tickers', '/alerts': 'alerts', '/profile': 'profile'};
@@ -74,7 +75,8 @@ interface ChatProps {
 }
 
 function Chat({conversation, question}: ChatProps) {
-  const {entries, busy, canRetry} = useSyncExternalStore(conversation.subscribe, conversation.current);
+  const state = useSyncExternalStore(conversation.subscribe, conversation.current);
+  const {entries, busy, canRetry} = state;
   const [text, setText] = useState('');
   const view = useView();
   const log = useRef<HTMLDivElement>(null);
@@ -93,14 +95,9 @@ function Chat({conversation, question}: ChatProps) {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) send(event);
   }
 
-  function stop() {
-    conversation.stop();
-    question.current?.focus(); // the button is gone
-  }
-
-  function retry() {
-    conversation.retry();
-    question.current?.focus();
+  function andFocus(action: () => void) {
+    action();
+    question.current?.focus(); // the button that was pressed goes away
   }
 
   return (
@@ -112,9 +109,14 @@ function Chat({conversation, question}: ChatProps) {
           </p>
         )}
         {entries.map(entry => (
-          <Shown key={entry.id} entry={entry} />
+          <Shown
+            key={entry.id}
+            entry={entry}
+            onConfirm={() => andFocus(() => conversation.confirm())}
+            onCancel={() => andFocus(() => conversation.cancel())}
+          />
         ))}
-        {busy && <p className="caption">Working on it…</p>}
+        {busy && !isWaiting(state) && <p className="caption">Working on it…</p>}
       </div>
       <form className="question-form" onSubmit={send}>
         <textarea
@@ -131,12 +133,17 @@ function Chat({conversation, question}: ChatProps) {
             Send
           </button>
           {busy && (
-            <button type="button" className="button" onClick={stop}>
+            <button
+              type="button"
+              className="button"
+              disabled={isSending(state)}
+              onClick={() => andFocus(() => conversation.stop())}
+            >
               Stop
             </button>
           )}
           {canRetry && (
-            <button type="button" className="button" onClick={retry}>
+            <button type="button" className="button" onClick={() => andFocus(() => conversation.retry())}>
               Try again
             </button>
           )}
@@ -148,8 +155,14 @@ function Chat({conversation, question}: ChatProps) {
 
 const MARKS = {running: ['…', 'muted'], done: ['✓', 'green'], failed: ['✗', 'red']} as const;
 
+interface ShownProps {
+  entry: Entry;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
 /** The texts of the model are shown as they are, without giving a meaning to any of it. */
-function Shown({entry}: {entry: Entry}) {
+function Shown({entry, onConfirm, onCancel}: ShownProps) {
   switch (entry.kind) {
     case 'question':
     case 'answer':
@@ -158,6 +171,8 @@ function Shown({entry}: {entry: Entry}) {
       return <p className="caption">{entry.text}</p>;
     case 'problem':
       return <Message kind="error">{entry.text}</Message>;
+    case 'proposal':
+      return <ConfirmationCard entry={entry} onConfirm={onConfirm} onCancel={onCancel} />;
     case 'tool': {
       const [mark, color] = MARKS[entry.state];
       return (

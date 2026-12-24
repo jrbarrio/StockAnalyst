@@ -4,14 +4,9 @@ import {useChange} from '../../api/queries';
 import {Field} from '../../components/Field';
 import {Message} from '../../components/Message';
 import {general, localDate, number} from '../../format';
+import {TRANSACTION_TYPES} from '../../labels';
 
 type Type = Schemas['NewTransaction']['type'];
-const TYPES: Record<Type, string> = {
-  buy: 'Buy',
-  company_equity: 'Company equity',
-  scrip: 'Scrip dividend',
-  sell: 'Sell',
-};
 
 function emptyForm() {
   return {symbol: '', type: 'buy' as Type, date: localDate(new Date()), shares: '', price: ''};
@@ -75,7 +70,7 @@ export function TransactionForm() {
         >
           {id => (
             <select id={id} {...change('type')}>
-              {Object.entries(TYPES).map(([type, label]) => (
+              {Object.entries(TRANSACTION_TYPES).map(([type, label]) => (
                 <option key={type} value={type}>
                   {label}
                 </option>

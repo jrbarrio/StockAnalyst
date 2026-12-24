@@ -1,7 +1,7 @@
 # Copilot
 
-Answers questions about the customer's portfolio and tickers in plain words, looking things up with the same requests as
-the pages.
+Answers questions about the customer's portfolio and tickers in plain words, and makes three kinds of change if they
+confirm it, with the same requests as the pages.
 
 ## How it works
 
@@ -35,9 +35,26 @@ the pages.
   that doesn't exist, nothing is requested: the model is told what is wrong. A symbol has up to 30 letters, digits and
   `.` `-` `=` `^` `&`, with at least one letter or digit.
 
+- **COP-16** It can make three changes: `record_transaction`, `follow_ticker` and `set_dividend_kind` (cash or scrip). The
+  rules of the pages apply to them: see [Transactions](../portfolio/transactions.md),
+  [Followed tickers](../tickers/followed-tickers.md) and [Dividends received](../dividends/dividends-received.md).
 - **COP-15** Of what the pages get, the model isn't sent the value of each stock in the portfolio's chart, the moving
   averages of the prices or the addresses of the news. Series of more than 60 dates are cut to 60, evenly spaced, with the
   first and the last, and the model is told.
+
+## Changes
+
+- **COP-17** Before a change, a card shows what will be done, and only its Confirm button sends it, once. Until it is
+  answered, no other question can be sent. Cancel and Stop change nothing. Several changes are asked for one by one.
+  After a change, the pages show it at once.
+- **COP-18** The app makes the card from the checked arguments, never from the text of the model. A transaction shows its
+  type, ticker, shares with every decimal, price or "That day's close", and date. The card says if a ticker will also be
+  followed, and that it may be downloaded. The Confirm button doesn't have the focus at first.
+- **COP-20** There is no card for a dividend that wasn't received or is recorded as a transaction (DIV-07), nor to follow
+  a ticker already followed: the model is told why.
+- **COP-21** If a change is rejected, the card and the model say why. If it isn't clear whether it was made, because there
+  was no answer or the app failed, the conversation stops and the card says to check the page before trying again. While a
+  change is being sent, Stop is disabled.
 
 ## The panel
 
@@ -60,13 +77,17 @@ the pages.
 - **COP-09** If there is no key, or OpenRouter rejects it, the Copilot says how to configure it. If a limit of the key is
   reached, it says so, and when to try again if OpenRouter does. If the models are busy, take more than 60 seconds or
   give an answer that is empty or makes no sense, it says so. These messages never quote OpenRouter or the key, and
-  the page goes on working. Try again repeats only the last request to the model, not the tools already used.
+  the page goes on working. Try again repeats only the last request to the model, not the tools already used or
+  the changes made.
 
 ## Privacy and trust
 
 - **COP-10** Questions, and the data that the tools return for them, go to OpenRouter and the provider it chooses, which
   may keep them or train on them. The customer's name, email and number are never sent, unless they write them in a
   question. A notice that is always in the panel says so.
+- **COP-19** Names, descriptions and headlines come from Yahoo Finance and aren't trusted. The model is told that what the
+  tools return is data, but the protection doesn't depend on it: a text that deceives the model can at most make a card
+  appear, or the answer wrong.
 
 Code: `application/copilot.py`, `adapters/openrouter.py`, `adapters/api/copilot.py`, `adapters/api/copilot_tools.py`,
 `frontend/src/copilot/`. Tests: `tests/test_copilot.py`, `tests/test_copilot_api.py`,

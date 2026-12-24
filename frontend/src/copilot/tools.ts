@@ -10,6 +10,10 @@ export type ChangingName = 'record_transaction' | 'follow_ticker' | 'set_dividen
 export type ChangingUse = UseOf<ChangingName>;
 export type ReadingUse = Exclude<Use, ChangingUse>;
 
+export function changesData(use: Use): use is ChangingUse {
+  return ['record_transaction', 'follow_ticker', 'set_dividend_kind'].includes(use.tool);
+}
+
 interface Tool<N extends Name> {
   /** What it looks up, for the customer. */
   label: (use: UseOf<N>) => string;

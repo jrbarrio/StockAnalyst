@@ -1,6 +1,7 @@
 import {screen, waitFor, within} from '@testing-library/react';
 import {expect, test, vi} from 'vitest';
 import {type Schemas} from '../api/client';
+import {queryClient} from '../api/queries';
 import {Failure, openApp} from '../testing/app';
 import {customer, news, prices, session, watchlist} from '../testing/data';
 import {thinned} from './tools';
@@ -253,4 +254,153 @@ test('long series are thinned, keeping the first and the last date', () => {
   expect(series.dates.map(day => Number(day.slice(4)))).toEqual(series.close);
   const short = {dates: dates.slice(0, 60), close: dates.slice(0, 60)};
   expect(thinned(short)).toBe(short);
+});
+
+// --- Changes ------------------------------------------------------------------------
+
+const BUY: Use = {tool: 'record_transaction', symbol: 'FLAT.MC', type: 'buy', date: '2026-12-01', shares: 123456789.5};
+const RECORDED = {symbol: 'FLAT.MC', type: 'buy', date: '2026-12-01', shares: 123456789.5, price: 11};
+const SCRIP: Use = {tool: 'set_dividend_kind', symbol: 'DIVI.MC', ex_date: '2026-07-27', kind: 'scrip'};
+const card = (name: RegExp | string = 'Record this transaction?') => screen.findByRole('group', {name});
+const changesIn = (used: string[]) => used.filter(request => !/^GET|copilot/.test(request));
+
+test('a purchase is recorded only after confirming it, and once with a double click', async () => {
+  const {ask, asked, used, user, log} = await openCopilot([step(BUY), answer('Recorded.')], {
+    'POST /api/transactions': RECORDED,
+  });
+  await ask('Buy');
+  const shown = await card();
+  expect(shown).toHaveTextContent(/Buy.*FLAT.MC.*123,456,789.5.*That day's close.*2026-12-01/);
+  expect(shown).not.toHaveTextContent("You don't follow");
+  const confirm = within(shown).getByRole('button', {name: 'Confirm'});
+  expect(confirm).not.toHaveFocus();
+  await ask('Something else');
+  expect(asked()).toHaveLength(1);
+  expect(changesIn(used())).toEqual([]);
+
+  await user.dblClick(confirm);
+  await within(log).findByText('Recorded.');
+  expect(changesIn(used())).toEqual(['POST /api/transactions']);
+  expect(within(shown).getByText('✓ Done')).toBeVisible();
+  expect(results(asked()[1]!)[0]).toContain('"price":11');
+});
+
+test('cancelling changes nothing, and the model knows', async () => {
+  const {ask, asked, used, user, log} = await openCopilot([step(BUY), answer('All right.')]);
+  await ask('Buy');
+  await user.click(within(await card()).getByRole('button', {name: 'Cancel'}));
+  await within(log).findByText('All right.');
+  expect(changesIn(used())).toEqual([]);
+  expect(results(asked()[1]!)).toEqual(['The customer declined: nothing was changed.']);
+});
+
+test('Stop also cancels the change that is waiting', async () => {
+  const {ask, asked, used, user} = await openCopilot([step(BUY)]);
+  await ask('Buy');
+  const shown = await card();
+  await user.click(screen.getByRole('button', {name: 'Stop'}));
+  expect(shown).toHaveTextContent('Cancelled');
+  expect(within(shown).queryByRole('button')).toBeNull();
+  expect([asked().length, changesIn(used())]).toEqual([1, []]);
+});
+
+test('two changes are asked for one by one', async () => {
+  const follow: Use = {tool: 'follow_ticker', symbol: 'NEW.MC'};
+  const {ask, used, user, log} = await openCopilot([step(follow, SCRIP), answer('Both done.')], {
+    'POST /api/watchlist': {symbol: 'NEW.MC'},
+    'PUT /api/dividends/DIVI.MC/2026-07-27': undefined,
+  });
+  await ask('Both');
+  const first = await card('Follow this ticker?');
+  expect(first).toHaveTextContent('downloaded from Yahoo Finance');
+  expect(screen.queryByRole('group', {name: /dividend/})).toBeNull();
+  await user.click(within(first).getByRole('button', {name: 'Confirm'}));
+  const second = await card(/dividend/);
+  expect(second).toHaveTextContent(/DIVI.MC.*2026-07-27.*50.00 EUR.*Scrip \(shares\)/);
+  await user.click(within(second).getByRole('button', {name: 'Confirm'}));
+  await within(log).findByText('Both done.');
+  expect(changesIn(used())).toEqual(['POST /api/watchlist', 'PUT /api/dividends/DIVI.MC/2026-07-27']);
+});
+
+test('it says if the ticker of a transaction will be followed too', async () => {
+  const {ask} = await openCopilot([step({...BUY, symbol: 'NEW.MC', price: 0.00001234})]);
+  await ask('Buy');
+  const shown = await card();
+  expect(shown).toHaveTextContent("You don't follow NEW.MC: it will be followed too.");
+  expect(shown).toHaveTextContent('0.00001234, in the ticker');
+});
+
+test('the model is told why a change was rejected', async () => {
+  const oversold = new Failure(409, {code: 'oversold', message: 'You only have 100 shares.'});
+  const {ask, asked, user, log} = await openCopilot([step({...BUY, type: 'sell'}), answer('Too many.')], {
+    'POST /api/transactions': oversold,
+  });
+  await ask('Sell');
+  await user.click(within(await card()).getByRole('button', {name: 'Confirm'}));
+  await within(log).findByText('Too many.');
+  expect(await card()).toHaveTextContent('You only have 100 shares.');
+  expect(results(asked()[1]!)).toEqual(['It failed: You only have 100 shares.']);
+});
+
+test('a change without a clear answer stops the conversation', async () => {
+  const {ask, asked, user, log} = await openCopilot([step(BUY)], {'POST /api/transactions': new Failure(500, null)});
+  await ask('Buy');
+  await user.click(within(await card()).getByRole('button', {name: 'Confirm'}));
+  expect(await within(log).findByText(/may or may not have been made. Check the page/)).toBeVisible();
+  expect(screen.queryByRole('button', {name: /Try again|Stop/})).toBeNull();
+  expect(asked()).toHaveLength(1);
+});
+
+test('a change can not be stopped while it is being sent', async () => {
+  const {ask, user} = await openCopilot([step(BUY)]);
+  const api = globalThis.fetch;
+  vi.stubGlobal('fetch', (address: string, options: RequestInit) =>
+    address === '/api/transactions' ? new Promise(() => {}) : api(address, options),
+  );
+  await ask('Buy');
+  await user.click(within(await card()).getByRole('button', {name: 'Confirm'}));
+  expect(screen.getByRole('button', {name: 'Stop'})).toBeDisabled();
+  expect(await card()).toHaveTextContent('Sending…');
+});
+
+test('Try again after a change does not make it twice', async () => {
+  const busy = new Failure(502, {code: 'copilot_unavailable', message: 'Busy.'});
+  const {ask, used, user, log} = await openCopilot([step(BUY), busy, answer('Recorded.')], {
+    'POST /api/transactions': RECORDED,
+  });
+  await ask('Buy');
+  await user.click(within(await card()).getByRole('button', {name: 'Confirm'}));
+  await user.click(await screen.findByRole('button', {name: 'Try again'}));
+  await within(log).findByText('Recorded.');
+  expect(changesIn(used())).toEqual(['POST /api/transactions']);
+});
+
+test.each<[string, Use, string]>([
+  ['a dividend that does not exist', {...SCRIP, ex_date: '2026-07-28'}, 'received no dividend'],
+  ['a dividend recorded as a transaction', {...SCRIP, symbol: 'FLAT.MC', ex_date: '2026-09-15'}, 'delete it first'],
+  ['a ticker already followed', {tool: 'follow_ticker', symbol: 'ACME.MC'}, 'already follows'],
+])('there is nothing to confirm for %s', async (_, use, reason) => {
+  const {ask, asked, used, log} = await openCopilot([step(use), answer('It cannot be.')]);
+  await ask('Do it');
+  await within(log).findByText('It cannot be.');
+  expect(results(asked()[1]!)).toEqual([expect.stringContaining(reason)]);
+  expect(screen.queryByRole('group')).toBeNull();
+  expect(changesIn(used())).toEqual([]);
+});
+
+test('a change being prepared when it was stopped is not asked for later', async () => {
+  const {ask, user, log} = await openCopilot([step(BUY), answer('Second.')]);
+  const api = globalThis.fetch;
+  let arrive = () => {};
+  vi.stubGlobal('fetch', async (address: string, options: RequestInit) => {
+    if (address === '/api/watchlist') await new Promise<void>(resolve => (arrive = resolve));
+    return api(address, options);
+  });
+  await ask('Buy');
+  await user.click(screen.getByRole('button', {name: 'Stop'}));
+  await ask('Something else');
+  arrive();
+  await within(log).findByText('Second.');
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+  expect(screen.queryByRole('group')).toBeNull();
 });

@@ -200,6 +200,16 @@ class AppPage:
     def copilot_tools_used(self):
         return self.conversation.locator('.tool-used')
 
+    @property
+    def proposal(self):
+        """The last change that the Copilot has asked to confirm."""
+        return self.conversation.get_by_role('group').last
+
+    def answer_proposal(self, button):
+        self.proposal.get_by_role('button', name=button, exact=True).click()
+        expect(self.copilot.get_by_role('button', name='Stop')).to_have_count(0)
+        self.settle()
+
     def ask_copilot(self, question):
         """Opens the panel if it is closed."""
         if not self.copilot.is_visible():

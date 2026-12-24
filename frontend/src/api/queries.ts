@@ -132,11 +132,22 @@ export const newsQuery = (symbol: string) =>
 
 /** A change to the customer's data. Whatever the pages keep may be wrong after it. */
 export function useChange<Input, Output>(change: (input: Input) => Promise<Output>) {
-  return useMutation({
-    mutationFn: change,
-    onSuccess: () => {
-      queryClient.removeQueries({type: 'inactive'});
-      return queryClient.invalidateQueries();
-    },
-  });
+  return useMutation({mutationFn: change, onSuccess: discardKeptData});
+}
+
+/** The same outside a component. */
+export async function makeChange<Output>(change: () => Promise<Output>) {
+  try {
+    const result = await change();
+    void discardKeptData();
+    return result;
+  } catch (error) {
+    noticeError(error as Error);
+    throw error;
+  }
+}
+
+export function discardKeptData() {
+  queryClient.removeQueries({type: 'inactive'});
+  return queryClient.invalidateQueries();
 }
