@@ -1,9 +1,11 @@
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from stockanalyst.domain.technical import (
-    BEARISH, BULLISH, analyze, days_since_cross, drawdown_periods, risk_metrics, technical_target,
+    BEARISH, BULLISH, analyze, days_since_cross, drawdown_periods, moving_averages, risk_metrics, technical_target,
 )
 from tests.fakes import daily_prices
 
@@ -64,3 +66,18 @@ def test_too_few_prices():
     assert analyze(daily_prices().iloc[:0]) is None
     one = analyze(daily_prices().iloc[:1])
     assert one.risk is None and one.signals.sma50 is None
+
+
+def test_moving_averages_use_the_history_before_their_first_date():
+    closes = pd.Series([1, 2, 3, 4, 5], index=pd.bdate_range('2026-01-05', periods=5), dtype=float)
+    averages = moving_averages(closes, [2, 4], closes.index[2])
+    assert averages.index.equals(closes.index[2:])
+    assert averages[2].tolist() == [2.5, 3.5, 4.5]
+    assert pd.isna(averages[4].iloc[0]) and averages[4].iloc[1:].tolist() == [2.5, 3.5]
+    assert moving_averages(closes.iloc[:0], [2], closes.index[0]).empty
+
+
+def test_change_to_the_target():
+    signals = analyze(prices_from(np.linspace(50, 100, 400))).signals
+    assert signals.target_change == pytest.approx(101 / 100 - 1)   # the 1-year high is 1% above the last close
+    assert replace(signals, price=0.0).target_change is None

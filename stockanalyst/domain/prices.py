@@ -1,4 +1,7 @@
 """Price history calculations on the domain's daily price DataFrame (see models.PRICE_COLUMNS)."""
+from dataclasses import dataclass
+from datetime import date
+
 import pandas as pd
 
 PERIOD_OFFSETS = {
@@ -35,3 +38,21 @@ def history_for_period(prices, period, today):
     """Bars to chart for `period`: daily, or weekly for long periods. Dividend and split columns are dropped."""
     data = slice_period(prices, period, today).drop(columns=['dividends', 'stock_splits'], errors='ignore')
     return to_weekly(data) if period in WEEKLY_PERIODS else data
+
+
+@dataclass(frozen=True)
+class PeriodSummary:
+    change: float | None  # last close over the first one, e.g. 0.12 = +12%
+    high: float
+    low: float
+    last: float
+    last_date: date
+
+
+def summarize(bars):
+    """The PeriodSummary of the bars of a chart; None if there are none."""
+    if bars.empty:
+        return None
+    first, last = float(bars['close'].iloc[0]), float(bars['close'].iloc[-1])
+    return PeriodSummary(last / first - 1 if first else None, float(bars['high'].max()), float(bars['low'].min()), last,
+                         bars.index[-1].date())

@@ -7,7 +7,7 @@ from stockanalyst.application.loader import TickerLoader
 from stockanalyst.application.service import TickerService
 from stockanalyst.domain.customers import VerifiedIdentity
 from stockanalyst.domain.portfolio import BUY, SELL, OversoldError
-from stockanalyst.domain.errors import TickerNotFound, TickerNotLoaded
+from stockanalyst.domain.errors import InvalidInput, TickerNotFound, TickerNotLoaded
 from tests.fakes import FakeCustomerRepository, FakeProvider, FakeRepository, snapshot
 
 ANA = VerifiedIdentity('google', 'sub-ana', 'ana@example.com', 'Ana')
@@ -33,7 +33,7 @@ def test_first_sign_in_registers_and_later_sign_ins_find_the_same_customer(setup
 
 def test_sign_in_requires_subject_and_email(setup):
     customers, _ = setup
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidInput):
         customers.sign_in(VerifiedIdentity('google', '', 'x@example.com'))
 
 
@@ -165,7 +165,7 @@ def test_cannot_sell_more_than_held_at_that_date(setup):
 def test_invalid_transactions_are_rejected(setup, shares, day):
     customers, _ = setup
     ana = customers.sign_in(ANA)
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidInput):
         customers.record(ana, 'TEF.MC', BUY, shares, day, 10)
     assert customers.transactions(ana) == []
 
@@ -212,6 +212,6 @@ def test_company_equity_purchases_are_recorded_as_such(setup):
     assert customers.transactions(ana)[0].company_equity
     assert customers.positions(ana)['AAPL'].avg_cost == pytest.approx(217.17)  # a normal purchase otherwise
     assert not customers.record(ana, 'AAPL', BUY, 1, date(2026, 6, 1), 200).company_equity
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidInput):
         customers.record(ana, 'AAPL', SELL, 1, date(2026, 7, 1), 250, company_equity=True)
     assert t.id

@@ -7,6 +7,7 @@ import pytest
 from stockanalyst.application.loader import TickerLoader
 from stockanalyst.application.service import TickerService
 from stockanalyst.domain.errors import StorageUnavailable, TickerNotFound
+from stockanalyst.domain.models import MarketData
 from tests.fakes import FakeProvider, FakeRepository, daily_prices, snapshot
 
 NOW = datetime(2026, 9, 27, 12, 0, tzinfo=timezone.utc)
@@ -113,3 +114,19 @@ def test_price_history_uses_service_clock():
     history = service.price_history('TEF.MC', '1mo')
     assert history.index[0] >= datetime(2026, 8, 27)
     assert 'dividends' not in history.columns
+
+
+def test_moving_averages_start_on_the_date_asked_for():
+    service, repo = make_service()
+    repo.save(snapshot('TEF.MC'))
+    averages = service.moving_averages('TEF.MC', [50, 200], '2026-09-01')
+    assert averages.index[0] == pd.Timestamp('2026-09-01')
+    assert averages.iloc[0].to_dict() == {50: 10, 200: 10}
+
+
+def test_change_of_the_price_since_the_last_close():
+    market = MarketData(current_price=20.5, previous_close=20.0)
+    assert (market.change, market.change_rate) == (0.5, 0.025)
+    for unknown in (MarketData(), MarketData(current_price=1.0), MarketData(previous_close=1.0),
+                    MarketData(current_price=1.0, previous_close=0.0)):
+        assert (unknown.change, unknown.change_rate) == (None, None)

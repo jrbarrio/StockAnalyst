@@ -15,6 +15,16 @@ class NextDividend:
     source: str                # ANNOUNCED (by the company, via the data provider) or ESTIMATED
 
 
+def dividends_per_year(dividends):
+    """Dividend per share paid in each calendar year with dividends (`dividends`: per share by ex-date)."""
+    return dividends.groupby(dividends.index.year).sum()
+
+
+def paid_since(dividends, years, today):
+    """The dividends with an ex-date in the last `years` years."""
+    return dividends[dividends.index > pd.Timestamp(today) - pd.DateOffset(years=years)]
+
+
 def next_dividend(stats, dividends, today):
     """The next dividend payment of a stock as of `today`, or None if there is none to expect.
 

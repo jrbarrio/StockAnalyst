@@ -16,10 +16,13 @@ from stockanalyst.adapters.components.alerts_grid import Mark, alerts_grid
 from stockanalyst.adapters.components.holdings_map import Tile, holdings_map
 from stockanalyst.bootstrap import build_services
 from stockanalyst.domain.customers import VerifiedIdentity
-from stockanalyst.domain.dividends import ESTIMATED
-from stockanalyst.domain.screening import ALL_MET, FUNDAMENTAL, MIN_TIMING, NOT_MET, TIMING, TIMING_PENDING
+from stockanalyst.domain.dividends import ESTIMATED, dividends_per_year, paid_since
+from stockanalyst.domain.prices import summarize
+from stockanalyst.domain.screening import (
+    ALL_MET, FUNDAMENTAL, MIN_TIMING, NOT_MET, TIMING, TIMING_PENDING, totals,
+)
 from stockanalyst.domain.portfolio import (
-    BUY, CASH, SCRIP, SELL, OversoldError, chart_dates, group_projection, projection_end,
+    BUY, CASH, SCRIP, SELL, OversoldError, Projection, chart_dates, payment_totals,
 )
 from stockanalyst.domain.errors import (
     ExchangeRateNotLoaded, StorageUnavailable, TickerNotFound, TickerNotLoaded,
@@ -153,14 +156,10 @@ def render_header(symbol, info, price_date=None):
 
 def render_key_figures(info):
     market, valuation = info.market_data, info.valuation
-    price, prev = market.price, market.last_close
-    delta = None
-    if price is not None and prev:
-        change = price - prev
-        delta = f'{change:+,.2f} ({change / prev:+.2%})'
+    delta = f'{market.change:+,.2f} ({market.change_rate:+.2%})' if market.change is not None else None
 
     st.divider()
-    st.container(key='main_figure').metric('Price', fmt_num(price), delta)
+    st.container(key='main_figure').metric('Price', fmt_num(market.price), delta)
     metric_pairs({
         '52-week low': fmt_num(market.fifty_two_week_low),
         '52-week high': fmt_num(market.fifty_two_week_high),
@@ -198,7 +197,7 @@ def render_at_a_glance(symbol, info, item):
     with st.container(border=True, key='at_a_glance'):
         st.markdown(f'**At a glance**  \n{verdict_text(screen.verdict) if screen else "–"}')
         for label, group in [('Timing signals', TIMING), ('Fundamentals', FUNDAMENTAL)]:
-            fact(label, '{} of {}'.format(*criteria_met(screen, group)) if screen else '–')
+            fact(label, f'{screen.met(group)} of {len(screen.group(group))}' if screen else '–')
         st.divider()
         fact('Trend', signals.trend.title() if signals else '–')
         fact('RSI (14)', f'{signals.rsi:.1f}, {signals.rsi_zone}' if signals and signals.rsi is not None else '–')
@@ -219,20 +218,14 @@ def fact(label, value):
 def target_text(signals, currency):
     if signals.target is None:
         return '–'
-    return f'{fmt_num(signals.target)} {currency}' + (f' ({signals.target / signals.price - 1:+.1%})'
-                                                      if signals.price else '')
+    change = f' ({signals.target_change:+.1%})' if signals.target_change is not None else ''
+    return f'{fmt_num(signals.target)} {currency}{change}'
 
 
 def holding_text(item):
     if not item.owned:
         return 'No shares'
     return f'{item.shares:,.8g} shares' + (f', {item.value:,.2f} {item.currency or ""}' if item.value else '')
-
-
-def criteria_met(screen, group):
-    """(how many criteria of the group are met, how many there are)."""
-    criteria = screen.group(group)
-    return sum(bool(c.met) for c in criteria), len(criteria)
 
 
 def verdict_text(verdict):
@@ -250,7 +243,6 @@ def render_chart(symbol):
     if is_empty(visible):
         st.info('No price history returned for this period.')
         return
-    start = visible.index[0]
 
     fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.75, 0.25], vertical_spacing=0.03)
     if chart_type == 'Candles':
@@ -262,13 +254,10 @@ def render_chart(symbol):
         fig.add_trace(go.Scatter(x=visible.index, y=visible['close'], name='Close', mode='lines',
                                  line={'color': theme.VALUE}), row=1, col=1)
 
-    # Averages use full daily history so long windows start at the left edge of the chart.
-    closes = safe('daily_closes', symbol) if overlays else None
-    for label in overlays if not is_empty(closes) else []:
-        window = int(label.split()[1])
-        sma = closes.rolling(window).mean()
-        sma = sma[sma.index >= start]
-        fig.add_trace(go.Scatter(x=sma.index, y=sma, name=label, mode='lines',
+    windows = [int(label.split()[1]) for label in overlays]
+    averages = safe('moving_averages', symbol, windows, visible.index[0]) if overlays else None
+    for label, window in zip(overlays, windows) if not is_empty(averages) else []:
+        fig.add_trace(go.Scatter(x=averages.index, y=averages[window], name=label, mode='lines',
                                  line={'width': 1.2, 'color': theme.AVERAGES[label]}), row=1, col=1)
 
     fig.add_trace(go.Bar(x=visible.index, y=visible['volume'], name='Volume', marker_color=theme.VOLUME),
@@ -276,12 +265,12 @@ def render_chart(symbol):
     fig.update_layout(height=620, xaxis_rangeslider_visible=False)
     show_chart(fig)
 
-    first, last = visible['close'].iloc[0], visible['close'].iloc[-1]
+    summary = summarize(visible)
     cols = st.columns(4)
-    cols[0].metric('Return over period', f'{last / first - 1:+.2%}')
-    cols[1].metric('High', fmt_num(visible['high'].max()))
-    cols[2].metric('Low', fmt_num(visible['low'].min()))
-    cols[3].metric('Last close', fmt_num(last), help=f'{visible.index[-1]:%Y-%m-%d}')
+    cols[0].metric('Return over period', '–' if summary.change is None else f'{summary.change:+.2%}')
+    cols[1].metric('High', fmt_num(summary.high))
+    cols[2].metric('Low', fmt_num(summary.low))
+    cols[3].metric('Last close', fmt_num(summary.last), help=f'{summary.last_date:%Y-%m-%d}')
 
     with st.expander('Price table'):
         table = visible.sort_index(ascending=False).rename(columns=PRICE_LABELS).rename_axis('Date')
@@ -314,7 +303,8 @@ def render_technical(symbol, currency):
                    help='Short-term momentum: bullish while the 12-day EMA is above the 26-day EMA.')
     cols[4].metric('Bollinger (20, 2σ)', s.bb_position.capitalize(), delta_color='off',
                    help=f'Bands {price(s.bb_lower)} – {price(s.bb_upper)}, middle {price(s.bb_middle)}.')
-    cols[5].metric('Technical target (12M)', price(s.target), f'{s.target / s.price - 1:+.1%}' if s.price else None,
+    cols[5].metric('Technical target (12M)', price(s.target),
+                   f'{s.target_change:+.1%}' if s.target_change is not None else None,
                    help=f'1-year range {price(s.year_low)} – {price(s.year_high)}. Bullish trend: the 1-year high; '
                         'otherwise the 50% Fibonacci retracement of that range.')
 
@@ -369,8 +359,8 @@ def render_screen(result):
     if result is None:
         return
     fundamentals, timing = result.group(FUNDAMENTAL), result.group(TIMING)
-    counts = ('{}/{} fundamentals, '.format(*criteria_met(result, FUNDAMENTAL))
-              + '{}/{} timing signals'.format(*criteria_met(result, TIMING)))
+    counts = (f'{result.met(FUNDAMENTAL)}/{len(fundamentals)} fundamentals, '
+              f'{result.met(TIMING)}/{len(timing)} timing signals')
     with st.container(border=True):
         st.markdown(f'**Dividend value criteria:** {verdict_text(result.verdict)} ({counts})')
         left, right = st.columns(2)
@@ -517,7 +507,7 @@ def render_dividend_chart(symbol, dividends):
     years = DIVIDEND_RANGES[label]
     this_year = datetime.now().year
     if years is not None and years <= 2:
-        shown = dividends[dividends.index > pd.Timestamp.now() - pd.DateOffset(years=years)]
+        shown = paid_since(dividends, years, date.today())
         if shown.empty:
             st.info(f'No dividends in the last {years} year{"s" if years > 1 else ""}.')
             return
@@ -525,7 +515,7 @@ def render_dividend_chart(symbol, dividends):
                                hovertemplate='%{x|%d %b %Y}: %{y:.4f}<extra></extra>'))
         title = f'Dividends per share, each payment by ex-dividend date (last {label})'
     else:
-        per_year = dividends.groupby(dividends.index.year).sum()
+        per_year = dividends_per_year(dividends)
         if years is not None:
             per_year = per_year[per_year.index > this_year - years]   # this year and the previous ones
         # The current year is usually incomplete; mark it so it isn't read as a cut.
@@ -726,11 +716,8 @@ def value_line(history):
 
 def holding_colors(history):
     """({symbol: colour}, {symbol: name}): largest holding first, the same colours in every chart."""
-    values = history.values.loc[:, (history.values != 0).any()] if not history.values.empty else history.values
-    by_value = list(values.iloc[-1].sort_values(ascending=False).index) if not values.empty else []
-    extra = [p.symbol for p in history.payments if p.symbol not in by_value]
-    ordered = list(dict.fromkeys([*by_value, *extra]))
-    colors = {symbol: theme.HOLDING_COLORS[i % len(theme.HOLDING_COLORS)] for i, symbol in enumerate(ordered)}
+    colors = {symbol: theme.HOLDING_COLORS[i % len(theme.HOLDING_COLORS)]
+              for i, symbol in enumerate(history.all_stocks)}
     names = {h.symbol: h.name or h.symbol for h in history.holdings}
     return colors, names
 
@@ -756,20 +743,20 @@ def render_figures(history, period_label):
     """The main figures, in the sidebar: the value, and the others in pairs (selected period, total and growth)."""
     money = money_in(history.base_currency)
     gain, period_return = history.period_gain()
-    day_change = history.day_change
-    previous = history.current_value - day_change
-    invested = history.net_invested
     last_year = history.dividends_last_year
+
+    def signed_pct(value):
+        return f'{value:+.2%}' if value is not None else None
 
     with st.sidebar:
         st.divider()
         st.container(key='main_figure').metric('Value', money(history.current_value))
         cols = st.columns(2)
         cols[0].metric(f'Day change ({history.as_of:%d %b})' if history.as_of else 'Day change',
-                       money(day_change, sign=True), f'{day_change / previous:+.2%}' if previous else None,
+                       money(history.day_change, sign=True), signed_pct(history.day_return),
                        help='Change on the valuation date against the previous trading day')
         cols[1].metric(f'Gain ({period_label})', money(gain, sign=True),
-                       f'{period_return:+.2%}' if period_return is not None else None,
+                       signed_pct(period_return),
                        help='Change in value plus dividends collected, not counting purchases and sales in the period')
         st.metric(f'Dividends ({period_label})', money(history.period_dividends()),
                   help='Cash dividends collected in the selected period')
@@ -777,14 +764,14 @@ def render_figures(history, period_label):
         st.divider()
         cols = st.columns(2)
         cols[0].metric('Total gain', money(history.total_gain, sign=True),
-                       f'{history.total_gain / invested:+.2%}' if invested > 0 else None,
+                       signed_pct(history.total_return),
                        help=total_gain_help(history))
-        cols[1].metric('Net invested', money(invested), help='Purchases minus sales')
+        cols[1].metric('Net invested', money(history.net_invested), help='Purchases minus sales')
         cols = st.columns(2)
         cols[0].metric('Dividends collected', money(history.total_dividends),
                        help='Cash dividends earned since your first purchase, gross (before withholding tax). Scrip '
                             'dividends count as shares instead.')
-        cols[1].metric('Dividend yield', f'{last_year / history.current_value:.2%}' if history.current_value else '–',
+        cols[1].metric('Dividend yield', fmt_pct(history.dividend_yield),
                        help=f'Cash dividends of the last 12 months ({money(last_year)}) relative to the value')
         render_growth(history.growth)
 
@@ -813,7 +800,7 @@ def render_holdings_map(history, period_label):
     def tile(h):
         value = returns[color_by](h)
         return Tile(h.symbol, h.name or h.symbol, h.base_value, '–' if value is None else f'{value:+.2%}',
-                    f'{h.base_value:,.2f} {history.base_currency}, {h.base_value / history.current_value:.1%}',
+                    f'{h.base_value:,.2f} {history.base_currency}, {history.weight(h):.1%}',
                     theme.return_color(value, limit))
 
     opened = holdings_map([tile(h) for h in history.holdings if h.base_value], key='holdings_map')
@@ -829,18 +816,16 @@ def render_map_scale(limit):
 
 
 def render_value_chart(history, period_label, colors, names):
-    values = history.values.loc[:, (history.values != 0).any()] if not history.values.empty else history.values
-    by_value = list(values.iloc[-1].sort_values(ascending=False).index) if not values.empty else []
     view = st.segmented_control('Show', list(PORTFOLIO_VIEWS), default='Total value', key='portfolio_view',
                                 help='\n'.join(f'- **{k}**: {v}' for k, v in PORTFOLIO_VIEWS.items()))
-    if values.empty:
+    if not history.stocks_shown:
         st.info('No price history for this period.')
         return
     if len(history.values.index) < 3:
         st.info(f'Your portfolio starts on {history.values.index[0]:%d %b %Y} (your first recorded purchase), so there '
                 'is almost no history to plot yet. If you bought earlier, record your real purchase dates and prices in '
                 'the Transactions tab.')
-    show_chart(portfolio_figure(history, values, PERIODS[period_label], view or 'Total value', by_value, colors, names))
+    show_chart(portfolio_figure(history, PERIODS[period_label], view or 'Total value', colors, names))
 
 
 def render_holdings_table(history, period_label):
@@ -858,8 +843,8 @@ def render_holdings_table(history, period_label):
             cols[3].write(f'{fmt_num(h.price)} {h.currency or ""}'.strip())
             cols[4].write(fmt_num(h.base_cost))
             cols[5].write(fmt_num(h.base_value))
-            cols[6].write(f'{h.base_value / history.current_value:.1%}' if h.base_value and history.current_value
-                          else '–')
+            weight = history.weight(h)
+            cols[6].write('–' if weight is None else f'{weight:.1%}')
             cols[7].write(fmt_num(h.dividends) if h.dividends else '–')
             cols[8].write(f'{h.scrip_shares:,.8g}' if h.scrip_shares else '–')
             cols[9].markdown(colored_pct(h.unrealized_return))
@@ -880,10 +865,9 @@ def render_growth(growth):
     if growth.last_12_months is None:
         last_year_help = 'The portfolio is less than 12 months old.'
     else:
-        year_ago = (pd.Timestamp(growth.as_of) - pd.DateOffset(years=1)).date()
-        last_year_help = f'{method} From the value on {year_ago:%d %b %Y} to {growth.as_of:%d %b %Y}.'
+        last_year_help = f'{method} From the value on {growth.year_ago:%d %b %Y} to {growth.as_of:%d %b %Y}.'
     annualized_help = f'{method} Per year since your first purchase on {growth.since:%d %b %Y}.'
-    if (growth.as_of - growth.since).days < 365:
+    if growth.under_a_year:
         annualized_help += ' That is less than a year ago, so the annualized rate can look extreme.'
 
     on_invested = ('Gain (value plus cash dividends minus net invested) relative to the net invested (purchases minus '
@@ -909,16 +893,16 @@ def render_dividend_figures(history):
     cols[0].metric('Dividends collected', money(history.total_dividends),
                    help='Cash dividends earned since your first purchase, gross (before withholding tax)')
     cols[1].metric('Last 12 months', money(last_year), help='Cash dividends collected in the last 12 months')
-    cols[2].metric('Dividend yield', f'{last_year / history.current_value:.2%}' if history.current_value else '–',
+    cols[2].metric('Dividend yield', fmt_pct(history.dividend_yield),
                    help='Cash dividends of the last 12 months relative to the current value')
     cols[3].metric('Received as shares', money(history.scrip_dividends),
                    help='Worth of the scrip dividends, received as new shares. Not counted as dividends collected.')
 
 
-def portfolio_figure(history, values, period, view, by_value, colors, names):
+def portfolio_figure(history, period, view, colors, names):
     currency = history.base_currency
-    dates = chart_dates(values.index, period)
-    values, total = values.loc[dates], history.total[dates]
+    dates = chart_dates(history.values.index, period)
+    values, total = history.values.loc[dates], history.total[dates]
     hover = lambda label: f'{label}: %{{y:,.2f}} {currency}<extra></extra>'
     invested = go.Scatter(x=values.index, y=history.invested_over_time[dates], name='Net invested', mode='lines',
                           line={'width': 1.5, 'color': theme.NET_INVESTED, 'dash': 'dash', 'shape': 'hv'},
@@ -933,7 +917,7 @@ def portfolio_figure(history, values, period, view, by_value, colors, names):
         traces = [
             go.Scatter(x=values.index, y=values[symbol], name=symbol, stackgroup='holdings', mode='lines',
                        line={'width': 0.5, 'color': colors[symbol]}, hovertemplate=hover(names.get(symbol, symbol)))
-            for symbol in reversed(by_value)  # largest holding on top
+            for symbol in reversed(history.stocks_shown)  # largest holding on top
         ]
         traces += [go.Scatter(x=values.index, y=total, name='Total', mode='lines',
                               line={'width': 1.5, 'color': theme.NEUTRAL, 'dash': 'dot'}, hovertemplate=hover('Total')),
@@ -988,23 +972,22 @@ def render_dividends_by_year(history, colors, names):
     view = st.segmented_control('Show', ['By stock', 'Total'], default='By stock', key='dividends_view') or 'By stock'
 
     if view == 'Total':
-        by_form = by_year.T.groupby(level=1).sum().T  # years x kind
+        by_form = history.received_by_form
         traces = [
             go.Bar(x=by_form.index, y=by_form[kind], name=labels[kind].capitalize(),
                    marker_color=DIVIDEND_FORM_COLORS[kind],
                    hovertemplate=f'%{{x}} {labels[kind]}: %{{y:,.2f}} {currency}<extra></extra>')
-            for kind in DIVIDEND_FORM_COLORS if kind in by_form and by_form[kind].any()
+            for kind in DIVIDEND_FORM_COLORS if by_form[kind].any()
         ]
-        totals = by_form.sum(axis=1)
-        traces.append(go.Scatter(x=totals.index, y=totals, mode='text', text=[f'{v:,.0f}' for v in totals],
+        both = history.received_per_year
+        traces.append(go.Scatter(x=both.index, y=both, mode='text', text=[f'{v:,.0f}' for v in both],
                                  textposition='top center', showlegend=False,
                                  hovertemplate=f'%{{x}} total: %{{y:,.2f}} {currency}<extra></extra>'))
         title = f'Total dividends received per year ({currency})'
         caption = 'Yearly totals of all dividends received: cash and scrip shares.'
     else:
-        totals = by_year.T.groupby(level=0).sum().T.sum()
         traces = []
-        for symbol in totals.sort_values(ascending=False).index:  # largest payer at the bottom
+        for symbol in history.dividend_payers:  # largest payer at the bottom
             for kind in DIVIDEND_PATTERNS:
                 if (symbol, kind) not in by_year or not by_year[(symbol, kind)].any():
                     continue
@@ -1070,11 +1053,10 @@ def render_dividend_payments(history, names):
             for p, kind in changed:
                 services().customers.set_dividend_kind(customer, p.symbol, p.ex_date, kind)
             st.rerun()
-        totals = {kind: sum(p.amount for p in shown if p.kind == kind) for kind in DIVIDEND_KINDS}
-        suggested = sum(1 for p in shown if p.source == 'suggested')
-        st.caption(f'{len(shown)} payments: {totals[CASH]:,.2f} {currency} collected in cash; '
-                   f'{totals[SCRIP]:,.2f} {currency} taken as scrip shares. Cash dividends count as dividends collected; scrip dividends count as the shares '
-                   f'you received. {suggested} of the scrip ones are suggested because a small purchase of the same stock '
+        received = payment_totals(shown)
+        st.caption(f'{received.payments} payments: {received.cash:,.2f} {currency} collected in cash; '
+                   f'{received.scrip:,.2f} {currency} taken as scrip shares. Cash dividends count as dividends collected; scrip dividends count as the shares '
+                   f'you received. {received.suggested} of the scrip ones are suggested because a small purchase of the same stock '
                    '(worth about the dividend) was recorded around the ex-dividend date; check them. Double-click '
                    '"Received as" to change any payment, except those recorded as a Scrip dividend transaction.')
 
@@ -1085,36 +1067,32 @@ def render_future_dividends(history, colors, names):
     customer = st.session_state.customer
     currency = history.base_currency
     group_by = st.segmented_control('Group by', ['Month', 'Year'], default='Month', key='forecast_group') or 'Month'
-    years = 1  # until December of next year
-    projected = services().portfolio.dividend_projection(customer, years)
+    portfolio = services().portfolio
+    projected = portfolio.dividend_projection(customer)  # until December of next year
     if not projected:
         st.info('None of your current holdings paid dividends in the last 12 months.')
         return
 
-    today = date.today()
-    next_year = sum(p.amount for p in projected if (p.ex_date - today).days <= 365)
-    total = sum(p.amount for p in projected)
-    upcoming = projected[0]
+    projection = Projection(projected, portfolio.clock().date(), history.current_value)
+    upcoming, end = projection.next_payment, projection.end
     cols = st.columns(4)
-    end = projection_end(today, years)
-    cols[0].metric(f'Expected to {end:%b %Y}', f'{total:,.2f} {currency}',
+    cols[0].metric(f'Expected to {end:%b %Y}', f'{projection.total:,.2f} {currency}',
                    help=f'From today to the end of {end.year}, the last projected year')
-    cols[1].metric('Next 12 months', f'{next_year:,.2f} {currency}')
-    cols[2].metric('Forward yield', f'{next_year / history.current_value:.2%}' if history.current_value else '–',
+    cols[1].metric('Next 12 months', f'{projection.next_12_months:,.2f} {currency}')
+    cols[2].metric('Forward yield', fmt_pct(projection.forward_yield),
                    help='Next 12 months of expected dividends relative to the current value')
     cols[3].metric('Next payment', f'{upcoming.amount:,.2f} {currency}',
                    help=f'{upcoming.symbol}, ex-dividend around {upcoming.ex_date:%d %b %Y}')
 
-    frame = group_projection(projected, group_by.lower(), today, years)
-    frame = frame[frame.sum().sort_values(ascending=False).index]  # largest payer at the bottom
+    frame = projection.grouped(group_by.lower())  # largest payer at the bottom
     x = [p.strftime('%b %Y') if group_by == 'Month' else str(p.year) for p in frame.index]
     fig = go.Figure([
         go.Bar(x=x, y=frame[symbol], name=symbol, marker_color=colors.get(symbol, theme.NEUTRAL),
                hovertemplate=f'{names.get(symbol, symbol)} %{{x}}: %{{y:,.2f}} {currency}<extra></extra>')
         for symbol in frame.columns
     ])
-    fig.add_trace(go.Scatter(x=x, y=frame.sum(axis=1), mode='text', text=[f'{v:,.0f}' if v else '' for v in
-                                                                          frame.sum(axis=1)],
+    per_period = projection.per_period(group_by.lower())
+    fig.add_trace(go.Scatter(x=x, y=per_period, mode='text', text=[f'{v:,.0f}' if v else '' for v in per_period],
                              textposition='top center', showlegend=False, hoverinfo='skip'))
     fig.update_layout(barmode='stack', height=380, xaxis_type='category',
                       title=f'Expected dividends per {group_by.lower()} ({currency})')
@@ -1256,13 +1234,14 @@ def page_alerts():
     if not alerts:
         st.info('No tickers to check yet. Add some to your observation list in My tickers.')
         return
+    checked = totals(alerts)
     with st.sidebar:
         st.divider()
-        st.container(key='main_figure').metric('All criteria met', sum(a.screen.verdict == ALL_MET for a in alerts))
+        st.container(key='main_figure').metric('All criteria met', checked.all_met)
         cols = st.columns(2)
-        cols[0].metric('Entry signal', sum(a.entry_signal for a in alerts),
+        cols[0].metric('Entry signal', checked.entry_signals,
                        help=f'At least {MIN_TIMING} timing signals met, whatever the fundamentals')
-        cols[1].metric('Tickers checked', len(alerts))
+        cols[1].metric('Tickers checked', checked.checked)
     render_alerts(alerts)
 
 

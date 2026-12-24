@@ -98,15 +98,15 @@ the page shows what `make load` has just stored. Add a server cache only if a st
 
 Streamlit keeps using them, so the current UI tests prove that nothing changes.
 
-- [ ] `domain/prices.py`: return, highest and lowest of a period. `domain/technical.py`: moving averages over the full
+- [x] `domain/prices.py`: return, highest and lowest of a period. `domain/technical.py`: moving averages over the full
       history, and the change from the price to the technical target.
-- [ ] `domain/portfolio.py`: weight of each holding, day change and total gain as fractions, dividend yield, yearly
+- [x] `domain/portfolio.py`: weight of each holding, day change and total gain as fractions, dividend yield, yearly
       totals by stock and by form, totals of the payments shown, and the expected dividends' total, next 12 months,
       forward yield and next payment.
-- [ ] `domain/dividends.py`: a stock's dividends per year. `domain/screening.py`: criteria met by group, and the totals
+- [x] `domain/dividends.py`: a stock's dividends per year. `domain/screening.py`: criteria met by group, and the totals
       of the alerts.
-- [ ] `InvalidInput` in `domain/errors.py`, raised by `CustomerService` where it now raises `ValueError`.
-- [ ] Unit tests for each, with the empty cases: no value, nothing invested, no dividends.
+- [x] `InvalidInput` in `domain/errors.py`, raised by `CustomerService` where it now raises `ValueError`.
+- [x] Unit tests for each, with the empty cases: no value, nothing invested, no dividends.
 
 Check: no arithmetic on money, prices or dividends is left in `streamlit_app.py`, except what only draws, such as
 splitting the gain line into its red and green areas.

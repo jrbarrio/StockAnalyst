@@ -1,4 +1,4 @@
-"""Read-side use cases on the stored ticker data; the Streamlit UI only talks to TickerService."""
+"""Read-side use cases on the stored ticker data."""
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -30,6 +30,10 @@ class TickerService:
     def price_history(self, symbol, period):
         """Bars for a chart period ('1mo'...'10y', 'ytd', 'max'); weekly for 10y and max."""
         return price_calc.history_for_period(self.repository.prices(symbol), period, today=self.clock().date())
+
+    def moving_averages(self, symbol, windows, since):
+        """Daily averages of the closes from `since` on (see domain.technical.moving_averages)."""
+        return technical.moving_averages(self.daily_closes(symbol), windows, since)
 
     def last_price_date(self, symbol):
         """Trading day of the latest stored price (not when the data was downloaded)."""

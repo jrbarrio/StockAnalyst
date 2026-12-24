@@ -5,7 +5,7 @@ from stockanalyst.application.loader import TickerLoader
 from stockanalyst.application.ports import CustomerRepository
 from stockanalyst.application.service import TickerService
 from stockanalyst.domain import portfolio, screening
-from stockanalyst.domain.errors import TickerNotLoaded
+from stockanalyst.domain.errors import InvalidInput, TickerNotLoaded
 from stockanalyst.domain.customers import Customer, VerifiedIdentity, WatchlistItem, normalize_symbol
 from stockanalyst.domain.portfolio import Transaction
 
@@ -19,7 +19,7 @@ class CustomerService:
     def sign_in(self, identity: VerifiedIdentity) -> Customer:
         """Registers the customer the first time they sign in."""
         if not identity.subject or not identity.email:
-            raise ValueError('identity provider did not return a subject and email')
+            raise InvalidInput('identity provider did not return a subject and email')
         return self.repository.sign_in(identity)
 
     def watchlist(self, customer: Customer) -> list[str]:
@@ -70,7 +70,7 @@ class CustomerService:
         """
         symbol = normalize_symbol(symbol)
         if not symbol:
-            raise ValueError('empty ticker symbol')
+            raise InvalidInput('empty ticker symbol')
         if self.loader is not None:
             self.loader.load_new(symbol)
         elif self.tickers.last_updated(symbol) is None:
@@ -106,29 +106,29 @@ class CustomerService:
         marks a purchase made through a company equity plan; `scrip_dividend` marks shares received as a scrip
         dividend (they cost nothing: the price is what each share was worth).
 
-        The ticker is added to the customer's tickers if needed. Raises ValueError for invalid input or a
-        sale of more shares than held at that date, TickerNotFound for an unknown symbol.
+        The ticker is added to the customer's tickers if needed. Raises InvalidInput, OversoldError for a sale of
+        more shares than held at that date, TickerNotFound for an unknown symbol.
         """
         if side not in (portfolio.BUY, portfolio.SELL):
-            raise ValueError(f'unknown transaction type {side!r}')
+            raise InvalidInput(f'unknown transaction type {side!r}')
         if company_equity and side != portfolio.BUY:
-            raise ValueError('only purchases can be company equity')
+            raise InvalidInput('only purchases can be company equity')
         if scrip_dividend and (side != portfolio.BUY or company_equity):
-            raise ValueError('a scrip dividend is shares received, not a sale or a company equity purchase')
+            raise InvalidInput('a scrip dividend is shares received, not a sale or a company equity purchase')
         shares = float(shares or 0)
         if not shares > 0:
-            raise ValueError('enter how many shares (more than 0)')
+            raise InvalidInput('enter how many shares (more than 0)')
         if trade_date > self.tickers.clock().date():
-            raise ValueError('the date can\'t be in the future')
+            raise InvalidInput('the date can\'t be in the future')
         if trade_date < portfolio.EARLIEST_TRADE_DATE:
-            raise ValueError(f'the date can\'t be before {portfolio.EARLIEST_TRADE_DATE:%d %b %Y}')
+            raise InvalidInput(f'the date can\'t be before {portfolio.EARLIEST_TRADE_DATE:%d %b %Y}')
         if price is not None and not float(price) >= 0:
-            raise ValueError('the price can\'t be negative')
+            raise InvalidInput('the price can\'t be negative')
         symbol = self.watch(customer, symbol)
         if price is None:
             price = self.tickers.close_on(symbol, trade_date)
             if price is None:
-                raise ValueError(f'there is no {symbol} price on or before {trade_date}; enter the price you paid')
+                raise InvalidInput(f'there is no {symbol} price on or before {trade_date}; enter the price you paid')
         transaction = Transaction(symbol, trade_date, side, shares, float(price), company_equity=bool(company_equity),
                                   scrip_dividend=bool(scrip_dividend))
         recorded = [t for t in self.repository.transactions(customer.id) if t.symbol == symbol]
@@ -162,10 +162,10 @@ class CustomerService:
     def set_dividend_kind(self, customer: Customer, symbol, ex_date, kind) -> None:
         """Record how a dividend payment was received: in cash or as shares (scrip)."""
         if kind not in portfolio.DIVIDEND_KINDS:
-            raise ValueError(f'unknown dividend type {kind!r}')
+            raise InvalidInput(f'unknown dividend type {kind!r}')
         symbol = normalize_symbol(symbol)
         if symbol not in self.watchlist(customer):
-            raise ValueError(f'{symbol} is not one of your tickers')
+            raise InvalidInput(f'{symbol} is not one of your tickers')
         self.repository.set_dividend_kind(customer.id, symbol, ex_date, kind)
 
     def symbols_to_load(self) -> list[str]:

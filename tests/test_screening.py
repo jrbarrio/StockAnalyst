@@ -5,8 +5,8 @@ import pandas as pd
 
 from stockanalyst.domain.models import CompanyInfo, DividendStats, Valuation
 from stockanalyst.domain.screening import (
-    ALL_MET, FUNDAMENTAL, NOT_MET, TIMING, TIMING_PENDING, Alert, Criterion, Screen, annual_dividends,
-    fundamental_criteria, rank, screen,
+    ALL_MET, FUNDAMENTAL, NOT_MET, TIMING, TIMING_PENDING, Alert, AlertTotals, Criterion, Screen, annual_dividends,
+    fundamental_criteria, rank, screen, totals,
 )
 from tests.test_technical import prices_from
 
@@ -77,3 +77,14 @@ def test_alerts_rank_full_matches_then_timing_then_fundamentals():
               made_up('D', TIMING_PENDING, 4, 1), made_up('E', NOT_MET, 3, 3)]
     assert [a.symbol for a in rank(alerts)] == ['C', 'E', 'B', 'D', 'A']
     assert [a.entry_signal for a in rank(alerts)] == [True, True, True, False, False]
+
+
+def test_criteria_met_by_group():
+    screen = made_up('A', NOT_MET, 3, 1).screen
+    assert (screen.met(FUNDAMENTAL), screen.met(TIMING)) == (3, 1)
+
+
+def test_totals_of_the_alerts():
+    alerts = [made_up('A', ALL_MET, 4, 2), made_up('B', NOT_MET, 0, 3), made_up('C', NOT_MET, 3, 1)]
+    assert totals(alerts) == AlertTotals(all_met=1, entry_signals=2, checked=3)
+    assert totals([]) == AlertTotals(0, 0, 0)

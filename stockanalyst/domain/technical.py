@@ -37,6 +37,13 @@ def indicators(prices):
     }, index=prices.index)
 
 
+def moving_averages(closes, windows, since):
+    """Simple moving averages of `closes` from `since` on (dates x windows). They use the whole history, so that long
+    ones are defined from the first date."""
+    averages = pd.DataFrame({window: closes.rolling(window).mean() for window in windows}, index=closes.index)
+    return averages[averages.index >= pd.Timestamp(since)]
+
+
 def days_since_cross(fast, slow):
     """(trading days since `fast` last crossed `slow`, True if it crossed above); (None, None) if it never did."""
     above = (fast > slow)[fast.notna() & slow.notna()]
@@ -72,6 +79,11 @@ class TechnicalSignals:
     year_low: float
     year_high: float
     target: float                    # technical 12-month target (see technical_target)
+
+    @property
+    def target_change(self):
+        """From the price to the target, e.g. 0.05 = +5%."""
+        return self.target / self.price - 1 if self.price else None
 
 
 def technical_target(trend, low, high):

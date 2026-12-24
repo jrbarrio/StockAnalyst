@@ -82,7 +82,7 @@ growth rates. Labels and amounts that don't fit in a line continue on the next o
 
 - **VAL-06** With fewer than 3 days of history, points are drawn and a message suggests recording the real purchase
   dates.
-- **VAL-07** Each stock keeps its colour in every chart by stock. The map's colours mean returns instead.
+- **VAL-07** Each stock keeps its colour in every chart by stock, whatever the period. The map's colours mean returns instead.
 
 ## Holdings table
 

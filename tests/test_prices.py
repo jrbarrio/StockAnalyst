@@ -3,7 +3,7 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from stockanalyst.domain.prices import history_for_period, slice_period, to_weekly
+from stockanalyst.domain.prices import PeriodSummary, history_for_period, slice_period, summarize, to_weekly
 from tests.fakes import daily_prices
 
 TODAY = date(2026, 9, 27)
@@ -36,3 +36,16 @@ def test_to_weekly_aggregates_ohlcv():
 def test_history_for_long_periods_is_weekly():
     assert len(history_for_period(daily_prices(), '1y', TODAY)) > 250
     assert len(history_for_period(daily_prices(), 'max', TODAY)) < 150
+
+
+def test_summary_of_a_period():
+    prices = daily_prices('2026-09-21', '2026-09-23')
+    prices['close'], prices['high'], prices['low'] = [10.0, 8.0, 12.0], [11.0, 15.0, 12.5], [9.5, 7.0, 11.0]
+    assert summarize(prices) == PeriodSummary(pytest.approx(0.2), 15.0, 7.0, 12.0, date(2026, 9, 23))
+
+
+def test_summary_without_prices_or_with_a_first_close_of_zero():
+    prices = daily_prices('2026-09-21', '2026-09-23')
+    assert summarize(prices.iloc[:0]) is None
+    prices.loc['2026-09-21', 'close'] = 0
+    assert summarize(prices).change is None

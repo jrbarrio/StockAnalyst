@@ -84,6 +84,16 @@ class MarketData(Section):
         return self.previous_close or self.regular_market_previous_close
 
     @property
+    def change(self):
+        """Of the price since the last close, in the ticker's currency."""
+        return self.price - self.last_close if self.price is not None and self.last_close else None
+
+    @property
+    def change_rate(self):
+        """The same as a fraction, e.g. 0.025 = +2.5%."""
+        return self.change / self.last_close if self.change is not None else None
+
+    @property
     def last_volume(self):
         return self.volume or self.regular_market_volume
 

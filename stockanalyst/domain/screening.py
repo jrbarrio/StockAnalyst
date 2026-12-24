@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import pandas as pd
 
 from stockanalyst.domain import technical
+from stockanalyst.domain.dividends import dividends_per_year
 
 FUNDAMENTAL, TIMING = 'fundamental', 'timing'
 
@@ -42,11 +43,15 @@ class Screen:
     def group(self, group):
         return [c for c in self.criteria if c.group == group]
 
+    def met(self, group):
+        """How many criteria of the group are met."""
+        return sum(bool(c.met) for c in self.group(group))
+
 
 def annual_dividends(dividends, today):
     """Dividend per share paid in each of the last DIVIDEND_YEARS full calendar years before `today` (0 if none)."""
     years = range(pd.Timestamp(today).year - DIVIDEND_YEARS, pd.Timestamp(today).year)
-    paid = dividends.groupby(dividends.index.year).sum() if not dividends.empty else pd.Series(dtype=float)
+    paid = dividends_per_year(dividends) if not dividends.empty else pd.Series(dtype=float)
     return pd.Series([float(paid.get(y, 0.0)) for y in years], index=list(years))
 
 
@@ -152,11 +157,11 @@ class Alert:
 
     @property
     def timing_met(self):
-        return sum(bool(c.met) for c in self.screen.group(TIMING))
+        return self.screen.met(TIMING)
 
     @property
     def fundamentals_met(self):
-        return sum(bool(c.met) for c in self.screen.group(FUNDAMENTAL))
+        return self.screen.met(FUNDAMENTAL)
 
     @property
     def entry_signal(self):
@@ -167,3 +172,14 @@ class Alert:
 def rank(alerts):
     """Best matches first: all criteria met, then by timing signals met, then by fundamentals met; ties by symbol."""
     return sorted(alerts, key=lambda a: (a.screen.verdict != ALL_MET, -a.timing_met, -a.fundamentals_met, a.symbol))
+
+
+@dataclass(frozen=True)
+class AlertTotals:
+    all_met: int
+    entry_signals: int
+    checked: int
+
+
+def totals(alerts):
+    return AlertTotals(sum(a.screen.verdict == ALL_MET for a in alerts), sum(a.entry_signal for a in alerts), len(alerts))

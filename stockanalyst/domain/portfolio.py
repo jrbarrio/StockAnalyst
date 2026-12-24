@@ -288,6 +288,23 @@ def dividend_payments(transactions, dividends, fx, kinds=None):
     return sorted(payments, key=lambda p: (p.ex_date, p.symbol))
 
 
+@dataclass(frozen=True)
+class PaymentTotals:
+    payments: int
+    cash: float     # in the base currency
+    scrip: float
+    suggested: int  # scrip payments that the customer hasn't confirmed
+
+
+def payment_totals(payments):
+    return PaymentTotals(
+        payments=len(payments),
+        cash=sum(p.amount for p in payments if p.kind == CASH),
+        scrip=sum(p.amount for p in payments if p.kind == SCRIP),
+        suggested=sum(p.source == 'suggested' for p in payments),
+    )
+
+
 # A scrip dividend shows up as a small purchase of the same stock around the payment: new shares worth about the
 # dividend, typically recorded between a couple of weeks before and a few weeks after the ex-dividend date.
 SCRIP_WINDOW_DAYS = (-15, 60)
@@ -511,6 +528,16 @@ class GrowthRates:
     last_12_months_on_invested: float | None = None  # gain of the last 12 months / net invested a year ago
     annualized_on_invested: float | None = None      # (1 + total gain / net invested) per year since `since`
 
+    @property
+    def year_ago(self):
+        """Where the last 12 months start."""
+        return (pd.Timestamp(self.as_of) - pd.DateOffset(years=1)).date()
+
+    @property
+    def under_a_year(self):
+        """Whether the portfolio is so recent that annualized rates can look extreme."""
+        return (self.as_of - self.since).days < 365
+
 
 def growth_rates(values, flows, dividends):
     """GrowthRates of a portfolio (see money_weighted_return): `values` is its total value per date over its whole
@@ -624,6 +651,29 @@ class PortfolioHistory:
                    for h in self.holdings if h.price is not None and h.previous_close)
 
     @property
+    def day_return(self):
+        """The day change relative to the previous day's value."""
+        previous = self.current_value - self.day_change
+        return self.day_change / previous if previous else None
+
+    def weight(self, holding):
+        """The part of the portfolio's value that is in `holding`."""
+        return holding.base_value / self.current_value if holding.base_value and self.current_value else None
+
+    @property
+    def stocks_shown(self):
+        """The stocks held at some point of the period shown, the most valuable now first."""
+        if self.values.empty:
+            return []
+        latest = self.values.loc[:, (self.values != 0).any()].iloc[-1]
+        return list(latest.sort_values(ascending=False, kind='stable').index)
+
+    @property
+    def all_stocks(self):
+        """Every stock ever traded, whatever the period: the current holdings, largest first, and then the others."""
+        return list(dict.fromkeys([*(h.symbol for h in self.holdings), *self.flows.columns]))
+
+    @property
     def net_invested(self):
         """Purchases minus sales, all time."""
         return float(self.flows.values.sum()) if not self.flows.empty else 0.0
@@ -648,6 +698,11 @@ class PortfolioHistory:
     def total_dividends(self):
         """All cash dividends collected, in the base currency."""
         return float(self.dividends.values.sum()) if not self.dividends.empty else 0.0
+
+    @property
+    def dividend_yield(self):
+        """Dividends of the last 12 months relative to the current value."""
+        return self.dividends_last_year / self.current_value if self.current_value else None
 
     @property
     def scrip_dividends(self):
@@ -689,6 +744,27 @@ class PortfolioHistory:
             return pd.DataFrame()
         return pd.Series(rows).unstack([1, 2], fill_value=0.0).sort_index()
 
+    @property
+    def dividend_payers(self):
+        """The stocks that have paid dividends, the largest total first."""
+        by_year = self.received_by_year
+        if by_year.empty:
+            return []
+        return list(by_year.T.groupby(level=0).sum().T.sum().sort_values(ascending=False, kind='stable').index)
+
+    @property
+    def received_by_form(self):
+        """All dividends received per calendar year (rows), in cash and as scrip (columns), in the base currency."""
+        by_year = self.received_by_year
+        if by_year.empty:
+            return pd.DataFrame(columns=DIVIDEND_KINDS, dtype=float)
+        return by_year.T.groupby(level=1).sum().T.reindex(columns=DIVIDEND_KINDS, fill_value=0.0)
+
+    @property
+    def received_per_year(self):
+        """All dividends received per calendar year, cash and scrip together."""
+        return self.received_by_form.sum(axis=1)
+
     def period_dividends(self, symbol=None):
         """Dividends collected within the period shown (after its first date, up to its last)."""
         if self.dividends.empty or len(self.values.index) < 2:
@@ -715,6 +791,11 @@ class PortfolioHistory:
 
         It is the sum of scrip_value, purchased_gain, total_dividends and realized_gain."""
         return self.current_value + self.total_dividends - self.net_invested
+
+    @property
+    def total_return(self):
+        """The total gain relative to the net invested."""
+        return self.total_gain / self.net_invested if self.net_invested > 0 else None
 
     @property
     def scrip_value(self):
@@ -808,3 +889,42 @@ def group_projection(projected, by, today, years=1):
     for p in projected:
         frame.loc[pd.Timestamp(p.ex_date).to_period(freq), p.symbol] += p.amount
     return frame
+
+
+@dataclass(frozen=True)
+class Projection:
+    """The dividends expected on the current holdings, and their figures."""
+    payments: list[ProjectedDividend]  # oldest first
+    today: date
+    current_value: float               # of the portfolio, in the base currency
+    years: int = 1
+
+    @property
+    def end(self):
+        return projection_end(self.today, self.years)
+
+    @property
+    def total(self):
+        return sum(p.amount for p in self.payments)
+
+    @property
+    def next_12_months(self):
+        return sum(p.amount for p in self.payments if (p.ex_date - self.today).days <= 365)
+
+    @property
+    def forward_yield(self):
+        """The next 12 months of dividends relative to the current value."""
+        return self.next_12_months / self.current_value if self.current_value else None
+
+    @property
+    def next_payment(self):
+        return self.payments[0] if self.payments else None
+
+    def grouped(self, by):
+        """See group_projection; the largest payer first."""
+        frame = group_projection(self.payments, by, self.today, self.years)
+        return frame[frame.sum().sort_values(ascending=False, kind='stable').index]
+
+    def per_period(self, by):
+        """The total of each period of grouped(by)."""
+        return self.grouped(by).sum(axis=1)

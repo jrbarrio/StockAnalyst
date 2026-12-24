@@ -12,8 +12,8 @@ from stockanalyst.domain.errors import ExchangeRateNotLoaded
 from stockanalyst.domain.models import CompanyInfo, Identity, MarketData
 from stockanalyst.domain.portfolio import Holding, Position
 from stockanalyst.domain.portfolio import (
-    BUY, SELL, OversoldError, PortfolioHistory, Transaction, cash_flows, dividends_collected, growth_rates,
-    chart_dates, money_weighted_return, position, rate_on, shares_held, split_factor, unadjust, value_history,
+    BUY, SELL, DividendPayment, GrowthRates, OversoldError, PaymentTotals, PortfolioHistory, ProjectedDividend,
+    Projection, Transaction, cash_flows, dividends_collected, growth_rates, payment_totals, chart_dates, money_weighted_return, position, rate_on, shares_held, split_factor, unadjust, value_history,
     xirr,
 )
 from tests.fakes import FakeCustomerRepository, FakeRepository, daily_prices, snapshot
@@ -696,3 +696,84 @@ def test_customer_transactions_include_split_shares(services):
     history = portfolio.history(ana, '1mo')
     assert history.holdings[0].shares == 50
     assert history.net_invested == 400 - 300                           # the split shares cost nothing
+
+
+# --- Figures of the pages ------------------------------------------------------------
+
+def frame(rows):
+    """{day: {symbol: amount}} as dates x symbols."""
+    return pd.DataFrame.from_dict({pd.Timestamp(day): amounts for day, amounts in rows.items()}, orient='index')
+
+
+def held(symbol, shares, price, previous_close=None, **changes):
+    return Holding(symbol, Position(symbol, shares, 1.0), price=price, previous_close=previous_close, **changes)
+
+
+def payment(symbol, day, amount, kind='cash', source='default'):
+    return DividendPayment(symbol, date.fromisoformat(day), 1.0, amount, amount, kind, source)
+
+
+def test_rates_of_a_portfolio():
+    history = PortfolioHistory('EUR', [held('A', 10, 11, 10), held('B', 5, 18, 20)], frame({'2026-09-24': {'A': 200}}),
+                               flows=frame({'2026-01-01': {'A': 100, 'B': 60}}),
+                               dividends=frame({'2026-05-01': {'A': 10}}))
+    assert (history.current_value, history.day_change) == (200, 0)
+    assert history.day_return == 0
+    assert history.total_return == pytest.approx(50 / 160)      # 200 + 10 - 160
+    assert history.dividend_yield == pytest.approx(10 / 200)
+    assert [history.weight(h) for h in history.holdings] == [0.55, 0.45]
+
+
+def test_rates_that_cannot_be_worked_out():
+    empty = PortfolioHistory('EUR', [], pd.DataFrame(), flows=pd.DataFrame())
+    assert (empty.day_return, empty.total_return, empty.dividend_yield) == (None, None, None)
+    assert (empty.stocks_shown, empty.all_stocks, empty.dividend_payers) == ([], [], [])
+    assert empty.received_by_form.empty and empty.received_per_year.empty
+    cashed_out = PortfolioHistory('EUR', [held('A', 1, None)], pd.DataFrame(), flows=frame({'2026-01-01': {'A': -20}}))
+    assert cashed_out.total_return is None                       # more taken out than put in
+    assert cashed_out.weight(cashed_out.holdings[0]) is None
+
+
+def test_order_of_the_stocks():
+    history = PortfolioHistory('EUR', [held('B', 1, 30), held('C', 1, 20)],
+                               values=frame({'2026-09-23': {'A': 5, 'B': 30, 'C': 20, 'OLD': 0},
+                                             '2026-09-24': {'A': 0, 'B': 30, 'C': 20, 'OLD': 0}}),
+                               flows=frame({'2020-01-01': {'A': 1, 'B': 1, 'C': 1, 'OLD': 1}}))
+    assert history.stocks_shown == ['B', 'C', 'A']               # OLD was sold before the period
+    assert history.all_stocks == ['B', 'C', 'A', 'OLD']
+
+
+def test_yearly_dividends_by_payer_and_form():
+    history = PortfolioHistory('EUR', [], pd.DataFrame(), pd.DataFrame(), payments=[
+        payment('A', '2025-05-01', 10), payment('B', '2025-06-01', 30, 'scrip'), payment('A', '2026-05-01', 15)])
+    assert history.dividend_payers == ['B', 'A']
+    assert history.received_by_form.to_dict('index') == {2025: {'cash': 10, 'scrip': 30}, 2026: {'cash': 15, 'scrip': 0}}
+    assert history.received_per_year.to_dict() == {2025: 40, 2026: 15}
+
+
+def test_totals_of_the_payments_shown():
+    payments = [payment('A', '2025-05-01', 10), payment('B', '2025-06-01', 30, 'scrip', 'suggested'),
+                payment('B', '2026-06-01', 5, 'scrip', 'recorded')]
+    assert payment_totals(payments) == PaymentTotals(payments=3, cash=10, scrip=35, suggested=1)
+    assert payment_totals([]) == PaymentTotals(0, 0, 0, 0)
+
+
+def test_figures_of_the_projection():
+    expected = [ProjectedDividend('A', date(2026, 12, 1), 1, 1, 20.0), ProjectedDividend('B', date(2027, 9, 27), 1, 1, 50.0),
+                ProjectedDividend('A', date(2027, 12, 1), 1, 1, 20.0)]
+    projection = Projection(expected, date(2026, 9, 27), current_value=1000.0)
+    assert (projection.total, projection.next_12_months, projection.forward_yield) == (90, 70, 0.07)  # 365 days included
+    assert (projection.next_payment, projection.end) == (expected[0], date(2027, 12, 31))
+    assert list(projection.grouped('year').columns) == ['B', 'A']
+    assert projection.per_period('year').to_list() == [20, 70]
+
+
+def test_projection_without_dividends_or_value():
+    nothing = Projection([], date(2026, 9, 27), current_value=0.0)
+    assert (nothing.total, nothing.next_12_months, nothing.forward_yield, nothing.next_payment) == (0, 0, None, None)
+
+
+def test_a_growth_rate_says_whether_it_is_of_less_than_a_year():
+    recent = GrowthRates(None, 0.5, since=date(2026, 1, 1), as_of=date(2026, 9, 25))
+    assert recent.under_a_year and recent.year_ago == date(2025, 9, 25)
+    assert not replace(recent, since=date(2025, 9, 25)).under_a_year

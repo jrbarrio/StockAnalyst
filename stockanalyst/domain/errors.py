@@ -1,3 +1,7 @@
+class InvalidInput(ValueError):
+    """What the customer entered can't be accepted. The message is written for them."""
+
+
 class TickerNotFound(Exception):
     """The market data provider has no prices for this symbol."""
 

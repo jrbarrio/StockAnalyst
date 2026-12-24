@@ -4,7 +4,9 @@ from datetime import date, datetime, timezone
 import pandas as pd
 
 from stockanalyst.adapters.yfinance_provider import company_info
-from stockanalyst.domain.dividends import ANNOUNCED, ESTIMATED, NextDividend, next_dividend
+from stockanalyst.domain.dividends import (
+    ANNOUNCED, ESTIMATED, NextDividend, dividends_per_year, next_dividend, paid_since,
+)
 from stockanalyst.domain.models import CompanyInfo, DividendStats
 from tests.fakes import daily_prices, snapshot
 from tests.test_service import make_service
@@ -13,7 +15,7 @@ TODAY = date(2026, 9, 29)
 
 
 def paid(points):
-    return pd.Series({pd.Timestamp(d): v for d, v in points.items()}, dtype=float)
+    return pd.Series(points.values(), index=pd.to_datetime(list(points)), dtype=float)
 
 
 HISTORY = paid({'2025-06-16': 0.15, '2025-12-17': 0.15, '2026-06-16': 0.15})
@@ -58,3 +60,13 @@ def test_service_gives_the_next_dividend_of_a_stored_ticker():
     service, repo = make_service()
     repo.save(snap)
     assert service.next_dividend('TEF.MC') == NextDividend(date(2026, 12, 17), None, 0.15, ESTIMATED)
+
+
+def test_dividends_per_year():
+    assert dividends_per_year(HISTORY).to_dict() == {2025: 0.30, 2026: 0.15}
+    assert dividends_per_year(paid({})).empty
+
+
+def test_dividends_of_the_last_years():
+    assert paid_since(HISTORY, 1, date(2026, 6, 16)).tolist() == [0.15, 0.15]   # not the one of exactly a year ago
+    assert paid_since(paid({}), 1, TODAY).empty
