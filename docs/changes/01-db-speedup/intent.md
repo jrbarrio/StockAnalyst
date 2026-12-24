@@ -14,7 +14,7 @@ of them:
 | My portfolio | 3.1 s | 0.5 s | 0.66 s |
 | Alerts | 1.5 s | 0.7 s | 0.75 s |
 
-The second column comes from a prototype, in which the portfolio values, holdings and alerts were identical to the
+The Prototype column was measured on a prototype, in which the portfolio values, holdings and alerts were identical to the
 current ones. It reused a single connection, so a pool may be slightly slower.
 
 ## Causes

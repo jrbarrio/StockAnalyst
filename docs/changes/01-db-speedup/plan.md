@@ -52,6 +52,11 @@ Check on the real database that, for every stored ticker, `closes()` and `splits
       app took 22 s to work again after a 36 s outage; with 5 s, 0.4 s.
 - [x] Added while implementing: `adapters/cli.py` sets the `psycopg.pool` logger to `WARNING`, as at `INFO` the loader
       would print every connection used.
+- [x] Added while implementing: when the pool times out, `PostgresAdapter` tries one direct connection (2 s at most) to
+      give the reason, as `PoolTimeout` doesn't. A malformed `DATABASE_URL` is reported without quoting it, as the page
+      shows the reason and the URL holds the password.
+- [x] Added while implementing: `safe()` in `adapters/streamlit_app.py` lets `StorageUnavailable` through, so the page
+      stops instead of waiting 5 s for each section.
 
 Tried with psycopg_pool 3.3.4 on Python 3.14:
 
@@ -75,7 +80,8 @@ In the same commit as the step that changes it:
 
 - [x] Step 3: `docs/spec/system/architecture.md`, **ARC-05**: repository calls take a connection from a shared pool, still
       committing on success and rolling back on error.
-- [x] Step 3: `docs/spec/system/architecture.md`, **ARC-04**: the message can take about 5 s to appear.
+- [x] Step 3: `docs/spec/system/architecture.md`, **ARC-04**: the message can take about 5 to 7 s to appear, and what
+      it says.
 - [x] Step 3: `docs/TECH_STACK.md`: add the `pool` package to the psycopg row.
 - [x] At the end: set the status in the intent to implemented, with the times measured.
 

@@ -1,7 +1,8 @@
 # Ticker details
 
 What the My tickers page shows for the selected ticker. Everything comes from the stored data. A missing value shows
-as `–`; a section without data shows a message and doesn't break the rest of the page.
+as `–`; a section without data shows a message and doesn't break the rest of the page. If the database can't be reached,
+the whole page stops instead ([ARC-04](../system/architecture.md#behaviour-across-features)).
 
 - **TKD-01** A ticker page needs at least a price or a long name; otherwise it shows "No data found".
 

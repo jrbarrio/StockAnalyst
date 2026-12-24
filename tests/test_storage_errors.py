@@ -12,7 +12,8 @@ from stockanalyst.domain.errors import StorageUnavailable
 
 
 class TimedOutPool:
-    conninfo = 'postgresql://localhost/nope'
+    def __init__(self, conninfo='postgresql://localhost/nope'):
+        self.conninfo = conninfo
 
     @contextmanager
     def connection(self):
@@ -20,18 +21,29 @@ class TimedOutPool:
         yield
 
 
-@pytest.mark.parametrize('error', [
-    psycopg.OperationalError('database "nope" does not exist'),
-    psycopg.ProgrammingError('missing "=" in connection info string'),  # malformed DATABASE_URL
-])
-def test_storage_unavailable_gives_the_reason_and_not_just_the_pool_timeout(monkeypatch, error):
+def test_storage_unavailable_gives_the_reason_and_not_just_the_pool_timeout(monkeypatch):
     def connect(conninfo, **kwargs):
-        raise error
+        raise psycopg.OperationalError('database "nope" does not exist')
 
     monkeypatch.setattr(psycopg, 'connect', connect)
     with pytest.raises(StorageUnavailable) as raised:
         PostgresAdapter(TimedOutPool())._query('SELECT 1')
-    assert str(raised.value) == str(error)
+    assert str(raised.value) == 'database "nope" does not exist'
+
+
+@pytest.mark.parametrize('url', [
+    'postgres//ana:SEC-RET@localhost/db',      # typo in the scheme
+    'postgresql://ana:SEC%RET@localhost/db',   # the rest have an unescaped character in the password
+    'postgresql://ana:SEC RET@localhost/db',
+    'postgresql://ana:SEC@RET@localhost/db',
+    'postgresql://ana:SEC/RET@localhost/db',
+    'postgresql://ana:S@EC/RET@localhost/db',
+])
+def test_an_invalid_url_is_reported_without_quoting_it(url):
+    with pytest.raises(StorageUnavailable) as raised:
+        PostgresAdapter(TimedOutPool(url))._query('SELECT 1')
+    assert 'DATABASE_URL is not valid' in str(raised.value)
+    assert not any(part in str(raised.value) for part in ('SEC', 'RET', 'ana'))
 
 
 def test_storage_unavailable_keeps_the_timeout_if_connecting_works(monkeypatch):

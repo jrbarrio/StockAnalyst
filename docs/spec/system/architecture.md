@@ -44,9 +44,10 @@ Loader CLI ───┘            │                      └─ yfinance prov
 - **ARC-03** Ticker detail queries are cached for 15 minutes. Adding a ticker or recording a transaction clears the cache;
   the loader, a separate process, doesn't, so refreshed data can take up to 15 minutes to appear there. Portfolio and
   alerts are computed on every page run.
-- **ARC-04** If the database can't be reached, the page says so, with the reason, and suggests `make db-up`. The message
-  can take about 5 s to appear, the time a query waits for a connection. The page stops there, instead of waiting again
-  for each section.
+- **ARC-04** If the database can't be reached, the page says so, with the reason, and suggests `make db-up`. If
+  `DATABASE_URL` is malformed, the reason says so without quoting it, as it holds the password. The message takes about
+  5 s to appear, the time a query waits for a connection, plus up to about 2 s to find out the reason if the server
+  doesn't answer. The page stops there, instead of waiting again for each section.
 - **ARC-05** Each repository call takes a connection from a pool shared by all repositories, committing on success and
   rolling back on error.
 - **ARC-06** Services take "today" from a clock that tests can replace. By default it is in UTC.
