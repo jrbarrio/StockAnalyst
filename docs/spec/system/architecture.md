@@ -62,6 +62,8 @@ React client ─► HTTP API ─┐                                  ┌─ Post
   those adapters (`tests/ui/`), and the API without one (`tests/test_api.py`). The client has
   tests of its own over a stand-in for the API (`frontend/src/**/*.test.ts`, `*.test.tsx`). The Postgres and yfinance adapters have almost no
   automated tests.
+  In the UI tests a script stands in for the Copilot's language model, and `COPILOT_WITHOUT_KEY`, which only they read,
+  starts the app as if there were no key.
 - **ARC-08** Every page has the same dark theme, whatever the browser prefers; there is no light one. The
   colours of the page are in `frontend/src/styles.css`, and those of the charts in `theme.ts`. The app serves its own
   font, so showing a page requests no fonts from other sites.

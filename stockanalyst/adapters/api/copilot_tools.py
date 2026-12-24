@@ -56,7 +56,7 @@ class ListTransactions(Use):
 
 
 class GetDividends(Use):
-    """The dividends the customer has received: totals, by year, and each payment with its ex-dividend date and whether
+    """The dividends the customer has already received: totals, by year, and each payment with its ex-dividend date and whether
     it was received in cash or as shares (scrip)."""
 
     tool: Literal['get_dividends'] = 'get_dividends'

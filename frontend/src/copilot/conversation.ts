@@ -173,7 +173,7 @@ export class Conversation {
     try {
       const result = await proposal.send();
       this.change(id, {state: 'done'});
-      return `Done. ${JSON.stringify(result ?? {})}`;
+      return `Done. The customer confirmed it and the change is made. ${JSON.stringify(result ?? {})}`;
     } catch (error) {
       const problem = mayHaveBeenMade(error) ? UNKNOWN_RESULT : (error as Error).message;
       this.change(id, {state: 'failed', problem});

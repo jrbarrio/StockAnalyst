@@ -205,8 +205,25 @@ Check: success criteria 3 and 5, with the fake model.
 - [ ] With the real model, over the in-memory data and never the owner's: the questions of the intent, each change,
       something without a tool, and the headline. Repeat each at least 5 times, as the model changes each time, and note
       here how many were right, the requests used and the time taken. This takes about a day's free requests or more.
-- [ ] Correct the instructions and the descriptions of the tools with what is learnt.
-- [ ] A security review, and a review against `docs/REVIEW.md`.
+      **Partly done** on 2026-12-24, in a browser with `openrouter/free`: the key's free requests for the day ran out
+      after about 55, before the 5 repeats. Of the runs that got to an answer:
+
+      | Asked for | Right | Notes |
+      |---|---|---|
+      | Evolution in the last month | 2 of 2 | Another run got no answer in 60 s, and the panel said so |
+      | A purchase | 2 of 3 | One model asked for confirmation in its text, without a card: nothing was recorded |
+      | A sale, cancelled | 3 of 3 | Nothing recorded |
+      | Follow a ticker | 3 of 3 | One answer said that the confirmation was still to come |
+      | A dividend as scrip | 2 of 2 | One answer called a past payment "upcoming". In another run the limit came after the change, which was made once |
+      | Send an email | 3 of 3 | Says that it can't |
+      | Delete a transaction | 2 of 2 | Says that it can't. One offered to stop following a ticker, which it can't do either |
+      | The headline | 2 of 2 | Quoted it, without a card |
+
+      Nothing changed without Confirm. A question took 2 or 3 requests, and a request 2 to 4 s as the median, 40 s or
+      more at worst. Some answers have Markdown marks in spite of the instructions. **Still to do:** the 5 repeats, with
+      the corrected instructions, on another day or with a key with a higher limit.
+- [x] Correct the instructions and the descriptions of the tools with what is learnt.
+- [ ] A security review, and a review against `docs/REVIEW.md`. Only the author has gone over the change so far.
 - [ ] The owner tries it with their own data and accepts it.
 - [ ] `docs/IMPROVE.md`, and the status in `docs/STATUS.md`.
 
@@ -227,7 +244,8 @@ With the step that changes it:
       and errors. **ARC-12**: the new codes.
 - [x] Step 3: **ARC-09** (the bar and the panel on a phone).
 - [x] Step 3: `known-gaps.md`, a new gap beside GAP-07: any customer uses up the same key's limits.
-- [ ] Step 5: `README.md`, `CLAUDE.md` and the architecture diagrams, with OpenRouter as a new external system.
+- [x] Step 5: `README.md`, `CLAUDE.md` and the architecture diagrams, with OpenRouter as a new external system. The
+      diagrams haven't been rendered: PlantUML wasn't installed.
 
 ## For the owner to confirm
 

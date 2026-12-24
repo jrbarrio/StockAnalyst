@@ -63,7 +63,7 @@ confirm it, with the same requests as the pages.
   answer at the end. While it works there is a Stop button, and no other question can be sent.
 - **COP-12** The conversation stays when the panel is closed or the page changed. Reloading the page or logging out
   deletes it. A question is sent with the earlier questions and their answers, but not with what the tools gave: it is
-  looked up again. The oldest are left out from 60,000 characters on.
+  looked up again. Each tab of the browser has its own. The oldest are left out from 60,000 characters on.
 - **COP-13** From 1,280 pixels wide, the panel is beside the page, which adapts to the width that is left. On narrower
   windows it covers the right side of the page, and on a phone all of it. Escape and its close button close it, and the
   focus goes back to the Copilot button.

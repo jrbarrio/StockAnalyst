@@ -5,6 +5,7 @@ A web app for private investors: follow stocks, record purchases and sales, and 
 - **My portfolio**: value in EUR, gains, growth rates, transactions, and dividends received and expected
 - **My tickers**: chart, technical analysis, financials, dividends, analysts, holders and news for each stock
 - **Alerts**: your tickers ranked by a set of dividend value criteria
+- **Copilot**: ask in plain words; it looks things up and, if you confirm, records transactions, follows tickers and sets how dividends were received
 
 Built with Python, FastAPI, React and PostgreSQL. Market data comes from Yahoo Finance.
 
@@ -21,6 +22,8 @@ make app                               # http://localhost:8501
 ```
 
 Signing in requires a Google OAuth client: follow the steps at the top of `secrets.toml`. Then add a ticker, such as `TEF.MC`, and the app downloads its data.
+
+The Copilot is optional: put a key of [OpenRouter](https://openrouter.ai/settings/keys) in `.env` as `OPENROUTER_API_KEY`. Your questions, and the portfolio data needed to answer them, go to OpenRouter and the AI provider it chooses.
 
 If Docker's normal networking works on your machine, delete `docker-compose.override.yml`. It is a local workaround that puts Postgres on the host's network.
 

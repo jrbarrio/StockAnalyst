@@ -11,11 +11,11 @@ the intent and plan of each one.
 | 02 Database backups and local access | Implemented | Merged into `main` | [intent](changes/02-db-backups/intent.md), [plan](changes/02-db-backups/plan.md) |
 | 03 Map redesign | Implemented, one check not done | Merged into `main` | [intent](changes/03-map-redesign/intent.md), [plan](changes/03-map-redesign/plan.md) |
 | 04 React frontend | Implemented | Merged into `main` | [intent](changes/04-react-frontend/intent.md), [plan](changes/04-react-frontend/plan.md) |
-| 05 Copilot | In progress | `copilot` | [intent](changes/05-copilot/intent.md), [plan](changes/05-copilot/plan.md) |
+| 05 Copilot | Implemented, final checks pending | `copilot` | [intent](changes/05-copilot/intent.md), [plan](changes/05-copilot/plan.md) |
 
 ## Pending
 
-Change 05: its [plan](changes/05-copilot/plan.md) says which steps are done. The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
+Change 05: [step 5](changes/05-copilot/plan.md#step-5-try-it-for-real-and-finish): repeat the trial with the real model, the reviews, the owner's acceptance and `docs/IMPROVE.md`. The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
 
 Known defects are in [known gaps](spec/known-gaps.md).
 
@@ -29,3 +29,4 @@ What each change altered in the [diagrams](architecture/README.md):
 | 02 | Context, containers, deployment | Backup scripts, backup folder and daily timer; the database accepts only local connections |
 | 03 | Web app components, containers, deployment | Map and grid components in JavaScript, the theme, and the font served by the app |
 | 04 | Web app components, containers, deployment | The HTTP API, with its guard and session, and the React client, in place of the previous UI, its components and its theme |
+| 05 | Context, containers, web app components, deployment | OpenRouter, the Copilot panel in the client, and its operation, service and adapter in the API |

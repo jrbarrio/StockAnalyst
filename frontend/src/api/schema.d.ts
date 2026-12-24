@@ -723,7 +723,7 @@ export interface components {
     };
     /**
      * GetDividends
-     * @description The dividends the customer has received: totals, by year, and each payment with its ex-dividend date and whether
+     * @description The dividends the customer has already received: totals, by year, and each payment with its ex-dividend date and whether
      *     it was received in cash or as shares (scrip).
      */
     GetDividends: {

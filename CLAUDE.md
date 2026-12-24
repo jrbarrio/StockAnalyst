@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-StockAnalyst is a web app, a React client over a FastAPI API, where investors sign in with Google, follow tickers, record purchases and sales, and see portfolio value, dividends and screening alerts. Market data comes from Yahoo Finance and is stored in Postgres.
+StockAnalyst is a web app, a React client over a FastAPI API, where investors sign in with Google, follow tickers, record purchases and sales, and see portfolio value, dividends and screening alerts. A Copilot answers questions about them, through OpenRouter. Market data comes from Yahoo Finance and is stored in Postgres.
 
 ## Commands
 
@@ -50,12 +50,12 @@ Hexagonal: `domain/` (pure logic) ← `application/` (use cases and `ports.py` P
 - `TickerService` only reads stored data. `TickerLoader` is the only user of the market data provider. The app downloads only when a customer adds a ticker that isn't stored (`CustomerService.watch` → `TickerLoader.load_new`); refreshing is the loader CLI's job.
 - `PortfolioService` builds on `CustomerService` and `TickerService`; the calculations are in `domain/portfolio.py`.
 - `adapters/api/` is the HTTP API and `frontend/` its React client. The API sends values (`schemas.py`) and the client formats them (`src/format.ts`, checked against Python): put calculations in the domain, never in the client. Services raise domain errors, which `errors.py` turns into responses. After changing the API, run `make api-types`.
-- The Copilot's conversation runs in the browser (`docs/spec/copilot/copilot.md`): `POST /api/copilot` only relays each step to the model, and checks the tools it asks for (`copilot_tools.py`). The client uses them with the requests of the pages.
+- The Copilot's conversation runs in the browser (`docs/spec/copilot/copilot.md`): `POST /api/copilot` only relays each step to the model, and checks the tools it asks for (`copilot_tools.py`). The client uses them with the requests of the pages, and a change is sent only from the Confirm button of its card, which is built from the checked arguments. Text from the model or from Yahoo is never trusted. A new tool needs its model in `copilot_tools.py` and its request in `frontend/src/copilot/`.
 - The server caches nothing. The client keeps ticker details for 15 minutes, and any change to data discards everything it keeps (`src/api/queries.ts`).
 - The colours of the page are in `frontend/src/styles.css`, and those of the charts and the map in `theme.ts`. Names come from Yahoo: show them as text, also in Plotly, which reads some HTML.
 - `TickerRepository.prices()` reads the full history with every column, which is slow in a loop over tickers. Use `daily_closes()` or `splits()` of `TickerService` when they are enough.
 - Services take a `clock`, so tests can fix "today". Tests use the in-memory adapters in `tests/fakes.py`: a change to a port may need the fakes updated too. The Postgres and yfinance adapters have almost no automated tests.
-- `tests/ui/` runs the app in a browser over those in-memory adapters, with a local stand-in for Google. Each test names the rules it checks with `@pytest.mark.spec('TX-03')`; the run ends with the rules that fail or aren't checked. Tests of a known defect are `xfail` with its `GAP-xx`: remove the mark when fixing it. Tests act through `AppPage`, which knows the HTML. Screenshots go to `tests/ui/screenshots/`: look at them after changing a page.
+- `tests/ui/` runs the app in a browser over those in-memory adapters, with local stand-ins for Google and for the Copilot's model (`conversations.py`). Each test names the rules it checks with `@pytest.mark.spec('TX-03')`; the run ends with the rules that fail or aren't checked. Tests of a known defect are `xfail` with its `GAP-xx`: remove the mark when fixing it. Tests act through `AppPage`, which knows the HTML. Screenshots go to `tests/ui/screenshots/`: look at them after changing a page.
 
 ### Portfolio accounting
 

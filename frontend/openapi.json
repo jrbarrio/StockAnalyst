@@ -2171,7 +2171,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "GetDividends",
-        "description": "The dividends the customer has received: totals, by year, and each payment with its ex-dividend date and whether\nit was received in cash or as shares (scrip)."
+        "description": "The dividends the customer has already received: totals, by year, and each payment with its ex-dividend date and whether\nit was received in cash or as shares (scrip)."
       },
       "GetExpectedDividends": {
         "properties": {

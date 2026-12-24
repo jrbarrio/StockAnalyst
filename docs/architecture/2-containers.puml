@@ -7,7 +7,7 @@ Person(customer, "Customer")
 Person(operator, "Operator")
 
 System_Boundary(stockanalyst, "StockAnalyst") {
-  Container(client, "React client", "TypeScript, React, Plotly", "Portfolio, tickers, alerts and profile pages, in the browser")
+  Container(client, "React client", "TypeScript, React, Plotly", "Portfolio, tickers, alerts and profile pages, and the Copilot, in the browser")
   Container(api, "HTTP API", "Python, FastAPI, app.py", "Serves the client and its data, and signs customers in. Downloads data only when a customer adds a ticker that is not stored yet")
   Container(loader, "Loader", "Python CLI, update_db.py", "Refreshes every followed ticker and the exchange rates they need, or just the tickers given")
   ContainerDb(db, "Database", "PostgreSQL 17", "Ticker data, customers, watchlists, transactions and how dividends were received")
@@ -17,12 +17,14 @@ System_Boundary(stockanalyst, "StockAnalyst") {
 
 System_Ext(google, "Google Identity", "OpenID Connect provider")
 System_Ext(yahoo, "Yahoo Finance", "Market data")
+System_Ext(openrouter, "OpenRouter", "Language models, by default free ones")
 
 Rel(customer, client, "Uses")
 Rel(client, api, "Asks and changes", "HTTP, JSON")
 Rel(api, google, "Signs customers in", "OpenID Connect")
 Rel(api, db, "Reads ticker data, stores new tickers, reads and writes customer data", "SQL, psycopg")
 Rel(api, yahoo, "Downloads a newly added ticker and its exchange rate", "HTTPS, yfinance")
+Rel(api, openrouter, "Relays each step of the Copilot", "HTTPS")
 Rel(operator, loader, "Runs", "make load")
 Rel(operator, backup, "Runs, and schedules daily", "make db-backup, db-restore, db-backup-schedule")
 Rel(loader, db, "Reads followed tickers, saves refreshed data", "SQL, psycopg")
