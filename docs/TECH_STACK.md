@@ -43,6 +43,7 @@ PostgreSQL runs them when it creates the database, and `make db-schema` applies 
 |---|---|---|
 | uv | Not pinned | Dependencies, virtual environment and running commands |
 | Docker Compose | Not pinned | Running PostgreSQL locally |
+| systemd | Not pinned | Daily backups, as a user timer |
 | Make | Not pinned | Shortcuts for common tasks, listed by `make help` |
 | pytest | 9.1.1 | Unit tests, run with `make test` |
 | pytest-playwright | 0.10.0 | UI tests in headless Chromium, run with `make test-ui` |
@@ -71,6 +72,7 @@ The `stockanalyst` package is hexagonal (ports and adapters):
 | `.env` | PostgreSQL user, password, database and port for Docker Compose |
 | `DATABASE_URL` environment variable | Database the app and loader connect to. Defaults to the local one |
 | `.streamlit/secrets.toml` | Google OAuth client and cookie secret |
+| `BACKUP_DIR` environment variable | Folder for database backups. Defaults to `~/backups/stockanalyst` |
 | `stockanalyst/config.py` | Base currency, EUR |
 
 The app and loader do not read `.env`. If you change the PostgreSQL settings there, set `DATABASE_URL` to match.
@@ -131,7 +133,7 @@ Press Ctrl+C to stop the app and run `make db-down` to stop the database. The da
 
 ### Refresh the market data
 
-The app doesn't refresh stored tickers by itself, and nothing is scheduled. Run the loader when you want new prices:
+The app doesn't refresh stored tickers by itself, and no refresh is scheduled. Run the loader when you want new prices:
 
 ```bash
 make load                            # every followed ticker and the exchange rates they need
@@ -153,17 +155,41 @@ Then restart the app.
 
 ### Back up and restore
 
-Market data can be downloaded again, but customers' transactions can't. Keep backups outside the repository, because
-they contain personal data.
+Market data can be downloaded again, but customers' transactions can't.
 
 ```bash
-docker compose exec -T db pg_dump -U stockanalyst -d stockanalyst --clean --if-exists > ~/stockanalyst-backup.sql
+make db-backup
 ```
 
-To restore, stop the app first. This **replaces** the current data:
+This saves the whole database in `~/backups/stockanalyst`, or in `BACKUP_DIR` if you set it. Keep that folder outside
+the repository, because backups contain personal data.
+
+To back up every day, with systemd:
 
 ```bash
-docker compose exec -T db psql -U stockanalyst -d stockanalyst -v ON_ERROR_STOP=1 --single-transaction < ~/stockanalyst-backup.sql
+make db-backup-schedule     # add BACKUP_DIR=... for another folder
+make db-backup-unschedule   # stops it
+```
+
+It keeps the latest 14 daily backups and never deletes the others. Schedule it again if the project folder moves.
+`make db-status` shows the date of the latest backup, and `journalctl --user -u stockanalyst-backup` why one failed.
+
+To restore, stop the app first. This **replaces** the current data, after asking for confirmation and backing it up:
+
+```bash
+make db-restore FILE=~/backups/stockanalyst/stockanalyst-manual-2026-12-24T114932Z.dump
+```
+
+If it fails, the database stays as it was. That happens if the backup is older than a table that refers to one of its
+tables ("cannot drop constraint"): delete the newer table in `make db-psql` and try again. Restoring creates it again,
+empty.
+
+To test a backup, restore it into another database:
+
+```bash
+docker compose exec db sh -c 'createdb -U "$POSTGRES_USER" restore_check'
+scripts/db_restore.sh ~/backups/stockanalyst/stockanalyst-manual-2026-12-24T114932Z.dump restore_check
+docker compose exec db sh -c 'dropdb -U "$POSTGRES_USER" restore_check'
 ```
 
 ### Other database commands
@@ -173,7 +199,7 @@ docker compose exec -T db psql -U stockanalyst -d stockanalyst -v ON_ERROR_STOP=
 | `make db-logs` | Follows the database log |
 | `make db-psql` | Opens a SQL shell |
 | `make db-restart` | Restarts the database |
-| `make db-reset` | **Deletes all data**, including transactions, and creates an empty database. Asks first |
+| `make db-reset` | **Deletes all data**, including transactions, and creates an empty database. Asks first, and makes a backup. If the database is too damaged for that, `make db-reset SKIP_BACKUP=1` |
 
 ### Troubleshooting
 

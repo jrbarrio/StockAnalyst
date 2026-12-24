@@ -11,6 +11,7 @@ Python 3.14 or later with `uv`, Docker with Compose, and a Google OAuth client.
 | `DATABASE_URL` | Environment of the app and the loader | `postgresql://stockanalyst:stockanalyst@localhost:5432/stockanalyst` |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | `.env`, read by Docker Compose | `stockanalyst` (all three), `5432` |
 | Google client id and secret, cookie secret, redirect URI | `.streamlit/secrets.toml` | None |
+| `BACKUP_DIR` | Environment of the backup commands | `~/backups/stockanalyst` |
 | Base currency | `BASE_CURRENCY` in `stockanalyst/config.py` | `EUR` |
 
 - **OPS-01** `.env` configures only the database container. If you change the user, password, database or port there, set
@@ -34,11 +35,31 @@ Python 3.14 or later with `uv`, Docker with Compose, and a Google OAuth client.
 | `make test` | Runs the unit tests; needs neither database nor network |
 | `make test-ui` | Tests the pages against these specs in a browser; needs neither database nor network |
 | `make db-up`, `db-down`, `db-restart` | Start, stop or restart Postgres; the data is kept |
-| `make db-status`, `db-logs`, `db-psql` | Inspect the database |
+| `make db-status`, `db-logs`, `db-psql` | Inspect the database; `db-status` also shows the date of the latest backup |
 | `make db-schema` | Applies `db/init/*.sql` to the running database |
-| `make db-reset` | **Deletes all data** after asking for confirmation |
+| `make db-backup` | Backs up the whole database to `BACKUP_DIR` |
+| `make db-backup-schedule`, `db-backup-unschedule` | Start or stop the daily backups |
+| `make db-restore FILE=...` | **Replaces the data** with a backup after asking for confirmation, then applies `db/init/*.sql` |
+| `make db-reset` | **Deletes all data** after asking for confirmation and making a backup labelled `before-reset`. Stops if the backup fails, unless run with `SKIP_BACKUP=1` |
 
-- **OPS-03** Market data can be downloaded again; customers' transactions and dividend choices can't. There is no backup
-  command: use `pg_dump` before risky operations.
+- **OPS-03** Market data can be downloaded again; customers' transactions and dividend choices can't. Run
+  `make db-backup` before risky operations.
 - **OPS-04** `docker-compose.override.yml` puts Postgres on the host's network, to work around a machine that can't reach
-  Docker's bridge network. Elsewhere it can be deleted. See [GAP-08](../known-gaps.md) on who can reach the port.
+  Docker's bridge network. Elsewhere it can be deleted. With or without it, Postgres accepts connections only from the
+  same machine. See [GAP-08](../known-gaps.md) on the default password.
+- **OPS-05** Backups and restores:
+  - A backup is a file named `stockanalyst-<label>-<UTC date and time>.dump`, with the label `manual` for
+    `make db-backup`. Only its owner can read it, and the folder too if the command creates it.
+  - It has its final name only once it has been read back completely. A failed backup is an error, leaves no file and
+    deletes no other backup.
+  - Restoring first checks the file, asks for confirmation and makes a backup labelled `before-restore`. If any of these
+    fails, or the restore itself, the database stays as it was.
+  - `scripts/db_restore.sh <file> <database>` restores into another existing database, to test a backup. It asks for
+    confirmation, but makes no backup of that database.
+  - A backup can't be restored while the database has a newer table that refers to one in the backup: delete that table
+    first.
+- **OPS-06** Once scheduled, a systemd user timer makes a backup labelled `daily` every day at midnight, or at the next
+  login if the computer was off or the user logged out. It uses the project folder and `BACKUP_DIR` of when it was
+  scheduled. If it fails, it tries again every 5 minutes, up to 3 attempts, and then the service is marked as failed.
+  Each successful daily backup deletes all but the latest 14 daily ones; backups with other labels are never deleted
+  automatically.

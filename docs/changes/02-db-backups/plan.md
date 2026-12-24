@@ -17,7 +17,7 @@ Checked on 2026-12-24:
 
 ## Step 1: back up and restore
 
-- [ ] `scripts/db_backup.sh [label]` (label `manual` by default):
+- [x] `scripts/db_backup.sh [label]` (label `manual` by default):
   - Writes `stockanalyst-<label>-<UTC date and time>.dump` to `BACKUP_DIR`, by default `~/backups/stockanalyst`. The
     folder and files are readable only by their owner (`umask 077`).
   - Runs `pg_dump --format=custom` through `docker compose exec -T db`, with the `POSTGRES_USER` and `POSTGRES_DB` of the
@@ -26,14 +26,14 @@ Checked on 2026-12-24:
     to the end. If not, it deletes the partial file and exits with an error.
   - After a successful `daily` backup, deletes all but the 14 latest `daily` ones. Backups with other labels are never
     deleted automatically.
-- [ ] `scripts/db_restore.sh <file> [database]`:
+- [x] `scripts/db_restore.sh <file> [database]`:
   - Checks that the file can be read, shows its name and the database it will replace, and asks for confirmation.
   - Backs up the current data with the label `before-restore`, and stops if that fails.
   - Runs `pg_restore --clean --if-exists --no-owner --single-transaction --exit-on-error`, so a failure changes nothing.
   - With a database name, restores into that one, which must exist, without the backup. This is for testing backups.
-- [ ] `Makefile`: `db-backup`, and `db-restore FILE=...`, which runs `db-schema` afterwards because an old backup may lack
+- [x] `Makefile`: `db-backup`, and `db-restore FILE=...`, which runs `db-schema` afterwards because an old backup may lack
       later schema changes. Add both to `help`.
-- [ ] `tests/test_db_scripts.py`, with a fake `docker` command in `PATH`, so `make test` still needs no database:
+- [x] `tests/test_db_scripts.py`, with a fake `docker` command in `PATH`, so `make test` still needs no database:
   - A failed or unreadable dump exits with an error, leaves no file and deletes no earlier backup.
   - Only the oldest `daily` backups are deleted.
   - The files and folder have the right permissions.
@@ -43,8 +43,8 @@ Check with real data: do the [restore test](#restore-test).
 
 ## Step 2: back up before a reset
 
-- [ ] `make db-reset`: after the confirmation, make a backup with the label `before-reset`, and stop if it fails.
-- [ ] `SKIP_BACKUP=1` allows a reset when the database is too damaged to back up. The confirmation then says that there
+- [x] `make db-reset`: after the confirmation, make a backup with the label `before-reset`, and stop if it fails.
+- [x] `SKIP_BACKUP=1` allows a reset when the database is too damaged to back up. The confirmation then says that there
       will be no backup.
 
 Don't try it on the real database. Use a copy of the Compose project with another project name, container name, port and
@@ -52,12 +52,12 @@ volume, and check that the original container and volume are untouched.
 
 ## Step 3: daily backup
 
-- [ ] `ops/stockanalyst-backup.service`: runs `scripts/db_backup.sh daily` in the project folder. `Type=oneshot`, with
+- [x] `ops/stockanalyst-backup.service`: runs `scripts/db_backup.sh daily` in the project folder. `Type=oneshot`, with
       `Restart=on-failure` every 5 minutes, up to 3 attempts, because the database may still be starting at login.
-- [ ] `ops/stockanalyst-backup.timer`: `OnCalendar=daily` and `Persistent=true`, to catch up after the computer was off.
-- [ ] `make db-backup-schedule` installs both in `~/.config/systemd/user` with the path of the project, and enables the
+- [x] `ops/stockanalyst-backup.timer`: `OnCalendar=daily` and `Persistent=true`, to catch up after the computer was off.
+- [x] `make db-backup-schedule` installs both in `~/.config/systemd/user` with the path of the project, and enables the
       timer. `make db-backup-unschedule` removes them. If the project folder moves, schedule it again.
-- [ ] `make db-status` also shows the date of the latest backup, or says that there is none.
+- [x] `make db-status` also shows the date of the latest backup, or says that there is none.
 
 Check:
 
@@ -68,11 +68,11 @@ Check:
 
 ## Step 4: accept only local connections
 
-- [ ] Confirm with the owner that no other machine uses the database.
-- [ ] `docker-compose.override.yml`: add `command: postgres -c listen_addresses=localhost`. Its comment becomes true.
-- [ ] `docker-compose.yml`: publish `127.0.0.1:${POSTGRES_PORT:-5432}:5432`. Don't set `listen_addresses` here: on the
+- [x] Confirm with the owner that no other machine uses the database.
+- [x] `docker-compose.override.yml`: add `command: postgres -c listen_addresses=localhost`. Its comment becomes true.
+- [x] `docker-compose.yml`: publish `127.0.0.1:${POSTGRES_PORT:-5432}:5432`. Don't set `listen_addresses` here: on the
       bridge network, it would make Postgres unreachable.
-- [ ] Make a backup, count the rows of the customer tables, and apply it with `make db-up`. It recreates the container,
+- [x] Make a backup, count the rows of the customer tables, and apply it with `make db-up`. It recreates the container,
       so the app loses the database for a few seconds.
 
 Check:
@@ -87,15 +87,15 @@ Check:
 
 In the same commit as the step that changes it:
 
-- [ ] Step 1: `docs/TECH_STACK.md`, "Back up and restore": replace the manual commands. Keep the advice to stop the app
+- [x] Step 1: `docs/TECH_STACK.md`, "Back up and restore": replace the manual commands. Keep the advice to stop the app
       before restoring.
-- [ ] Step 1: `docs/spec/system/configuration-and-operations.md`: the new commands and `BACKUP_DIR`, **OPS-03** (there is
+- [x] Step 1: `docs/spec/system/configuration-and-operations.md`: the new commands and `BACKUP_DIR`, **OPS-03** (there is
       a backup command), and a new **OPS-05** with what a backup guarantees.
-- [ ] Step 2: the `db-reset` rows in both documents, and in `CLAUDE.md`.
-- [ ] Step 3: a new **OPS-06** with the schedule and how many backups are kept. Remove "backups" from "Not covered" in
+- [x] Step 2: the `db-reset` rows in both documents, and in `CLAUDE.md`.
+- [x] Step 3: a new **OPS-06** with the schedule and how many backups are kept. Remove "backups" from "Not covered" in
       `docs/spec/known-gaps.md`.
-- [ ] Step 4: **OPS-04**, and GAP-08, which keeps only the default password.
-- [ ] At the end: set the status in the intent to implemented.
+- [x] Step 4: **OPS-04**, and GAP-08, which keeps only the default password.
+- [x] At the end: set the status in the intent to implemented.
 
 ## Restore test
 

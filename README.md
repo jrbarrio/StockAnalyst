@@ -31,6 +31,7 @@ If Docker's normal networking works on your machine, delete `docker-compose.over
 | `make test` | Runs the tests; needs neither database nor network |
 | `make test-ui` | Tests the pages in a browser; first `uv run playwright install --only-shell chromium` |
 | `make db-schema` | Applies schema changes to an existing database, keeping the data |
+| `make db-backup` | Backs up the database to `~/backups/stockanalyst` |
 | `make db-down` | Stops the database, keeping the data |
 | `make help` | Lists all the commands |
 

@@ -16,6 +16,9 @@ make load                        # refresh every followed ticker and the exchang
 make load TICKERS="TEF.MC"       # only these, without exchange rates
 make db-schema                   # apply db/init/*.sql to the existing database (keeps data)
 make db-psql                     # SQL shell
+make db-backup                   # back up everything to ~/backups/stockanalyst (or BACKUP_DIR)
+make db-backup-schedule          # do it daily, keeping 14 (systemd user timer)
+make db-restore FILE=...         # replace the data with a backup; asks first
 
 make test                        # all tests; needs neither database nor network
 uv run pytest tests/test_portfolio.py::test_overselling_is_an_error   # a single test
@@ -23,7 +26,7 @@ uv run playwright install --only-shell chromium   # once, for the next one
 make test-ui                     # the pages in a browser, against docs/spec; not part of make test
 ```
 
-`make db-reset` deletes all data. Market data can be downloaded again; customers' transactions and dividend choices can't.
+`make db-reset` deletes all data, after a backup unless `SKIP_BACKUP=1`. Market data can be downloaded again; customers' transactions and dividend choices can't.
 
 The app and loader read `DATABASE_URL` from the environment, not `.env`, which only configures the Postgres container.
 

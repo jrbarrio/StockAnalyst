@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily backup of the StockAnalyst database
+
+[Timer]
+OnCalendar=daily
+# Catches up after the computer was off.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

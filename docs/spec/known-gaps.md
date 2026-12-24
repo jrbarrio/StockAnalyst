@@ -24,12 +24,12 @@ Where the implementation is limited, or differs from what the app says. Found by
 | Id | Gap | Effect |
 |---|---|---|
 | GAP-07 | Any Google account can sign in, unless the OAuth client itself restricts it. | If the app is reachable by others, they can register and trigger downloads. They can't see other customers' data. |
-| GAP-08 | Postgres listens on every network interface, although the override file's comment says localhost. The default password is written in the code. | Other machines on the network may reach the database, unless a firewall blocks them. Checked: it listens on `0.0.0.0:5432`. |
+| GAP-08 | The default database password is written in the code. | Any user or program on the same machine can read, change or delete all the data. Other machines can't connect. |
 
 ## Not covered
 
 - Fees, withholding tax and cash paid for split fractions
 - Editing transactions, and importing or exporting them
 - Deleting an account from the app
-- Scheduled refresh, backups, and alert notifications
+- Scheduled refresh and alert notifications
 - A base currency per customer

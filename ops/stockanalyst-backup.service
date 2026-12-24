@@ -1,0 +1,14 @@
+# Installed by "make db-backup-schedule", which replaces the @...@ values.
+[Unit]
+Description=Daily backup of the StockAnalyst database
+# With the restarts below: up to 3 attempts, as the database may still be starting at login.
+StartLimitIntervalSec=1h
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+WorkingDirectory=@PROJECT@
+Environment="BACKUP_DIR=@BACKUP_DIR@"
+ExecStart=bash scripts/db_backup.sh daily
+Restart=on-failure
+RestartSec=5min
