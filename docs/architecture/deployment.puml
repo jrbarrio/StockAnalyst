@@ -5,10 +5,10 @@ title StockAnalyst - Local deployment
 
 Deployment_Node(machine, "Local machine", "Linux") {
   Deployment_Node(browser, "Web browser") {
-    Container(page, "React client", "JavaScript", "The pages. All its files come from the web app, not from other sites")
+    Container(page, "React client", "JavaScript", "The pages. All its files come from the API, not from other sites")
   }
   Deployment_Node(venv, "Python environment", "Python 3.14, uv") {
-    Container(web, "Web app", "FastAPI, uvicorn, port 8501", "make app. Serves the API and the client's files. Accepts connections only from this machine")
+    Container(web, "HTTP API", "FastAPI, uvicorn, port 8501", "make app. Also serves the client's files, built into frontend/dist/. Accepts connections only from this machine")
     Container(loader, "Loader", "Python CLI", "make load, run on demand")
   }
   Deployment_Node(systemd, "systemd user timer", "stockanalyst-backup, optional: make db-backup-schedule") {

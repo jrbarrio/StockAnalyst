@@ -5,14 +5,19 @@ title StockAnalyst - Web app components (C4 level 3)
 
 Person(customer, "Customer")
 
-Container_Boundary(web, "Web app") {
-  Boundary(client, "React client", "frontend/src/, in the browser") {
-    Component(pages, "Pages", "pages/, components/, format.ts", "Pages, forms, the portfolio map and the alerts grid. Formats the values, and calculates nothing")
-    Component(charts, "Charts", "charts/, theme.ts, Plotly", "Draws the charts, loaded only by the pages that have them")
-    Component(queries, "Queries", "api/, TanStack Query", "Asks the API, with types generated from its description. Keeps ticker details for 15 minutes")
-  }
+Container_Boundary(client, "React client, frontend/src/, in the browser") {
+  Component(pages, "Pages", "App.tsx, pages/, components/, format.ts", "Pages, forms, the portfolio map and the alerts grid. Formats the values, and calculates nothing")
+  Component(charts, "Charts", "charts/, theme.ts, Plotly", "Draws the charts, loaded only by the pages that have them")
+  Component(queries, "Queries", "api/, TanStack Query", "Asks the API, with types generated from its description, and says whose page it is. Keeps ticker details for 15 minutes")
+}
 
-  Component(api, "HTTP API", "adapters/api/, FastAPI", "Operations for the client, its files, sign-in, session and errors")
+Container_Boundary(web, "HTTP API, stockanalyst/") {
+  Boundary(driving, "Driving adapter", "adapters/api/, FastAPI") {
+    Component(guard, "Guard", "guard.py", "Sees every request first. Rejects other addresses and changes from other sites, adds the security headers and hides unexpected errors")
+    Component(session, "Sign-in and session", "session.py, dependencies.py, Authlib", "Google sign-in and the signed cookie. Finds the customer of each request")
+    Component(routes, "Operations", "a module per area, schemas.py, errors.py", "Turn the results of the services into JSON, and their errors into a status, a code and a message")
+    Component(files, "Client files", "app.py", "Serves the built client, frontend/dist/")
+  }
 
   Boundary(application, "Application", "use cases and ports") {
     Component(portfolio, "PortfolioService", "application/portfolio.py", "Portfolio value, growth, dividends received and projected, in the base currency")
@@ -39,12 +44,17 @@ System_Ext(yahoo, "Yahoo Finance", "Market data")
 Rel(customer, pages, "Uses")
 Rel(pages, charts, "Draws with")
 Rel(pages, queries, "Gets and changes data with")
-Rel(queries, api, "Asks and changes", "HTTP, JSON")
-Rel(api, google, "Signs customers in", "OpenID Connect")
-Rel(api, portfolio, "Uses")
-Rel(api, customers, "Uses")
-Rel(api, tickers, "Uses")
-Rel(api, domain, "Uses models and helpers")
+Rel(queries, guard, "Asks and changes", "HTTP, JSON")
+Rel(guard, session, "Passes requests to")
+Rel(guard, routes, "Passes requests to")
+Rel(guard, files, "Passes requests to")
+Rel(routes, session, "Gets the customer from")
+Rel(session, google, "Signs customers in", "OpenID Connect")
+Rel(session, customers, "Registers and finds customers")
+Rel(routes, portfolio, "Uses")
+Rel(routes, customers, "Uses")
+Rel(routes, tickers, "Uses")
+Rel(routes, domain, "Uses models and helpers")
 
 Rel(portfolio, customers, "Gets transactions and dividend types")
 Rel(portfolio, tickers, "Gets prices, dividends and rates")

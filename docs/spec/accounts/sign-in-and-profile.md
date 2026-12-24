@@ -36,5 +36,5 @@ The app itself has no list of allowed users: see [GAP-07](../known-gaps.md).
   ("Signed in"). It is read-only: name and email come from Google.
 
 Code: `domain/customers.py`, `application/customers.py`, `adapters/postgres_customers.py`,
-`adapters/api/session.py`, `frontend/src/pages/`. Tests: `tests/test_customers.py`,
-`tests/test_api.py`.
+`adapters/api/session.py`, `adapters/api/dependencies.py`, `frontend/src/App.tsx`,
+`frontend/src/pages/`. Tests: `tests/test_customers.py`, `tests/test_api.py`.

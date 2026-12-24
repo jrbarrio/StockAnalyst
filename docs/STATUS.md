@@ -14,8 +14,7 @@ the intent and plan of each one.
 
 ## Pending
 
-- **04**: the owner moves the secrets file, which isn't in git, to `secrets.toml` in the project root, and merges the
-  branch. The address with port 8502 can be deleted from the Google OAuth client.
+- **04**: the owner merges the branch. The address with port 8502 can be deleted from the Google OAuth client.
 - **03**: [compare the figures before and after on real data](changes/03-map-redesign/plan.md#comparing-figures). The
   owner has to sign in with Google for it.
 
@@ -30,4 +29,4 @@ What each change altered in the [diagrams](architecture/README.md):
 | 01 | Web app and loader components | Connection pool shared by both repositories |
 | 02 | Context, containers, deployment | Backup scripts, backup folder and daily timer; the database accepts only local connections |
 | 03 | Web app components, containers, deployment | Map and grid components in JavaScript, the theme, and the font served by the app |
-| 04 | Web app components, containers, deployment | The HTTP API and the React client, in place of the previous UI, its components and its theme |
+| 04 | Web app components, containers, deployment | The HTTP API, with its guard and session, and the React client, in place of the previous UI, its components and its theme |
