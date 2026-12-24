@@ -1,0 +1,30 @@
+# Installed with `uv run lefthook install`. The tests are left to `npm run check`, so that committing stays quick.
+pre-commit:
+  piped: true # check what the formatters leave, and only if they work
+  jobs:
+    - name: format
+      group:
+        parallel: true
+        jobs:
+          - name: prettier
+            root: frontend/
+            run: npx --no -- prettier --write --ignore-unknown --ignore-path ../.gitignore {staged_files}
+            stage_fixed: true
+          - name: ruff format
+            glob: '*.{py,pyi,ipynb}'
+            run: uv run ruff format --force-exclude {staged_files}
+            stage_fixed: true
+    - name: check
+      group:
+        parallel: true
+        jobs:
+          - name: eslint
+            run: npm --prefix frontend run lint
+          - name: ruff check
+            run: uv run ruff check .
+          - name: tsc
+            run: npm --prefix frontend run typecheck
+          - name: ty
+            run: uv run ty check
+          - name: gitleaks
+            run: gitleaks git --staged --pre-commit --no-banner --redact --verbose .

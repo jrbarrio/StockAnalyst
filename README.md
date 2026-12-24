@@ -14,6 +14,7 @@ You need [uv](https://docs.astral.sh/uv/), Node 22.22 or later, Docker with Comp
 
 ```bash
 uv sync
+uv run lefthook install                # checks before each commit
 make db-up
 cp secrets.toml.example secrets.toml   # then fill it in, see below
 make app                               # http://localhost:8501

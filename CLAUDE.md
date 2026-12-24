@@ -10,6 +10,7 @@ Run everything from the project root, with `uv` (Python 3.14+). There is no CI.
 
 ```bash
 uv sync                          # install dependencies
+uv run lefthook install          # once: format and check before each commit (lefthook.yml)
 make db-up                       # start Postgres (Docker); needed by the app and the loader
 make app                         # http://localhost:8501; needs Node, and secrets.toml (see the .example)
 make frontend-dev                # http://localhost:5173, updated as you edit the client; needs app

@@ -76,3 +76,9 @@ Python 3.14 or later with `uv`, Node 22.22 or later, Docker with Compose, and a 
   (gitleaks), the unit tests, with a coverage of at least 80% of the Python code and of the client, and `make test-ui`.
   gitleaks reads the git history and the project folder, including what git ignores, except `.env`, `secrets.toml` and
   `.venv/`. It has to be installed separately.
+- **OPS-08** Once `uv run lefthook install` has been run, each commit first formats the staged files and stages the
+  result, leaving unstaged changes as they were. It then runs the lint and the types on the whole project, and gitleaks
+  on what is staged. The commit stops if any of them fails. It doesn't run the tests.
+- **OPS-09** In Claude Code, `.claude/settings.json` sets two hooks. When Claude finishes a turn, `npm run check:quick`
+  runs, and a failure is sent back to it once; the next time it finishes, nothing is checked. Edits to any file named
+  `.env` are blocked, with the editing tools and with common shell commands, but not from a script that writes the file.

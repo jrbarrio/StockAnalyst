@@ -60,6 +60,7 @@ PostgreSQL runs them when it creates the database, and `make db-schema` applies 
 | Prettier | 3.10.3 | Formatting of the client |
 | ESLint | 9.39.5 | Lint of the client, with typescript-eslint, React Hooks and jsx-a11y. Version 10 isn't supported by jsx-a11y yet |
 | Testing Library, jsdom | 16.3.3, 31.3.0 | Tests of the client's pages without a browser |
+| Lefthook | 2.3.3 | Git hook that formats and checks before each commit |
 | gitleaks | Not pinned | Finds secrets in the files and the git history |
 | Jupyter | 1.1.1 | Exploration notebooks: `explore.ipynb` and `stocks/` |
 | Matplotlib | 3.11.2 | Charts in the notebooks only |
@@ -111,6 +112,7 @@ project root.
 
    ```bash
    uv sync
+   uv run lefthook install   # formats and checks before each commit
    ```
 
 2. Start the database. The first start also creates the tables.
