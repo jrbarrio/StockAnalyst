@@ -7,7 +7,9 @@ export function Message({kind = 'info', children}: {kind?: Kind; children: React
   const paragraphs = typeof children === 'string' ? children.split('\n\n') : [children];
   return (
     <div className={`message ${kind}`} role={kind === 'error' ? 'alert' : 'status'}>
-      {paragraphs.map((paragraph, index) => <p key={index}>{withCommands(paragraph)}</p>)}
+      {paragraphs.map((paragraph, index) => (
+        <p key={index}>{withCommands(paragraph)}</p>
+      ))}
     </div>
   );
 }

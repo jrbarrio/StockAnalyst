@@ -21,11 +21,15 @@ export function Portfolio() {
       <h1>My portfolio</h1>
       {portfolio && <ValueLine portfolio={portfolio} />}
       {portfolio && <SideFigures portfolio={portfolio} />}
-      <Tabs active={tab} onChange={setTab} tabs={{
-        Value: () => <Value query={query} period={period} onPeriodChange={setPeriod} />,
-        Transactions: () => <Transactions />,
-        Dividends: () => <Loaded query={query}>{valued => <Dividends hasTransactions={valued !== null} />}</Loaded>,
-      }} />
+      <Tabs
+        active={tab}
+        onChange={setTab}
+        tabs={{
+          Value: () => <Value query={query} period={period} onPeriodChange={setPeriod} />,
+          Transactions: () => <Transactions />,
+          Dividends: () => <Loaded query={query}>{valued => <Dividends hasTransactions={valued !== null} />}</Loaded>,
+        }}
+      />
     </div>
   );
 }

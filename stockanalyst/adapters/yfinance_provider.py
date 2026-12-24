@@ -1,15 +1,32 @@
 """Driven adapter: MarketDataProvider backed by Yahoo Finance through yfinance."""
+
 import logging
 import math
-from datetime import datetime, timedelta, timezone
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 
 import pandas as pd
 import yfinance as yf
 
 from stockanalyst.domain.models import (
-    PRICE_COLUMNS, AnalystConsensus, BalanceSheet, CompanyInfo, DividendStats, Frequency, Identity,
-    InstitutionalHolder, MarketData, NewsArticle, PriceTargets, Profile, Profitability, RecommendationTrend,
-    Statement, TickerSnapshot, Valuation, section_types,
+    PRICE_COLUMNS,
+    AnalystConsensus,
+    BalanceSheet,
+    CompanyInfo,
+    DividendStats,
+    Frequency,
+    Identity,
+    InstitutionalHolder,
+    MarketData,
+    NewsArticle,
+    PriceTargets,
+    Profile,
+    Profitability,
+    RecommendationTrend,
+    Statement,
+    TickerSnapshot,
+    Valuation,
+    section_types,
 )
 
 log = logging.getLogger(__name__)
@@ -17,8 +34,9 @@ log = logging.getLogger(__name__)
 HISTORY_YEARS = 100
 
 # yfinance history() column -> domain price column.
-PRICE_RENAMES = dict(zip(
-    ['Open', 'High', 'Low', 'Close', 'Adj Close', 'Volume', 'Dividends', 'Stock Splits'], PRICE_COLUMNS))
+PRICE_RENAMES = dict(
+    zip(['Open', 'High', 'Low', 'Close', 'Adj Close', 'Volume', 'Dividends', 'Stock Splits'], PRICE_COLUMNS)
+)
 
 # Ticker.info key -> domain field, per CompanyInfo section.
 INFO_KEYS = {
@@ -132,12 +150,16 @@ class YFinanceProvider:
             prices=prices,
             info=company_info(info) if info else None,
             statements={
-                key: statement(df) for attr, key in STATEMENT_ATTRIBUTES.items()
+                key: statement(df)
+                for attr, key in STATEMENT_ATTRIBUTES.items()
                 if (df := self._get(t, attr)) is not None and not df.empty
             },
             recommendations=recommendations(self._get(t, 'recommendations')),
-            price_targets=PriceTargets(**{k: clean(targets.get(k)) for k in
-                                          ['current', 'low', 'high', 'mean', 'median']}) if targets else None,
+            price_targets=PriceTargets(
+                **{k: clean(targets.get(k)) for k in ['current', 'low', 'high', 'mean', 'median']}
+            )
+            if targets
+            else None,
             major_holders=major_holders(self._get(t, 'major_holders')),
             institutional_holders=institutional_holders(self._get(t, 'institutional_holders')),
             news=[a for item in self._get(t, 'news') or [] if (a := news_article(item))],
@@ -161,12 +183,14 @@ class YFinanceProvider:
             return getattr(t, attr)
         except Exception as e:
             log.info('%s: %s not available (%s)', t.ticker, attr, type(e).__name__)
+            log.debug('%s: reading %s failed', t.ticker, attr, exc_info=True)
             return None
 
 
 # ---------------------------------------------------------------------------
 # yfinance objects -> domain objects
 # ---------------------------------------------------------------------------
+
 
 def company_info(info):
     sections = {}
@@ -175,9 +199,9 @@ def company_info(info):
         if section_type is DividendStats:
             for name in DIVIDEND_DATES:
                 if values[name]:
-                    values[name] = datetime.fromtimestamp(values[name], timezone.utc).date()
+                    values[name] = datetime.fromtimestamp(values[name], UTC).date()
         sections[section_type] = section_type(**values)
-    return CompanyInfo(**{name: sections[section_type] for name, section_type in section_types().items()})
+    return replace(CompanyInfo(), **{name: sections[kind] for name, kind in section_types().items()})
 
 
 def statement(df):
@@ -190,7 +214,9 @@ def recommendations(df):
     if df is None or df.empty:
         return []
     return [
-        RecommendationTrend(r['period'], *(int(r.get(c, 0)) for c in ['strongBuy', 'buy', 'hold', 'sell', 'strongSell']))
+        RecommendationTrend(
+            r['period'], *(int(r.get(c, 0)) for c in ['strongBuy', 'buy', 'hold', 'sell', 'strongSell'])
+        )
         for _, r in df.iterrows()
     ]
 
@@ -208,8 +234,10 @@ def institutional_holders(df):
         InstitutionalHolder(
             holder=r['Holder'],
             date_reported=r['Date Reported'].date() if pd.notna(r['Date Reported']) else None,
-            pct_held=clean(r.get('pctHeld')), shares=clean(r.get('Shares')),
-            value=clean(r.get('Value')), pct_change=clean(r.get('pctChange')),
+            pct_held=clean(r.get('pctHeld')),
+            shares=clean(r.get('Shares')),
+            value=clean(r.get('Value')),
+            pct_change=clean(r.get('pctChange')),
         )
         for _, r in df.iterrows()
     ]
@@ -226,6 +254,6 @@ def news_article(item):
         title=content['title'],
         url=(content.get('canonicalUrl') or content.get('clickThroughUrl') or {}).get('url'),
         provider=(content.get('provider') or {}).get('displayName'),
-        published_at=datetime.fromisoformat(published.replace('Z', '+00:00')) if published else None,
+        published_at=datetime.fromisoformat(published) if published else None,
         summary=content.get('summary'),
     )

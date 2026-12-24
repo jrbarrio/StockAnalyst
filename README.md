@@ -30,6 +30,7 @@ If Docker's normal networking works on your machine, delete `docker-compose.over
 | `make load` | Refreshes the market data; nothing does this automatically |
 | `make test` | Runs the tests; needs neither database nor network |
 | `make test-ui` | Tests the pages in a browser; first `uv run playwright install --only-shell chromium` |
+| `npm run check` | Runs every check and test; `npm run check:quick` skips the browser. Needs [gitleaks](https://github.com/gitleaks/gitleaks) |
 | `make db-schema` | Applies schema changes to an existing database, keeping the data |
 | `make db-backup` | Backs up the database to `~/backups/stockanalyst` |
 | `make db-down` | Stops the database, keeping the data |

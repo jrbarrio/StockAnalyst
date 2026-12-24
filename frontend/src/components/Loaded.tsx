@@ -10,7 +10,12 @@ interface Props<T> {
 
 /** What needs an answer from the API: says that it is waiting, or why it can't be shown. */
 export function Loaded<T>({query, waiting = 'Loading…', children}: Props<T>) {
-  if (query.isPending) return <p className="caption loading" role="status">{waiting}</p>;
+  if (query.isPending)
+    return (
+      <p className="caption loading" role="status">
+        {waiting}
+      </p>
+    );
   if (query.isError) return <Message kind="error">{query.error.message}</Message>;
   return children(query.data);
 }

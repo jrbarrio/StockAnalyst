@@ -57,8 +57,8 @@ React client ─► HTTP API ─┐                                  ┌─ Post
   rolling back on error.
 - **ARC-06** Services take "today" from a clock that tests can replace. By default it is in UTC.
 - **ARC-07** The core is tested with in-memory adapters (`tests/fakes.py`). The pages are tested in a real browser over
-  those adapters (`tests/ui/`), and the API without one (`tests/test_api.py`). The client's formatting, colours and map
-  layout have tests of their own (`frontend/src/**/*.test.ts`). The Postgres and yfinance adapters have almost no
+  those adapters (`tests/ui/`), and the API without one (`tests/test_api.py`). The client has
+  tests of its own over a stand-in for the API (`frontend/src/**/*.test.ts`, `*.test.tsx`). The Postgres and yfinance adapters have almost no
   automated tests.
 - **ARC-08** Every page has the same dark theme, whatever the browser prefers; there is no light one. The
   colours of the page are in `frontend/src/styles.css`, and those of the charts in `theme.ts`. The app serves its own

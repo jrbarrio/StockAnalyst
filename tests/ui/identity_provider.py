@@ -1,4 +1,5 @@
 """A local OpenID Connect provider standing in for Google, so that tests sign in through the app's real flow."""
+
 import json
 import threading
 import time
@@ -79,7 +80,7 @@ class IdentityProvider:
                 self.end_headers()
                 self.wfile.write(body)
 
-            def log_message(self, *args):
+            def log_message(self, format, *args):
                 pass
 
         return Handler

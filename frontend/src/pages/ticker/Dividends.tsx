@@ -16,7 +16,7 @@ import {useRemembered} from '../../remembered';
 type Data = Schemas['TickerDividends'];
 
 /** Up to 2 years each payment is a bar; longer, one bar per year. */
-const RANGES = {'1Y': 1, '2Y': 2, '5Y': 5, '10Y': 10, '20Y': 20, 'Max': Infinity};
+const RANGES = {'1Y': 1, '2Y': 2, '5Y': 5, '10Y': 10, '20Y': 20, Max: Infinity};
 type Range = keyof typeof RANGES;
 
 export function Dividends({symbol}: {symbol: string}) {
@@ -28,7 +28,9 @@ export function Dividends({symbol}: {symbol: string}) {
           <h2>Splits</h2>
           {data.splits.length ? (
             <DataTable headers={['Date', 'Ratio']} rows={newestFirst(data.splits, value => general(value))} />
-          ) : <p>No splits recorded.</p>}
+          ) : (
+            <p>No splits recorded.</p>
+          )}
         </>
       )}
     </Loaded>
@@ -63,30 +65,51 @@ function DividendChart({data}: {data: Data}) {
   const [range, setRange] = useRemembered<Range>('dividend range', '5Y');
   const years = RANGES[range];
   const shown = years === 1 ? data.last_year : data.last_two_years;
-  const figure = useMemo(() => (years <= 2 ? paymentsFigure(shown, range)
-    : yearlyFigure(data.per_year.filter(({year}) => year > data.this_year - years), data.this_year)),
-  [data, range, shown, years]);
+  const figure = useMemo(
+    () =>
+      years <= 2
+        ? paymentsFigure(shown, range)
+        : yearlyFigure(
+            data.per_year.filter(({year}) => year > data.this_year - years),
+            data.this_year,
+          ),
+    [data, range, shown, years],
+  );
   return (
     <>
       <Choice label="Range" options={Object.keys(RANGES) as Range[]} value={range} onChange={setRange} />
-      {years <= 2 && !shown.length ? <Message>{`No dividends in the last ${years} year${years > 1 ? 's' : ''}.`}</Message>
-        : <Chart {...figure} />}
+      {years <= 2 && !shown.length ? (
+        <Message>{`No dividends in the last ${years} year${years > 1 ? 's' : ''}.`}</Message>
+      ) : (
+        <Chart {...figure} />
+      )}
     </>
   );
 }
 
 function NextDividend({upcoming}: {upcoming: Schemas['NextDividend'] | null}) {
-  const note = !upcoming ? 'None expected: no dividend announced and none paid in the last 12 months.'
-    : upcoming.estimated ? "Estimated: last year's dividend on the same date a year later, not announced yet."
+  const note = !upcoming
+    ? 'None expected: no dividend announced and none paid in the last 12 months.'
+    : upcoming.estimated
+      ? "Estimated: last year's dividend on the same date a year later, not announced yet."
       : 'Announced by the company (Yahoo Finance).';
   return (
     <Metrics columns={5}>
-      <Metric label={upcoming?.estimated ? 'Next dividend (estimated)' : 'Next dividend'}
-        value={number(upcoming?.per_share, 4)} help={note} />
-      <Metric label="Next ex-dividend date" value={upcoming?.ex_date ?? NOTHING}
-        help={`${note} Buy before this date to earn the dividend.`} />
-      <Metric label="Payment date" value={upcoming?.pay_date ?? NOTHING}
-        help={upcoming?.pay_date ? note : 'Not announced yet.'} />
+      <Metric
+        label={upcoming?.estimated ? 'Next dividend (estimated)' : 'Next dividend'}
+        value={number(upcoming?.per_share, 4)}
+        help={note}
+      />
+      <Metric
+        label="Next ex-dividend date"
+        value={upcoming?.ex_date ?? NOTHING}
+        help={`${note} Buy before this date to earn the dividend.`}
+      />
+      <Metric
+        label="Payment date"
+        value={upcoming?.pay_date ?? NOTHING}
+        help={upcoming?.pay_date ? note : 'Not announced yet.'}
+      />
     </Metrics>
   );
 }

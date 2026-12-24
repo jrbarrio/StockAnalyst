@@ -13,7 +13,7 @@ const formats: Record<string, (value: number) => string> = {
 };
 
 test.each(cases)('$format of $value, as Python writes it', ({format: name, value, text}) => {
-  expect(formats[name]!(Number(value))).toBe(text);  // as text, because JSON has no -0
+  expect(formats[name]!(Number(value))).toBe(text); // as text, because JSON has no -0
 });
 
 test('missing values', () => {
@@ -27,7 +27,13 @@ test('amounts', () => {
   expect(format.money(1541, 'EUR')).toBe('1,541.00 EUR');
   expect(format.money(10, null)).toBe('10.00');
   expect(format.signedMoney(-2.5, 'EUR')).toBe('-2.50 EUR');
-  expect([999.994, 1000, 4.56e9, -1.5e6, 2e12].map(format.big)).toEqual(['999.99', '1.00K', '4.56B', '-1.50M', '2.00T']);
+  expect([999.994, 1000, 4.56e9, -1.5e6, 2e12].map(format.big)).toEqual([
+    '999.99',
+    '1.00K',
+    '4.56B',
+    '-1.50M',
+    '2.00T',
+  ]);
 });
 
 test('dates', () => {

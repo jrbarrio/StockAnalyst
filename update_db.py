@@ -5,6 +5,7 @@
 
 The code lives in stockanalyst/ (see stockanalyst/adapters/cli.py).
 """
+
 import sys
 
 from stockanalyst.adapters.cli import main

@@ -1,4 +1,5 @@
 """docs/spec/system/architecture.md: the pages on a phone, and without a mouse."""
+
 import pytest
 from playwright.sync_api import expect
 
@@ -7,9 +8,14 @@ MIN_TAP = 24  # pixels, the minimum of WCAG 2.2
 
 
 @pytest.mark.spec('ARC-09')
-@pytest.mark.parametrize('scenario, path, content', [
-    ('investor', '/', '.holdings-map button'), ('investor', '/stock', None),
-    ('screener', '/alerts', '.alerts-grid .ticker')])
+@pytest.mark.parametrize(
+    'scenario, path, content',
+    [
+        ('investor', '/', '.holdings-map button'),
+        ('investor', '/stock', None),
+        ('screener', '/alerts', '.alerts-grid .ticker'),
+    ],
+)
 def test_on_a_phone_only_tables_scroll_sideways(sign_in, scenario, path, content):
     app = sign_in(scenario, path=path)
     app.page.set_viewport_size(PHONE)
@@ -25,9 +31,17 @@ def test_on_a_phone_only_tables_scroll_sideways(sign_in, scenario, path, content
 
 
 @pytest.mark.spec('ARC-10')
-@pytest.mark.parametrize('scenario, path, tab', [
-    ('investor', '/', 'Value'), ('scrip', '/', 'Dividends'), ('watcher', '/stock', 'Chart'),
-    ('watcher', '/stock', 'Technical'), ('watcher', '/stock', 'Financials'), ('watcher', '/stock', 'Analysts')])
+@pytest.mark.parametrize(
+    'scenario, path, tab',
+    [
+        ('investor', '/', 'Value'),
+        ('scrip', '/', 'Dividends'),
+        ('watcher', '/stock', 'Chart'),
+        ('watcher', '/stock', 'Technical'),
+        ('watcher', '/stock', 'Financials'),
+        ('watcher', '/stock', 'Analysts'),
+    ],
+)
 def test_on_a_phone_legends_do_not_cover_the_charts(sign_in, scenario, path, tab):
     app = sign_in(scenario, path=path)
     app.page.set_viewport_size(PHONE)
@@ -69,11 +83,11 @@ def tab_to(app, name):
     """Press Tab until the focus is on the control whose name starts with `name`."""
     for _ in range(60):
         app.page.keyboard.press('Tab')
-        focused = app.page.evaluate('''() => {
+        focused = app.page.evaluate("""() => {
             let node = document.activeElement;
             while (node.shadowRoot?.activeElement) node = node.shadowRoot.activeElement;
             return node.getAttribute('aria-label') || node.innerText || '';
-        }''')
+        }""")
         if focused.startswith(name):
             return
     raise AssertionError(f'{name} cannot be reached with Tab')

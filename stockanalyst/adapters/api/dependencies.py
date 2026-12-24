@@ -1,4 +1,5 @@
 """What the routes need from each request."""
+
 from typing import Annotated, Any
 
 from fastapi import Depends, Header, Request

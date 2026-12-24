@@ -1,4 +1,5 @@
 """docs/spec/system/architecture.md: the look shared by every page."""
+
 import pytest
 
 BACKGROUND, PRIMARY = '#23263b', '#f0c46a'
@@ -13,8 +14,10 @@ def test_one_dark_theme_with_the_apps_own_font(visit, in_memory_app, page, color
     app = visit(in_memory_app)
 
     assert hex_color(app.root, 'backgroundColor') == BACKGROUND
-    app.page.wait_for_function("document.fonts.check('16px \"Red Hat Text\"')")
-    assert app.page.evaluate("[...document.fonts].some(f => f.family.includes('Red Hat Text') && f.status === 'loaded')")
+    app.page.wait_for_function('document.fonts.check(\'16px "Red Hat Text"\')')
+    assert app.page.evaluate(
+        "[...document.fonts].some(f => f.family.includes('Red Hat Text') && f.status === 'loaded')"
+    )
     assert not [url for url in outside if 'font' in url]
 
 
@@ -40,7 +43,7 @@ def test_messages_and_commands_can_be_read(sign_in):
 
 
 # Of a text with the backgrounds behind it, as WCAG defines it. Both the text and the backgrounds may be translucent.
-CONTRAST = '''node => {
+CONTRAST = """node => {
     const rgba = text => { const [r, g, b, a = 1] = text.match(/[\\d.]+/g).map(Number); return [r, g, b, a]; };
     const over = (top, below) => below.map((value, i) => value * (1 - top[3]) + top[i] * top[3]);
     const luminance = color => color.map(v => v / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
@@ -54,10 +57,13 @@ CONTRAST = '''node => {
     const [dark, light] = [background, over(text, background)].map(luminance)
         .sort((a, b) => a - b);
     return (light + 0.05) / (dark + 0.05);
-}'''
+}"""
 
 
 def hex_color(element, name):
     """A computed colour as #rrggbb."""
-    return element.evaluate('''(node, name) => '#' + getComputedStyle(node)[name]
-        .match(/\\d+/g).slice(0, 3).map(n => Number(n).toString(16).padStart(2, '0')).join('')''', name)
+    return element.evaluate(
+        """(node, name) => '#' + getComputedStyle(node)[name]
+        .match(/\\d+/g).slice(0, 3).map(n => Number(n).toString(16).padStart(2, '0')).join('')""",
+        name,
+    )

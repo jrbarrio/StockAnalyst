@@ -1,4 +1,5 @@
 """docs/spec/system/architecture.md: the real entry point, with no database to connect to."""
+
 import time
 
 import pytest
@@ -10,10 +11,14 @@ PASSWORD = 'topsecret'
 
 
 @pytest.mark.spec('ARC-04')
-@pytest.mark.parametrize('database_url', [
-    f'postgresql://someone:{PASSWORD}@localhost:{free_port()}/stocks',
-    f'postgresql://someone:{PASSWORD}@localhost:notaport/stocks',
-], ids=['stopped', 'malformed url'])
+@pytest.mark.parametrize(
+    'database_url',
+    [
+        f'postgresql://someone:{PASSWORD}@localhost:{free_port()}/stocks',
+        f'postgresql://someone:{PASSWORD}@localhost:notaport/stocks',
+    ],
+    ids=['stopped', 'malformed url'],
+)
 def test_without_a_database_the_page_says_so(start_app, visit, identity_provider, database_url):
     identity_provider.user = {'sub': 'someone', 'email': 'someone@example.com', 'name': 'Someone'}
     app = visit(start_app(in_memory=False, DATABASE_URL=database_url))

@@ -1,15 +1,22 @@
 """Ports: the interfaces the application core needs from the outside world. Adapters implement them."""
+
 from datetime import date, datetime
 from typing import Protocol
 
 import pandas as pd
 
 from stockanalyst.domain.customers import Customer, VerifiedIdentity, WatchlistEntry
-from stockanalyst.domain.portfolio import Transaction
 from stockanalyst.domain.models import (
-    CompanyInfo, Frequency, InstitutionalHolder, NewsArticle, PriceTargets, RecommendationTrend, Statement,
+    CompanyInfo,
+    Frequency,
+    InstitutionalHolder,
+    NewsArticle,
+    PriceTargets,
+    RecommendationTrend,
+    Statement,
     TickerSnapshot,
 )
+from stockanalyst.domain.portfolio import Transaction
 
 
 class MarketDataProvider(Protocol):

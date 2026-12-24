@@ -1,10 +1,10 @@
 """In-memory adapters for the application's ports, so the core can be tested without Postgres or Yahoo."""
-from datetime import datetime, timezone
+
+from dataclasses import replace
+from datetime import UTC, datetime
 from itertools import count
 
 import pandas as pd
-
-from dataclasses import replace
 
 from stockanalyst.domain.customers import Customer, WatchlistEntry
 from stockanalyst.domain.models import PRICE_COLUMNS, CompanyInfo, Identity, MarketData, TickerSnapshot
@@ -40,7 +40,7 @@ class FakeProvider:
 
 
 class FakeRepository:
-    def __init__(self, clock=lambda: datetime.now(timezone.utc)):
+    def __init__(self, clock=lambda: datetime.now(UTC)):
         self.clock = clock
         self.saved = {}
         self.updated = {}
@@ -99,7 +99,7 @@ class FakeRepository:
 
 
 class FakeCustomerRepository:
-    def __init__(self, clock=lambda: datetime.now(timezone.utc)):
+    def __init__(self, clock=lambda: datetime.now(UTC)):
         self.clock = clock
         self.transaction_ids = count(1)
         self.customers = {}  # (provider, subject) -> Customer
@@ -111,8 +111,13 @@ class FakeCustomerRepository:
         key = (identity.provider, identity.subject)
         existing = self.customers.get(key)
         now = self.clock()
-        customer = Customer(existing.id if existing else len(self.customers) + 1, identity.email, identity.name,
-                            created_at=existing.created_at if existing else now, last_login_at=now)
+        customer = Customer(
+            existing.id if existing else len(self.customers) + 1,
+            identity.email,
+            identity.name,
+            created_at=existing.created_at if existing else now,
+            last_login_at=now,
+        )
         self.customers[key] = customer
         return customer
 
@@ -121,8 +126,10 @@ class FakeCustomerRepository:
 
     def watchlist(self, customer_id):
         trades = self.trades.get(customer_id, [])
-        return [WatchlistEntry(s, shares=sum(t.signed_shares for t in trades if t.symbol == s))
-                for s in self.watchlists.get(customer_id, [])]
+        return [
+            WatchlistEntry(s, shares=sum(t.signed_shares for t in trades if t.symbol == s))
+            for s in self.watchlists.get(customer_id, [])
+        ]
 
     def add_to_watchlist(self, customer_id, symbol):
         symbols = self.watchlists.setdefault(customer_id, [])

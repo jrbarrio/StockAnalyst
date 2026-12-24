@@ -9,7 +9,8 @@ function fixed(value: number, digits: number, thousands = ',') {
   const exact = decimals(Math.abs(value));
   const cut = exact.indexOf('.') + 1 + digits;
   const kept = BigInt(exact.slice(0, cut).replace('.', ''));
-  const rest = exact.slice(cut), half = '5'.padEnd(rest.length, '0');
+  const rest = exact.slice(cut),
+    half = '5'.padEnd(rest.length, '0');
   const rounded = kept + (rest > half || (rest === half && kept % 2n === 1n) ? 1n : 0n);
   const text = rounded.toString().padStart(digits + 1, '0');
   const whole = text.slice(0, text.length - digits).replace(/\B(?=(\d{3})+$)/g, thousands);
@@ -59,7 +60,12 @@ export function signedPercent(value: Value, digits = 2) {
 /** 4.56B, 1.50M... */
 export function big(value: Value) {
   if (value == null) return NOTHING;
-  for (const [size, suffix] of [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']] as const) {
+  for (const [size, suffix] of [
+    [1e12, 'T'],
+    [1e9, 'B'],
+    [1e6, 'M'],
+    [1e3, 'K'],
+  ] as const) {
     if (Math.abs(value) >= size) return fixed(value / size, 2) + suffix;
   }
   return fixed(value, 2);

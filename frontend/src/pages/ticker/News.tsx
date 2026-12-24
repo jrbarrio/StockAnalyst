@@ -9,8 +9,13 @@ import {localDate, localTime} from '../../format';
 export function News({symbol}: {symbol: string}) {
   return (
     <Loaded query={useQuery(newsQuery(symbol))}>
-      {articles => (articles.length ? articles.map(article => <Article key={article.id} article={article} />)
-        : <Message>No recent news.</Message>)}
+      {articles =>
+        articles.length ? (
+          articles.map(article => <Article key={article.id} article={article} />)
+        ) : (
+          <Message>No recent news.</Message>
+        )
+      }
     </Loaded>
   );
 }
@@ -19,7 +24,9 @@ function Article({article: {title, url, provider, published_at: published}}: {ar
   const date = published && `${localDate(published)} ${localTime(published)}`;
   return (
     <article>
-      <strong><ExternalLink address={url}>{title}</ExternalLink></strong>
+      <strong>
+        <ExternalLink address={url}>{title}</ExternalLink>
+      </strong>
       <p className="caption">{[provider, date].filter(Boolean).join(' · ')}</p>
     </article>
   );

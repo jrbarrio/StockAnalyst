@@ -12,17 +12,33 @@ export function Holders({symbol}: {symbol: string}) {
           <div className="stack">
             <h2>Major holders</h2>
             {major.length ? (
-              <DataTable headers={['Breakdown', 'Value']} rows={major.map(({name, value}) => [name, fraction(value)])} />
-            ) : <p>Not available.</p>}
+              <DataTable
+                headers={['Breakdown', 'Value']}
+                rows={major.map(({name, value}) => [name, fraction(value)])}
+              />
+            ) : (
+              <p>Not available.</p>
+            )}
           </div>
           <div className="stack">
             <h2>Top institutional holders</h2>
             {institutional.length ? (
-              <DataTable headers={['Holder', 'Date reported', '% held', 'Shares', 'Value', '% change']}
-                rows={institutional.map(({holder, date_reported: reported, pct_held: held, shares, value, pct_change: change}) => [
-                  holder, reported ?? NOTHING, fraction(held), number(shares, 0), number(value, 0), fraction(change),
-                ])} />
-            ) : <p>Not available.</p>}
+              <DataTable
+                headers={['Holder', 'Date reported', '% held', 'Shares', 'Value', '% change']}
+                rows={institutional.map(
+                  ({holder, date_reported: reported, pct_held: held, shares, value, pct_change: change}) => [
+                    holder,
+                    reported ?? NOTHING,
+                    fraction(held),
+                    number(shares, 0),
+                    number(value, 0),
+                    fraction(change),
+                  ],
+                )}
+              />
+            ) : (
+              <p>Not available.</p>
+            )}
           </div>
         </div>
       )}

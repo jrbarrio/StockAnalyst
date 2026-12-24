@@ -1,11 +1,12 @@
 """What a customer sees and does in the app: the only part of the UI tests that knows its HTML."""
+
 import re
 
 from playwright.sync_api import expect
 
 VIEWPORT = {'width': 1500, 'height': 1000}
 
-READ_CHART = '''chart => ({
+READ_CHART = """chart => ({
     title: chart._fullLayout.title.text,
     shapes: (chart._fullLayout.shapes || []).map(shape => shape.y0),
     traces: chart._fullData.map(trace => ({
@@ -16,21 +17,21 @@ READ_CHART = '''chart => ({
         lineColor: trace.line && trace.line.color,
         pattern: trace.marker && trace.marker.pattern && trace.marker.pattern.shape,
     })),
-})'''
+})"""
 
 # The text of each cell, or the option chosen in it.
-READ_TABLE = '''table => [...table.rows].map(row => [...row.cells].map(
-    cell => (cell.querySelector('select')?.selectedOptions[0].text ?? cell.innerText).trim()))'''
+READ_TABLE = """table => [...table.rows].map(row => [...row.cells].map(
+    cell => (cell.querySelector('select')?.selectedOptions[0].text ?? cell.innerText).trim()))"""
 
 # The texts inside the figures that are wider than their box.
-CUT_TEXTS = '''(sidebar, [labels, values]) => {
+CUT_TEXTS = """(sidebar, [labels, values]) => {
     const amounts = document.createTreeWalker(sidebar, NodeFilter.SHOW_TEXT, node =>
         node.parentElement.closest(values) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP);
     while (amounts.nextNode()) amounts.currentNode.textContent = '+1,234,567.89 EUR';  // larger than the scenario's
     return [labels, values].flatMap(part => [...sidebar.querySelectorAll(`${part}, ${part} *`)])
         .filter(e => getComputedStyle(e).overflow === 'hidden' && !e.closest('svg') && e.scrollWidth > e.clientWidth)
         .map(e => e.innerText);
-}'''
+}"""
 
 
 def plain_number(text):
@@ -93,8 +94,12 @@ class AppPage:
     # --- Figures and messages -----------------------------------------------------
 
     def _metric(self, label, area=None):
-        return (area or self.main).locator('.metric').filter(
-            has=self.page.locator('.metric-label').get_by_text(label, exact=True)).filter(visible=True)
+        return (
+            (area or self.main)
+            .locator('.metric')
+            .filter(has=self.page.locator('.metric-label').get_by_text(label, exact=True))
+            .filter(visible=True)
+        )
 
     def metric(self, label):
         """The value of a figure in the main area."""
@@ -159,8 +164,11 @@ class AppPage:
     def list_rows(self, first_header):
         """Every row, header included, of the list whose first column is titled `first_header`."""
         self.settle()
-        table = self.main.get_by_role('table').filter(visible=True).filter(
-            has=self.page.locator('th:first-child', has_text=re.compile(f'^{re.escape(first_header)}$')))
+        table = (
+            self.main.get_by_role('table')
+            .filter(visible=True)
+            .filter(has=self.page.locator('th:first-child', has_text=re.compile(f'^{re.escape(first_header)}$')))
+        )
         return table.first.evaluate(READ_TABLE)
 
     def grid(self, index=0):

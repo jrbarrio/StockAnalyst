@@ -9,12 +9,15 @@ from tests.fakes import daily_prices
 TODAY = date(2026, 9, 27)
 
 
-@pytest.mark.parametrize('period, first', [
-    ('1mo', '2026-08-27'),
-    ('1y', '2025-09-29'),  # 2025-09-27 is a Saturday
-    ('ytd', '2026-01-01'),
-    ('max', '2024-01-01'),
-])
+@pytest.mark.parametrize(
+    'period, first',
+    [
+        ('1mo', '2026-08-27'),
+        ('1y', '2025-09-29'),  # 2025-09-27 is a Saturday
+        ('ytd', '2026-01-01'),
+        ('max', '2024-01-01'),
+    ],
+)
 def test_slice_period_start(period, first):
     assert slice_period(daily_prices(), period, TODAY).index[0] == pd.Timestamp(first)
 
@@ -41,7 +44,9 @@ def test_history_for_long_periods_is_weekly():
 def test_summary_of_a_period():
     prices = daily_prices('2026-09-21', '2026-09-23')
     prices['close'], prices['high'], prices['low'] = [10.0, 8.0, 12.0], [11.0, 15.0, 12.5], [9.5, 7.0, 11.0]
-    assert summarize(prices) == PeriodSummary(pytest.approx(0.2), 15.0, 7.0, 12.0, date(2026, 9, 23))
+    summary = summarize(prices)
+    assert summary == PeriodSummary(summary.change, 15.0, 7.0, 12.0, date(2026, 9, 23))
+    assert summary.change == pytest.approx(0.2)
 
 
 def test_summary_without_prices_or_with_a_first_close_of_zero():

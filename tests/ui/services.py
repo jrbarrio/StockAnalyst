@@ -1,4 +1,5 @@
 """The real services over in-memory data (see market.py), for the UI tests."""
+
 from stockanalyst.application.customers import CustomerService
 from stockanalyst.application.loader import TickerLoader
 from stockanalyst.application.portfolio import PortfolioService

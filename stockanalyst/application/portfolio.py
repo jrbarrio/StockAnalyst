@@ -1,6 +1,7 @@
 """Portfolio use cases: how a customer's holdings evolved, valued in one base currency."""
+
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pandas as pd
 
@@ -16,8 +17,9 @@ log = logging.getLogger(__name__)
 
 
 class PortfolioService:
-    def __init__(self, customers: CustomerService, tickers: TickerService, base_currency='EUR',
-                 clock=lambda: datetime.now(timezone.utc)):
+    def __init__(
+        self, customers: CustomerService, tickers: TickerService, base_currency='EUR', clock=lambda: datetime.now(UTC)
+    ):
         self.customers = customers
         self.tickers = tickers
         self.base_currency = base_currency
@@ -122,14 +124,21 @@ class PortfolioService:
                 continue
             info = self.tickers.company_info(symbol)
             price, previous_close = accounting.close_on(closes[symbol], as_of)
-            holdings.append(Holding(
-                symbol, pos, name=info.display_name(symbol) if info else symbol, currency=currencies[symbol],
-                price=price, previous_close=previous_close, rate=accounting.rate_on(fx[symbol], as_of),
-                dividends=float(dividends[symbol].sum()) if symbol in dividends else 0.0,
-                scrip_shares=scrip_shares.get(symbol, 0.0),
-                base_cost=base_positions[symbol].cost_basis,
-                price_date=self.tickers.last_price_date(symbol),
-            ))
+            holdings.append(
+                Holding(
+                    symbol,
+                    pos,
+                    name=info.display_name(symbol) if info else symbol,
+                    currency=currencies[symbol],
+                    price=price,
+                    previous_close=previous_close,
+                    rate=accounting.rate_on(fx[symbol], as_of),
+                    dividends=float(dividends[symbol].sum()) if symbol in dividends else 0.0,
+                    scrip_shares=scrip_shares.get(symbol, 0.0),
+                    base_cost=base_positions[symbol].cost_basis,
+                    price_date=self.tickers.last_price_date(symbol),
+                )
+            )
         holdings.sort(key=lambda h: h.base_value or 0.0, reverse=True)
         return PortfolioHistory(self.base_currency, holdings, values, flows, dividends, payments, as_of, growth)
 

@@ -12,12 +12,14 @@ customer records the shares they actually had, so historical prices and dividend
 shares a split adds (or removes, in a reverse split) are not recorded by the customer: they are derived from the
 splits as transactions of their own (see split_transactions).
 """
+
 import math
 from dataclasses import dataclass, field, replace
 from datetime import date
 
 import pandas as pd
 
+from stockanalyst.domain.dates import calendar_years, timestamp
 from stockanalyst.domain.prices import WEEKLY_PERIODS
 
 BUY, SELL = 'buy', 'sell'
@@ -38,6 +40,7 @@ def fx_symbol(currency, base_currency):
         return None
     return f'{major}{base_currency}=X'
 
+
 # Transactions can be recorded from this date on.
 EARLIEST_TRADE_DATE = date(2000, 1, 1)
 
@@ -46,9 +49,9 @@ EARLIEST_TRADE_DATE = date(2000, 1, 1)
 class Transaction:
     symbol: str
     trade_date: date
-    side: str      # BUY or SELL
+    side: str  # BUY or SELL
     shares: float  # > 0
-    price: float   # per share, in the ticker's currency
+    price: float  # per share, in the ticker's currency
     id: int | None = None
     company_equity: bool = False  # a purchase through a company equity plan (e.g. an employee stock purchase plan)
     scrip_dividend: bool = False  # shares received as a scrip dividend (free; `price` is what each was worth)
@@ -79,7 +82,7 @@ class Position:
     symbol: str
     shares: float = 0.0
     avg_cost: float | None = None  # average price paid per share still held, in the ticker's currency
-    realized_gain: float = 0.0     # from sales, in the ticker's currency
+    realized_gain: float = 0.0  # from sales, in the ticker's currency
 
     @property
     def cost_basis(self):
@@ -134,7 +137,7 @@ def split_transactions(transactions, splits):
         own = [t for t in transactions if t.symbol == symbol and not t.split]
         added = 0.0
         for when, ratio in sorted(ratios.items()):
-            day = pd.Timestamp(when).date()
+            day = timestamp(when).date()
             if not ratio > 0 or ratio == 1:
                 continue
             held = sum(t.signed_shares for t in own if t.trade_date < day) + added
@@ -146,8 +149,9 @@ def split_transactions(transactions, splits):
             delta = round(after - held, 8)
             if abs(delta) < 1e-9:
                 continue
-            derived.append(Transaction(symbol, day, BUY if delta > 0 else SELL, abs(delta), 0.0,
-                                       split_ratio=float(ratio)))
+            derived.append(
+                Transaction(symbol, day, BUY if delta > 0 else SELL, abs(delta), 0.0, split_ratio=float(ratio))
+            )
             added += delta
     return derived
 
@@ -224,7 +228,7 @@ def split_factor(splits, index):
     Multiplying a split-adjusted price or dividend by it gives the amount actually quoted on that date.
     """
     factor = pd.Series(1.0, index=index)
-    for split_date, ratio in (splits.items() if splits is not None else []):
+    for split_date, ratio in splits.items() if splits is not None else []:
         factor[index < split_date] *= ratio
     return factor
 
@@ -237,12 +241,13 @@ def unadjust(series, splits):
 @dataclass(frozen=True)
 class DividendPayment:
     """A dividend the customer earned on one ticker and ex-dividend date."""
+
     symbol: str
     ex_date: date
-    shares: float      # held at the close of the day before the ex-dividend date
-    per_share: float   # in the ticker's currency, as actually paid
-    amount: float      # shares x per_share, converted to the base currency at the ex-date rate
-    kind: str = CASH   # CASH, or SCRIP (took new shares instead of cash)
+    shares: float  # held at the close of the day before the ex-dividend date
+    per_share: float  # in the ticker's currency, as actually paid
+    amount: float  # shares x per_share, converted to the base currency at the ex-date rate
+    kind: str = CASH  # CASH, or SCRIP (took new shares instead of cash)
     source: str = 'default'  # where `kind` comes from: 'recorded', 'customer', 'suggested' or 'default' (cash)
 
     @property
@@ -273,7 +278,7 @@ def dividend_payments(transactions, dividends, fx, kinds=None):
         held = shares_held(own, record_dates)[symbol]
         for ex_date, amount, shares in zip(per_share.index, per_share.values, held.values):
             if shares > 0 and amount > 0:
-                day = pd.Timestamp(ex_date).date()
+                day = timestamp(ex_date).date()
                 if (symbol, day) in recorded:
                     kind, source = SCRIP, 'recorded'
                 elif (symbol, day) in kinds:
@@ -282,16 +287,24 @@ def dividend_payments(transactions, dividends, fx, kinds=None):
                     kind, source = SCRIP, 'suggested'
                 else:
                     kind, source = CASH, 'default'
-                payments.append(DividendPayment(
-                    symbol, day, float(shares), float(amount),
-                    float(shares * amount * rate_on(fx.get(symbol), ex_date)), kind, source))
+                payments.append(
+                    DividendPayment(
+                        symbol,
+                        day,
+                        float(shares),
+                        float(amount),
+                        float(shares * amount * rate_on(fx.get(symbol), ex_date)),
+                        kind,
+                        source,
+                    )
+                )
     return sorted(payments, key=lambda p: (p.ex_date, p.symbol))
 
 
 @dataclass(frozen=True)
 class PaymentTotals:
     payments: int
-    cash: float     # in the base currency
+    cash: float  # in the base currency
     scrip: float
     suggested: int  # scrip payments that the customer hasn't confirmed
 
@@ -323,10 +336,10 @@ def recorded_scrip(transactions, dividends):
         held = shares_held(own, pd.DatetimeIndex(per_share.index) - pd.Timedelta(days=1))[t.symbol]
         candidates = [
             (abs((t.trade_date - day).days), day)
-            for day, amount, shares in ((pd.Timestamp(d).date(), a, h)
-                                        for d, a, h in zip(per_share.index, per_share.values, held.values))
-            if shares > 0 and amount > 0
-            and SCRIP_WINDOW_DAYS[0] <= (t.trade_date - day).days <= SCRIP_WINDOW_DAYS[1]
+            for day, amount, shares in (
+                (pd.Timestamp(d).date(), a, h) for d, a, h in zip(per_share.index, per_share.values, held.values)
+            )
+            if shares > 0 and amount > 0 and SCRIP_WINDOW_DAYS[0] <= (t.trade_date - day).days <= SCRIP_WINDOW_DAYS[1]
         ]
         if candidates:
             recorded.add((t.symbol, min(candidates)[1]))
@@ -346,15 +359,20 @@ def suggest_scrip(transactions, dividends, kinds=None):
             continue
         own = [t for t in transactions if t.symbol == symbol]
         held = shares_held(own, pd.DatetimeIndex(per_share.index) - pd.Timedelta(days=1))[symbol]
-        earned = {pd.Timestamp(d).date(): shares * amount
-                  for d, amount, shares in zip(per_share.index, per_share.values, held.values) if shares > 0}
+        earned = {
+            pd.Timestamp(d).date(): shares * amount
+            for d, amount, shares in zip(per_share.index, per_share.values, held.values)
+            if shares > 0
+        }
         for t in own:
             if t.side != BUY or t.company_equity or t.scrip_dividend or t.split:  # none of these is a guess at scrip
                 continue
             candidates = [
-                (abs((t.trade_date - day).days), day) for day, value in earned.items()
+                (abs((t.trade_date - day).days), day)
+                for day, value in earned.items()
                 if SCRIP_WINDOW_DAYS[0] <= (t.trade_date - day).days <= SCRIP_WINDOW_DAYS[1]
-                and value and SCRIP_AMOUNT_RATIO[0] <= t.amount / value <= SCRIP_AMOUNT_RATIO[1]
+                and value
+                and SCRIP_AMOUNT_RATIO[0] <= t.amount / value <= SCRIP_AMOUNT_RATIO[1]
             ]
             if candidates:
                 day = min(candidates)[1]
@@ -382,8 +400,11 @@ def scrip_purchases(transactions, payments):
         for p in scrip:
             days, ratio = (t.trade_date - p.ex_date).days, t.amount / p.local_amount
             lowest = 0.0 if p.source == 'customer' else SCRIP_AMOUNT_RATIO[0]
-            if (p.symbol == t.symbol and SCRIP_WINDOW_DAYS[0] <= days <= SCRIP_WINDOW_DAYS[1]
-                    and lowest <= ratio <= SCRIP_AMOUNT_RATIO[1]):
+            if (
+                p.symbol == t.symbol
+                and SCRIP_WINDOW_DAYS[0] <= days <= SCRIP_WINDOW_DAYS[1]
+                and lowest <= ratio <= SCRIP_AMOUNT_RATIO[1]
+            ):
                 matches.append((abs(days), p.ex_date, abs(ratio - 1)))
         if matches:
             days, ex_date, distance = min(matches)
@@ -425,7 +446,9 @@ def common_price_date(closes, symbols):
 
 def close_on(closes, day):
     """(close on `day` or the last one before it, the close before that); None where there is none."""
-    known = closes[closes.index <= pd.Timestamp(day)] if closes is not None else []
+    if closes is None:
+        return None, None
+    known = closes[closes.index <= pd.Timestamp(day)]
     last = float(known.iloc[-1]) if len(known) else None
     previous = float(known.iloc[-2]) if len(known) > 1 else None
     return last, previous
@@ -450,6 +473,7 @@ def chart_dates(dates, period):
 # Growth rates (money-weighted)
 # ---------------------------------------------------------------------------
 
+
 def xirr(flows):
     """Annual rate r at which the flows' net present value is zero (as Excel's XIRR): each amount is discounted by
     (1 + r) ** (days since the first flow / 365).
@@ -467,7 +491,7 @@ def xirr(flows):
         return sum(a / (1 + rate) ** t for t, a in years)
 
     low, high = -0.9999, 1.0
-    while npv(high) > 0 and high < 1e6:   # money put in first: npv falls as the rate rises
+    while npv(high) > 0 and high < 1e6:  # money put in first: npv falls as the rate rises
         low, high = high, high * 2
     if (npv(low) > 0) == (npv(high) > 0):
         return None
@@ -521,31 +545,34 @@ class GrowthRates:
     Money-weighted (XIRR) rates weigh each euro by how long it was invested. The rates on net invested compare the
     gain (value plus cash dividends minus net invested) with the net invested (purchases minus sales).
     """
+
     last_12_months: float | None  # money-weighted, over the 12 months up to `as_of`; None if the portfolio is younger
-    annualized: float | None      # money-weighted, per year since `since`
-    since: date | None            # first purchase
-    as_of: date | None            # valuation date
+    annualized: float | None  # money-weighted, per year since `since`
+    since: date | None  # first purchase
+    as_of: date | None  # valuation date
     last_12_months_on_invested: float | None = None  # gain of the last 12 months / net invested a year ago
-    annualized_on_invested: float | None = None      # (1 + total gain / net invested) per year since `since`
+    annualized_on_invested: float | None = None  # (1 + total gain / net invested) per year since `since`
 
     @property
     def year_ago(self):
         """Where the last 12 months start."""
-        return (pd.Timestamp(self.as_of) - pd.DateOffset(years=1)).date()
+        return (timestamp(self.as_of) - pd.DateOffset(years=1)).date()
 
     @property
     def under_a_year(self):
         """Whether the portfolio is so recent that annualized rates can look extreme."""
-        return (self.as_of - self.since).days < 365
+        return (timestamp(self.as_of) - timestamp(self.since)).days < 365
 
 
 def growth_rates(values, flows, dividends):
     """GrowthRates of a portfolio (see money_weighted_return): `values` is its total value per date over its whole
     history; `flows` and `dividends` are dates x symbols frames (or series) in the base currency."""
+
     def total(frame):
         if isinstance(frame, pd.DataFrame):
             return frame.sum(axis=1) if not frame.empty else pd.Series(dtype=float)
         return frame
+
     if values.empty:
         return GrowthRates(None, None, None, None)
     flows, dividends = total(flows), total(dividends)
@@ -573,9 +600,11 @@ def growth_rates(values, flows, dividends):
         since=since.date(),
         as_of=end.date(),
         last_12_months_on_invested=(gain(end) - gain(year_ago)) / invested_year_ago
-        if has_year and invested_year_ago > 0 else None,
+        if has_year and invested_year_ago > 0
+        else None,
         annualized_on_invested=(1 + on_invested) ** (1 / years) - 1
-        if on_invested is not None and on_invested > -1 and years > 0 else None,
+        if on_invested is not None and on_invested > -1 and years > 0
+        else None,
     )
 
 
@@ -583,20 +612,22 @@ def growth_rates(values, flows, dividends):
 # What the portfolio page shows
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True)
 class Holding:
     """A current position with its latest prices."""
+
     symbol: str
     position: Position
     name: str | None = None
-    currency: str | None = None           # the ticker's currency
-    price: float | None = None            # latest price, ticker currency
+    currency: str | None = None  # the ticker's currency
+    price: float | None = None  # latest price, ticker currency
     previous_close: float | None = None
-    rate: float = 1.0                      # latest rate to the base currency
-    dividends: float = 0.0                 # cash dividends collected on this ticker, all time, in the base currency
-    scrip_shares: float = 0.0              # shares received as scrip dividends (part of `position`)
-    base_cost: float | None = None         # cost basis in the base currency (converted at each purchase's rate)
-    price_date: date | None = None         # trading day of the latest stored price
+    rate: float = 1.0  # latest rate to the base currency
+    dividends: float = 0.0  # cash dividends collected on this ticker, all time, in the base currency
+    scrip_shares: float = 0.0  # shares received as scrip dividends (part of `position`)
+    base_cost: float | None = None  # cost basis in the base currency (converted at each purchase's rate)
+    price_date: date | None = None  # trading day of the latest stored price
 
     @property
     def shares(self):
@@ -629,9 +660,9 @@ class Holding:
 @dataclass
 class PortfolioHistory:
     base_currency: str
-    holdings: list[Holding]   # current positions (shares > 0), largest first
-    values: pd.DataFrame      # dates x symbols, daily value in the base currency over the chosen period
-    flows: pd.DataFrame       # dates x symbols, money in (+) / out (-) in the base currency, all time
+    holdings: list[Holding]  # current positions (shares > 0), largest first
+    values: pd.DataFrame  # dates x symbols, daily value in the base currency over the chosen period
+    flows: pd.DataFrame  # dates x symbols, money in (+) / out (-) in the base currency, all time
     dividends: pd.DataFrame = field(default_factory=pd.DataFrame)  # ex-dates x symbols, cash dividends, all time
     payments: list[DividendPayment] = field(default_factory=list)  # every dividend earned, cash and scrip
     as_of: date | None = None  # valuation date: the latest date with prices for every holding
@@ -647,8 +678,11 @@ class PortfolioHistory:
 
     @property
     def day_change(self):
-        return sum(h.shares * (h.price - h.previous_close) * h.rate
-                   for h in self.holdings if h.price is not None and h.previous_close)
+        return sum(
+            h.shares * (h.price - h.previous_close) * h.rate
+            for h in self.holdings
+            if h.price is not None and h.previous_close
+        )
 
     @property
     def day_return(self):
@@ -682,8 +716,12 @@ class PortfolioHistory:
     def invested_over_time(self):
         """Cumulative net invested at each date of the value history."""
         total_flows = self.flows.sum(axis=1).cumsum() if not self.flows.empty else pd.Series(dtype=float)
-        return total_flows.reindex(total_flows.index.union(self.values.index)).ffill().fillna(0.0).reindex(
-            self.values.index)
+        return (
+            total_flows.reindex(total_flows.index.union(self.values.index))
+            .ffill()
+            .fillna(0.0)
+            .reindex(self.values.index)
+        )
 
     @property
     def waiting_for(self):
@@ -721,7 +759,7 @@ class PortfolioHistory:
         if self.dividends.empty:
             return pd.Series(dtype=float)
         paid = self.dividends.sum(axis=1)
-        return paid.groupby(paid.index.year).sum()
+        return paid.groupby(calendar_years(paid)).sum()
 
     @property
     def dividends_last_year(self):
@@ -806,8 +844,10 @@ class PortfolioHistory:
     def purchased_gain(self):
         """Current value of the purchased shares held minus what was paid for them (in the base currency, at each
         purchase's rate)."""
-        return sum((h.base_value or 0.0) - h.scrip_shares * (h.price or 0.0) * h.rate - (h.base_cost or 0.0)
-                   for h in self.holdings)
+        return sum(
+            (h.base_value or 0.0) - h.scrip_shares * (h.price or 0.0) * h.rate - (h.base_cost or 0.0)
+            for h in self.holdings
+        )
 
     @property
     def realized_gain(self):
@@ -837,20 +877,22 @@ class PortfolioHistory:
 # Future dividends
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True)
 class ProjectedDividend:
     """A dividend expected on a holding: last year's payment repeated on the same date a year (or more) later."""
+
     symbol: str
     ex_date: date
-    shares: float      # held today
-    per_share: float   # in the ticker's currency, as paid last time
-    amount: float      # shares x per_share, in the base currency at today's rate
+    shares: float  # held today
+    per_share: float  # in the ticker's currency, as paid last time
+    amount: float  # shares x per_share, in the base currency at today's rate
 
 
 def projection_end(today, years=1):
     """Last day of a projection over `years` years: 31 December of the last projected year, so it covers full
     calendar years (from September 2026, 1 year runs to December 2027)."""
-    return date(pd.Timestamp(today).year + years, 12, 31)
+    return date(timestamp(today).year + years, 12, 31)
 
 
 def project_dividends(shares, dividends, rates, today, years=1):
@@ -861,7 +903,7 @@ def project_dividends(shares, dividends, rates, today, years=1):
     to the base currency}). `dividends` is {symbol: dividend per share by ex-dividend date, as actually paid}.
     """
     end = projection_end(today, years)
-    today = pd.Timestamp(today).normalize()
+    today = timestamp(today).normalize()
     projected = []
     for symbol, held in shares.items():
         per_share = dividends.get(symbol)
@@ -870,11 +912,14 @@ def project_dividends(shares, dividends, rates, today, years=1):
         last_year = per_share[(per_share.index > today - pd.DateOffset(years=1)) & (per_share.index <= today)]
         for ex_date, amount in last_year.items():
             for k in range(1, years + 2):
-                day = (pd.Timestamp(ex_date) + pd.DateOffset(years=k)).date()
+                day = (timestamp(ex_date) + pd.DateOffset(years=k)).date()
                 if day > end:
                     break
-                projected.append(ProjectedDividend(symbol, day, float(held), float(amount),
-                                                   float(held * amount * rates.get(symbol, 1.0))))
+                projected.append(
+                    ProjectedDividend(
+                        symbol, day, float(held), float(amount), float(held * amount * rates.get(symbol, 1.0))
+                    )
+                )
     return sorted(projected, key=lambda p: (p.ex_date, p.symbol))
 
 
@@ -882,21 +927,22 @@ def group_projection(projected, by, today, years=1):
     """Projected amounts per 'month' or 'year' period (rows, every period from today to the end of the last projected
     year) x symbol (columns)."""
     freq = 'M' if by == 'month' else 'Y'
-    start = pd.Timestamp(today).to_period(freq)
-    end = pd.Timestamp(projection_end(today, years)).to_period(freq)
+    start = timestamp(today).to_period(freq)
+    end = timestamp(projection_end(today, years)).to_period(freq)
     periods = pd.period_range(start, end, freq=freq)
     frame = pd.DataFrame(0.0, index=periods, columns=sorted({p.symbol for p in projected}))
     for p in projected:
-        frame.loc[pd.Timestamp(p.ex_date).to_period(freq), p.symbol] += p.amount
+        frame.loc[timestamp(p.ex_date).to_period(freq), p.symbol] += p.amount
     return frame
 
 
 @dataclass(frozen=True)
 class Projection:
     """The dividends expected on the current holdings, and their figures."""
+
     payments: list[ProjectedDividend]  # oldest first
     today: date
-    current_value: float               # of the portfolio, in the base currency
+    current_value: float  # of the portfolio, in the base currency
     years: int = 1
 
     @property

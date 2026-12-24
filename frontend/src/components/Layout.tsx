@@ -16,13 +16,17 @@ export function InSidebar({children}: {children: ReactNode}) {
 
 export function Layout({customer, children}: {customer: Schemas['Account']; children: ReactNode}) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);  // only matters on a phone, where the menu covers the page
+  const [menuOpen, setMenuOpen] = useState(false); // only matters on a phone, where the menu covers the page
   const location = useLocation();
+  const [shownLocation, setShownLocation] = useState(location);
+  if (location !== shownLocation) {
+    setShownLocation(location);
+    setMenuOpen(false);
+  }
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
     main.current?.scrollTo(0, 0);
   }, [location.pathname]);
-  useEffect(() => setMenuOpen(false), [location]);
 
   return (
     <SidebarSlot value={slot}>
@@ -35,13 +39,20 @@ export function Layout({customer, children}: {customer: Schemas['Account']; chil
           <hr />
           <div className="stack">
             <p className="caption">Signed in as {customer.display_name}</p>
-            <div><LogOutButton /></div>
+            <div>
+              <LogOutButton />
+            </div>
           </div>
           <div ref={setSlot} />
         </aside>
         <main ref={main}>
-          <button type="button" className="menu-button" aria-label="Open menu" aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(true)}>
+          <button
+            type="button"
+            className="menu-button"
+            aria-label="Open menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}
+          >
             <Icon name="menu" />
           </button>
           {children}
@@ -53,16 +64,21 @@ export function Layout({customer, children}: {customer: Schemas['Account']; chil
 
 function Navigation() {
   const location = useLocation();
-  const lastTicker = useRef('');  // so that coming back to My tickers shows the same one
-  if (location.pathname === '/stock') lastTicker.current = location.search;
+  const [lastTicker, setLastTicker] = useState(''); // so that coming back to My tickers shows the same one
+  if (location.pathname === '/stock' && location.search !== lastTicker) setLastTicker(location.search);
   const pages: [string, string, IconName][] = [
-    ['/', 'My portfolio', 'portfolio'], [`/stock${lastTicker.current}`, 'My tickers', 'tickers'],
-    ['/alerts', 'Alerts', 'alerts'], ['/profile', 'My profile', 'profile'],
+    ['/', 'My portfolio', 'portfolio'],
+    [`/stock${lastTicker}`, 'My tickers', 'tickers'],
+    ['/alerts', 'Alerts', 'alerts'],
+    ['/profile', 'My profile', 'profile'],
   ];
   return (
     <nav className="navigation" aria-label="Pages">
       {pages.map(([address, name, icon]) => (
-        <NavLink key={name} to={address} end><Icon name={icon} />{name}</NavLink>
+        <NavLink key={name} to={address} end>
+          <Icon name={icon} />
+          {name}
+        </NavLink>
       ))}
     </nav>
   );
@@ -71,8 +87,12 @@ function Navigation() {
 function LogOutButton() {
   const leave = useMutation({
     mutationFn: logOut,
-    onSuccess: () => window.location.assign('/'),  // a new page, so that nothing of this customer stays in memory
+    onSuccess: () => window.location.assign('/'), // a new page, so that nothing of this customer stays in memory
     onError: (error: ApiError) => setOutage(error),
   });
-  return <button type="button" className="button" disabled={leave.isPending} onClick={() => leave.mutate()}>Log out</button>;
+  return (
+    <button type="button" className="button" disabled={leave.isPending} onClick={() => leave.mutate()}>
+      Log out
+    </button>
+  );
 }

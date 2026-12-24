@@ -1,12 +1,13 @@
 """Customer use cases: signing in, the tickers each customer follows, and their purchases and sales."""
+
 from dataclasses import replace
 
 from stockanalyst.application.loader import TickerLoader
 from stockanalyst.application.ports import CustomerRepository
 from stockanalyst.application.service import TickerService
 from stockanalyst.domain import portfolio, screening
-from stockanalyst.domain.errors import InvalidInput, TickerNotLoaded, TransactionsChanged
 from stockanalyst.domain.customers import Customer, VerifiedIdentity, WatchlistItem, normalize_symbol
+from stockanalyst.domain.errors import InvalidInput, TickerNotLoaded, TransactionsChanged
 from stockanalyst.domain.portfolio import Transaction
 
 
@@ -40,12 +41,19 @@ class CustomerService:
         for entry in self.repository.watchlist(customer.id):
             info = self.tickers.company_info(entry.symbol)
             shares = held.get(entry.symbol, 0.0)
-            items.append(WatchlistItem(entry.symbol, entry.added_at, shares=shares) if info is None else
-                         WatchlistItem(
-                             entry.symbol, entry.added_at, name=info.display_name(entry.symbol),
-                             currency=info.identity.currency, price=info.market_data.price,
-                             previous_close=info.market_data.last_close, shares=shares,
-                         ))
+            items.append(
+                WatchlistItem(entry.symbol, entry.added_at, shares=shares)
+                if info is None
+                else WatchlistItem(
+                    entry.symbol,
+                    entry.added_at,
+                    name=info.display_name(entry.symbol),
+                    currency=info.identity.currency,
+                    price=info.market_data.price,
+                    previous_close=info.market_data.last_close,
+                    shares=shares,
+                )
+            )
         return items
 
     def alerts(self, customer: Customer) -> list[screening.Alert]:
@@ -109,8 +117,17 @@ class CustomerService:
         """{symbol: Position} for every ticker the customer has traded."""
         return portfolio.positions(self.transactions(customer))
 
-    def record(self, customer: Customer, symbol, side, shares, trade_date, price=None,
-               company_equity=False, scrip_dividend=False) -> Transaction:
+    def record(
+        self,
+        customer: Customer,
+        symbol,
+        side,
+        shares,
+        trade_date,
+        price=None,
+        company_equity=False,
+        scrip_dividend=False,
+    ) -> Transaction:
         """Record a purchase or sale. Without a price, the ticker's close on that day is used. `company_equity`
         marks a purchase made through a company equity plan; `scrip_dividend` marks shares received as a scrip
         dividend (they cost nothing: the price is what each share was worth).
@@ -128,18 +145,25 @@ class CustomerService:
         if not shares > 0:
             raise InvalidInput('enter how many shares (more than 0)')
         if trade_date > self.tickers.clock().date():
-            raise InvalidInput('the date can\'t be in the future')
+            raise InvalidInput("the date can't be in the future")
         if trade_date < portfolio.EARLIEST_TRADE_DATE:
-            raise InvalidInput(f'the date can\'t be before {portfolio.EARLIEST_TRADE_DATE:%d %b %Y}')
+            raise InvalidInput(f"the date can't be before {portfolio.EARLIEST_TRADE_DATE:%d %b %Y}")
         if price is not None and not float(price) >= 0:
-            raise InvalidInput('the price can\'t be negative')
+            raise InvalidInput("the price can't be negative")
         symbol = self.watch(customer, symbol)
         if price is None:
             price = self.tickers.close_on(symbol, trade_date)
             if price is None:
                 raise InvalidInput(f'there is no {symbol} price on or before {trade_date}; enter the price you paid')
-        transaction = Transaction(symbol, trade_date, side, shares, float(price), company_equity=bool(company_equity),
-                                  scrip_dividend=bool(scrip_dividend))
+        transaction = Transaction(
+            symbol,
+            trade_date,
+            side,
+            shares,
+            float(price),
+            company_equity=bool(company_equity),
+            scrip_dividend=bool(scrip_dividend),
+        )
         recorded = [t for t in self.repository.transactions(customer.id) if t.symbol == symbol]
         portfolio.position(symbol, self.with_splits([*recorded, transaction]))  # raises if oversold
         transaction_id = self.repository.add_transaction(customer.id, transaction)

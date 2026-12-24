@@ -1,4 +1,5 @@
 """How the client handles addresses, failures, repeated clicks and text it doesn't expect, across docs/spec."""
+
 from uuid import uuid4
 
 import pytest
@@ -39,9 +40,15 @@ def test_the_address_of_a_ticker_not_followed_shows_the_default_one(sign_in):
 @pytest.mark.spec('TKD-20')
 def test_only_web_addresses_are_links(sign_in):
     app = sign_in('watcher', path='/stock')
-    app.page.route('**/api/tickers/*/news', lambda route: route.fulfill(json=[
-        {'id': str(n), 'title': f'<b>Headline</b> {n}', 'url': url, 'provider': None, 'published_at': None}
-        for n, url in enumerate(['javascript:document.title="run"', 'https://news.example/1', None])]))
+    app.page.route(
+        '**/api/tickers/*/news',
+        lambda route: route.fulfill(
+            json=[
+                {'id': str(n), 'title': f'<b>Headline</b> {n}', 'url': url, 'provider': None, 'published_at': None}
+                for n, url in enumerate(['javascript:document.title="run"', 'https://news.example/1', None])
+            ]
+        ),
+    )
     app.open_tab('News')
     expect(app.panel).to_contain_text('<b>Headline</b> 0')
     expect(app.panel.get_by_role('link')).to_have_text(['<b>Headline</b> 1'])
@@ -50,8 +57,10 @@ def test_only_web_addresses_are_links(sign_in):
 @pytest.mark.spec('ARC-12')
 def test_a_tab_that_fails_does_not_affect_the_others(sign_in):
     app = sign_in('watcher', path='/stock')
-    app.page.route('**/api/tickers/*/holders', lambda route: route.fulfill(status=500, json={
-        'code': 'internal', 'message': 'It failed.'}))
+    app.page.route(
+        '**/api/tickers/*/holders',
+        lambda route: route.fulfill(status=500, json={'code': 'internal', 'message': 'It failed.'}),
+    )
     app.open_tab('Holders')
     expect(app.alert).to_contain_text('It failed.')
     app.open_tab('News')
@@ -61,8 +70,12 @@ def test_a_tab_that_fails_does_not_affect_the_others(sign_in):
 @pytest.mark.spec('ARC-04')
 def test_trying_again_after_an_outage(sign_in):
     app = sign_in('watcher', path='/')
-    app.page.route('**/api/watchlist', lambda route: route.fulfill(status=503, json={
-        'code': 'storage_unavailable', 'message': 'Could not connect to the database.'}))
+    app.page.route(
+        '**/api/watchlist',
+        lambda route: route.fulfill(
+            status=503, json={'code': 'storage_unavailable', 'message': 'Could not connect to the database.'}
+        ),
+    )
     app.go_to_link('My tickers')
     expect(app.alert).to_contain_text('Could not connect to the database.')
     app.page.unroute('**/api/watchlist')
@@ -145,8 +158,11 @@ def test_a_ticker_with_transactions_the_page_does_not_know_is_not_removed(sign_i
     app = sign_in('watcher', path='/stock?symbol=USCO')
     app.expand('Observation (3)')
     for side in ('buy', 'sell'):  # in another tab
-        response = app.page.request.post(f'{app.url}/api/transactions', headers={'Origin': app.url}, data={
-            'symbol': 'USCO', 'type': side, 'date': f'{TODAY}', 'shares': 1, 'price': 50})
+        response = app.page.request.post(
+            f'{app.url}/api/transactions',
+            headers={'Origin': app.url},
+            data={'symbol': 'USCO', 'type': side, 'date': f'{TODAY}', 'shares': 1, 'price': 50},
+        )
         assert response.status == 201
     remove = app.sidebar.get_by_role('button', name='Stop following USCO')
     remove.click()

@@ -54,11 +54,19 @@ PostgreSQL runs them when it creates the database, and `make db-schema` applies 
 | pytest | 9.1.1 | Unit tests, run with `make test` |
 | pytest-playwright | 0.10.0 | UI tests in headless Chromium, run with `make test-ui` |
 | pytest-xdist | 3.9.0 | Runs the UI tests in parallel |
+| pytest-cov | 7.1.0 | Coverage of the unit tests |
+| Ruff | 0.17.8 | Formatting and lint of the Python code |
+| ty | 1.5.0 | Types of the Python code |
+| Prettier | 3.10.3 | Formatting of the client |
+| ESLint | 9.39.5 | Lint of the client, with typescript-eslint, React Hooks and jsx-a11y. Version 10 isn't supported by jsx-a11y yet |
+| Testing Library, jsdom | 16.3.3, 31.3.0 | Tests of the client's pages without a browser |
+| gitleaks | Not pinned | Finds secrets in the files and the git history |
 | Jupyter | 1.1.1 | Exploration notebooks: `explore.ipynb` and `stocks/` |
 | Matplotlib | 3.11.2 | Charts in the notebooks only |
 | PlantUML | Not pinned | Architecture diagrams, using its bundled C4 library |
 
-There is no linter or CI pipeline, and only the client has its types checked.
+There is no CI pipeline. `npm run check` runs all the checks on this machine: see
+[OPS-07](spec/system/configuration-and-operations.md).
 
 ## Code structure
 

@@ -4,6 +4,7 @@ A customer's followed tickers form two lists: the portfolio (tickers they own, s
 list (tickers they watch as possible future investments, shares = 0). The shares come from the customer's
 purchases and sales (see domain/portfolio.py).
 """
+
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -11,8 +12,9 @@ from datetime import datetime
 @dataclass(frozen=True)
 class VerifiedIdentity:
     """Who signed in, as asserted by an identity provider (e.g. Google OpenID Connect claims)."""
+
     provider: str  # 'google'
-    subject: str   # provider's stable user id ("sub" claim)
+    subject: str  # provider's stable user id ("sub" claim)
     email: str
     name: str | None = None
 
@@ -22,7 +24,7 @@ class Customer:
     id: int
     email: str
     name: str | None = None
-    created_at: datetime | None = None      # first sign-in
+    created_at: datetime | None = None  # first sign-in
     last_login_at: datetime | None = None
 
     @property
@@ -40,6 +42,7 @@ class WatchlistEntry:
 @dataclass(frozen=True)
 class WatchlistItem:
     """A watchlist entry with the ticker's stored name and latest prices, for showing the list."""
+
     symbol: str
     added_at: datetime | None = None
     name: str | None = None

@@ -1,4 +1,5 @@
 """docs/spec/tickers/followed-tickers.md"""
+
 import re
 
 import pytest
@@ -15,6 +16,7 @@ def tickers(sign_in):
         app = sign_in(scenario, path='/')
         app.go_to('My tickers')
         return app
+
     return opened
 
 

@@ -1,5 +1,5 @@
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pandas as pd
 import pytest
@@ -10,7 +10,7 @@ from stockanalyst.domain.errors import StorageUnavailable, TickerNotFound
 from stockanalyst.domain.models import MarketData
 from tests.fakes import FakeProvider, FakeRepository, daily_prices, snapshot
 
-NOW = datetime(2026, 9, 27, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 9, 27, 12, 0, tzinfo=UTC)
 
 
 def make_service(repository=None):
@@ -72,7 +72,7 @@ def test_load_new_unknown_symbol_raises_and_a_missing_rate_is_not_fatal():
 
 def test_service_only_reads_what_is_stored():
     service, repo = make_service()
-    assert service.last_updated('TEF.MC') is None   # not loaded: the service does not download it
+    assert service.last_updated('TEF.MC') is None  # not loaded: the service does not download it
     repo.save(snapshot('TEF.MC'))
     assert service.last_updated('TEF.MC') == NOW
     assert not hasattr(service, 'provider')
@@ -127,6 +127,10 @@ def test_moving_averages_start_on_the_date_asked_for():
 def test_change_of_the_price_since_the_last_close():
     market = MarketData(current_price=20.5, previous_close=20.0)
     assert (market.change, market.change_rate) == (0.5, 0.025)
-    for unknown in (MarketData(), MarketData(current_price=1.0), MarketData(previous_close=1.0),
-                    MarketData(current_price=1.0, previous_close=0.0)):
+    for unknown in (
+        MarketData(),
+        MarketData(current_price=1.0),
+        MarketData(previous_close=1.0),
+        MarketData(current_price=1.0, previous_close=0.0),
+    ):
         assert (unknown.change, unknown.change_rate) == (None, None)

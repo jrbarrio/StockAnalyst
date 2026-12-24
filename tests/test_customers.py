@@ -6,8 +6,8 @@ from stockanalyst.application.customers import CustomerService
 from stockanalyst.application.loader import TickerLoader
 from stockanalyst.application.service import TickerService
 from stockanalyst.domain.customers import VerifiedIdentity
-from stockanalyst.domain.portfolio import BUY, SELL, OversoldError
 from stockanalyst.domain.errors import InvalidInput, TickerNotFound, TickerNotLoaded, TransactionsChanged
+from stockanalyst.domain.portfolio import BUY, SELL, OversoldError
 from tests.fakes import FakeCustomerRepository, FakeProvider, FakeRepository, snapshot
 
 ANA = VerifiedIdentity('google', 'sub-ana', 'ana@example.com', 'Ana')
@@ -17,7 +17,7 @@ LUIS = VerifiedIdentity('google', 'sub-luis', 'luis@example.com', 'Luis')
 @pytest.fixture
 def setup():
     repository = FakeRepository()
-    for symbol in ['TEF.MC', 'SAN.MC', 'AAPL']:   # loaded beforehand by the loader
+    for symbol in ['TEF.MC', 'SAN.MC', 'AAPL']:  # loaded beforehand by the loader
         repository.save(snapshot(symbol))
     return CustomerService(FakeCustomerRepository(), TickerService(repository)), repository
 
@@ -160,8 +160,9 @@ def test_cannot_sell_more_than_held_at_that_date(setup):
         customers.record(ana, 'TEF.MC', SELL, 11, date(2026, 9, 11), 10)
 
 
-@pytest.mark.parametrize('shares, day', [(0, date(2026, 9, 1)), (-1, date(2026, 9, 1)), (1, date(2027, 1, 1)),
-                                         (1, date(1999, 12, 31))])
+@pytest.mark.parametrize(
+    'shares, day', [(0, date(2026, 9, 1)), (-1, date(2026, 9, 1)), (1, date(2027, 1, 1)), (1, date(1999, 12, 31))]
+)
 def test_invalid_transactions_are_rejected(setup, shares, day):
     customers, _ = setup
     ana = customers.sign_in(ANA)

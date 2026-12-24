@@ -1,4 +1,5 @@
 """Prints the description of the API (OpenAPI), from which the client's types are generated: see `make api-types`."""
+
 import json
 
 from stockanalyst.adapters.api.app import create_app

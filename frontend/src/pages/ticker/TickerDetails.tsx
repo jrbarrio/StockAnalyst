@@ -27,9 +27,13 @@ export function TickerDetails({symbol}: {symbol: string}) {
         <About ticker={query.data} />
       </InSidebar>
       <Loaded query={query} waiting={`Loading ${symbol}…`}>
-        {ticker => (ticker.details
-          ? <Details key={symbol} symbol={symbol} priceDate={ticker.price_date} details={ticker.details} />
-          : <Message kind="error">{`No data found for "${symbol}".`}</Message>)}
+        {ticker =>
+          ticker.details ? (
+            <Details key={symbol} symbol={symbol} priceDate={ticker.price_date} details={ticker.details} />
+          ) : (
+            <Message kind="error">{`No data found for "${symbol}".`}</Message>
+          )
+        }
       </Loaded>
     </>
   );
@@ -40,7 +44,9 @@ export function About({ticker}: {ticker?: Schemas['Ticker']}) {
     <>
       <hr />
       <div className="stack caption">
-        <p>Data from Yahoo Finance via yfinance, stored in Postgres. Refresh it with <code>make load</code>.</p>
+        <p>
+          Data from Yahoo Finance via yfinance, stored in Postgres. Refresh it with <code>make load</code>.
+        </p>
         {ticker && (
           <p>{`${ticker.symbol} data loaded: ${day(localDate(ticker.loaded_at))} ${localTime(ticker.loaded_at)}`}</p>
         )}
@@ -56,8 +62,11 @@ function SideFigures({figures}: {figures: Schemas['KeyFigures']}) {
     <>
       <hr />
       <div className="main-figure">
-        <Metric label="Price" value={number(figures.price)}
-          delta={change === null ? null : `${signed(change)} (${signedPercent(rate)})`} />
+        <Metric
+          label="Price"
+          value={number(figures.price)}
+          delta={change === null ? null : `${signed(change)} (${signedPercent(rate)})`}
+        />
       </div>
       <Metrics>
         <Metric label="52-week low" value={number(figures.fifty_two_week_low)} />
@@ -79,27 +88,45 @@ function SideFigures({figures}: {figures: Schemas['KeyFigures']}) {
   );
 }
 
-function Details({symbol, priceDate, details}: {
-  symbol: string; priceDate: string | null; details: Schemas['TickerDetails'];
+function Details({
+  symbol,
+  priceDate,
+  details,
+}: {
+  symbol: string;
+  priceDate: string | null;
+  details: Schemas['TickerDetails'];
 }) {
   const [tab, setTab] = useRemembered('ticker tab', 'Chart');
-  const {name, exchange, profile, statistics} = details, currency = details.currency ?? '';
-  const facts = [symbol, exchange, currency, profile.sector, profile.industry, priceDate && `Prices as of ${day(priceDate)}`];
+  const {name, exchange, profile, statistics} = details,
+    currency = details.currency ?? '';
+  const facts = [
+    symbol,
+    exchange,
+    currency,
+    profile.sector,
+    profile.industry,
+    priceDate && `Prices as of ${day(priceDate)}`,
+  ];
   return (
     <div className="stack">
       <h1>{name}</h1>
       <p className="caption">{facts.filter(Boolean).join(' · ')}</p>
       <div className="with-glance">
-        <Tabs active={tab} onChange={setTab} tabs={{
-          Chart: () => <PriceChart symbol={symbol} />,
-          Technical: () => <Technical symbol={symbol} currency={currency} />,
-          Profile: () => <Profile profile={profile} statistics={statistics} />,
-          Financials: () => <Financials symbol={symbol} />,
-          Dividends: () => <Dividends symbol={symbol} />,
-          Analysts: () => <Analysts symbol={symbol} />,
-          Holders: () => <Holders symbol={symbol} />,
-          News: () => <News symbol={symbol} />,
-        }} />
+        <Tabs
+          active={tab}
+          onChange={setTab}
+          tabs={{
+            Chart: () => <PriceChart symbol={symbol} />,
+            Technical: () => <Technical symbol={symbol} currency={currency} />,
+            Profile: () => <Profile profile={profile} statistics={statistics} />,
+            Financials: () => <Financials symbol={symbol} />,
+            Dividends: () => <Dividends symbol={symbol} />,
+            Analysts: () => <Analysts symbol={symbol} />,
+            Holders: () => <Holders symbol={symbol} />,
+            News: () => <News symbol={symbol} />,
+          }}
+        />
         <AtAGlance glance={details.glance} currency={currency} />
       </div>
     </div>

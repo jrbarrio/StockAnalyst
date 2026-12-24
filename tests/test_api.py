@@ -1,6 +1,8 @@
 """The API over the in-memory adapters: the session, who may ask for what, and the errors."""
+
 import json
-from datetime import datetime, timezone
+from dataclasses import replace
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -17,7 +19,7 @@ from stockanalyst.domain.models import CompanyInfo, Identity
 from tests.fakes import FakeCustomerRepository, FakeProvider, FakeRepository, daily_prices, snapshot
 
 APP_URL = 'http://localhost:8501'
-NOW = datetime(2026, 9, 27, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 9, 27, 12, 0, tzinfo=UTC)
 ANA = {'sub': 'sub-ana', 'email': 'ana@example.com', 'name': 'Ana'}
 LUIS = {'sub': 'sub-luis', 'email': 'luis@example.com', 'name': 'Luis'}
 
@@ -38,6 +40,7 @@ class Google:
 def services():
     def clock():
         return NOW
+
     repository = FakeRepository(clock)
     for symbol in ('TEF.MC', 'IBE.MC'):
         repository.save(snapshot(symbol))
@@ -67,11 +70,13 @@ def browser(app):
 @pytest.fixture
 def sign_in(app):
     """A browser in which somebody has signed in."""
+
     def signed_in(claims=ANA):
         app.state.google = Google(claims)
         client = browser(app)
         assert client.get('/oauth2callback').headers['location'] == '/'
         return client
+
     return signed_in
 
 
@@ -81,11 +86,17 @@ def code(response):
 
 # --- Session -----------------------------------------------------------------------
 
+
 def test_the_session_says_who_is_signed_in(app, sign_in):
     assert browser(app).get('/api/session').json() == {'sign_in_configured': True, 'customer': None}
     assert sign_in().get('/api/session').json()['customer'] == {
-        'id': 1, 'display_name': 'Ana', 'name': 'Ana', 'email': 'ana@example.com', 'created_at': '2026-09-27T12:00:00Z',
-        'last_login_at': '2026-09-27T12:00:00Z'}
+        'id': 1,
+        'display_name': 'Ana',
+        'name': 'Ana',
+        'email': 'ana@example.com',
+        'created_at': '2026-09-27T12:00:00Z',
+        'last_login_at': '2026-09-27T12:00:00Z',
+    }
 
 
 def test_scripts_cannot_read_the_cookie_and_it_is_not_sent_from_other_sites(app):
@@ -155,11 +166,13 @@ def test_a_sign_in_that_was_not_started_here_is_rejected(app):  # with the real 
     assert browser(app).get('/oauth2callback?code=1&state=2').headers['location'] == '/?sign_in=failed'
 
 
-@pytest.mark.parametrize('error, result', [
-    (StorageUnavailable('connection refused'), 'no_database'), (RuntimeError('unexpected'), 'failed')])
+@pytest.mark.parametrize(
+    'error, result', [(StorageUnavailable('connection refused'), 'no_database'), (RuntimeError('unexpected'), 'failed')]
+)
 def test_a_sign_in_that_cannot_be_stored_starts_no_session(app, services, monkeypatch, error, result):
     def unavailable(identity):
         raise error
+
     monkeypatch.setattr(services.customers, 'sign_in', unavailable)
     app.state.google = Google(ANA)
     client = browser(app)
@@ -167,11 +180,13 @@ def test_a_sign_in_that_cannot_be_stored_starts_no_session(app, services, monkey
     assert client.get('/api/session').json()['customer'] is None
 
 
-@pytest.mark.parametrize('changes', [{'client_id': 'REPLACE_WITH_CLIENT_ID'}, {'cookie_secret': 'REPLACE_WITH_A_LONG'},
-                                     {'client_secret': ''}])
+@pytest.mark.parametrize(
+    'changes',
+    [{'client_id': 'REPLACE_WITH_CLIENT_ID'}, {'cookie_secret': 'REPLACE_WITH_A_LONG'}, {'client_secret': ''}],
+)
 def test_nobody_can_sign_in_until_google_is_configured(services, changes):
-    client = browser(create_app(services, Settings(**{
-        'app_url': APP_URL, 'client_id': 'id', 'client_secret': 's', 'cookie_secret': 'c', 'metadata_url': 'm', **changes})))
+    settings = Settings(APP_URL, client_id='id', client_secret='s', cookie_secret='c', metadata_url='m')
+    client = browser(create_app(services, replace(settings, **changes)))
     assert client.get('/api/session').json()['sign_in_configured'] is False
     assert client.get('/login').headers['location'] == '/'
 
@@ -180,12 +195,14 @@ def test_settings_come_from_the_secrets_file(tmp_path, monkeypatch):
     monkeypatch.setenv('SECRETS_FILE', str(tmp_path / 'secrets.toml'))
     monkeypatch.setenv('APP_URL', 'http://localhost:9000/')
     assert load_settings() == Settings('http://localhost:9000')  # no file
-    (tmp_path / 'secrets.toml').write_text('[auth]\ncookie_secret = "c"\n[auth.google]\nclient_id = "id"\n'
-                                           'client_secret = "s"\nserver_metadata_url = "m"\n')
+    (tmp_path / 'secrets.toml').write_text(
+        '[auth]\ncookie_secret = "c"\n[auth.google]\nclient_id = "id"\nclient_secret = "s"\nserver_metadata_url = "m"\n'
+    )
     assert load_settings() == Settings('http://localhost:9000', 'id', 's', 'c', 'm')
 
 
 # --- Requests that other sites or apps cause -----------------------------------------
+
 
 @pytest.mark.parametrize('origin', [None, 'null', 'http://localhost:9999', 'https://evil.example'])
 def test_changes_are_only_accepted_from_the_app(sign_in, origin):
@@ -203,6 +220,7 @@ def test_other_addresses_are_rejected(sign_in, host):
 
 # --- Errors ------------------------------------------------------------------------
 
+
 def test_unknown_operations(sign_in):
     assert code(sign_in().get('/api/nothing')) == (404, 'not_found')
 
@@ -212,6 +230,7 @@ def test_an_unavailable_database_gives_its_reason(services, sign_in, monkeypatch
 
     def find(*args):
         raise StorageUnavailable('connection refused')
+
     monkeypatch.setattr(services.customers, 'find', find)
     response = client.get('/api/session')
     assert code(response) == (503, 'storage_unavailable')
@@ -223,6 +242,7 @@ def test_unexpected_errors_show_no_details(services, sign_in, monkeypatch):
 
     def find(*args):
         raise RuntimeError('password=secret')
+
     monkeypatch.setattr(services.customers, 'find', find)
     response = client.get('/api/session')
     assert code(response) == (500, 'internal') and 'secret' not in response.text
@@ -230,6 +250,7 @@ def test_unexpected_errors_show_no_details(services, sign_in, monkeypatch):
 
 
 # --- The client's files ------------------------------------------------------------
+
 
 @pytest.mark.parametrize('path', ['/', '/stock', '/alerts', '/profile'])
 def test_the_pages_return_the_client(app, path):
@@ -248,19 +269,24 @@ def test_built_files_are_kept_by_the_browser(app):
 def test_the_description_that_the_client_is_built_with_is_up_to_date():
     from stockanalyst.adapters.api.describe import description
     from stockanalyst.adapters.api.settings import PROJECT
+
     written = json.loads((PROJECT / 'frontend' / 'openapi.json').read_text())
     assert written == description(), 'run: make api-types'
 
 
 # --- Alerts ------------------------------------------------------------------------
 
+
 def test_alerts(sign_in):
     client = sign_in()
     assert client.get('/api/alerts').json() == {
-        'alerts': [], 'totals': {'all_met': 0, 'entry_signals': 0, 'checked': 0}}
+        'alerts': [],
+        'totals': {'all_met': 0, 'entry_signals': 0, 'checked': 0},
+    }
 
 
 # --- My tickers --------------------------------------------------------------------
+
 
 def follow(client, symbol):
     return client.post('/api/watchlist', json={'symbol': symbol})
@@ -272,22 +298,39 @@ def test_follow_and_stop_following(sign_in):
     assert follow(client, 'SAN.MC').json() == {'symbol': 'SAN.MC'}  # downloaded
     assert client.get('/api/watchlist').json() == [
         {'symbol': 'SAN.MC', 'name': 'SAN.MC Inc.', 'owned': False, 'change': None, 'transactions': 0},
-        {'symbol': 'TEF.MC', 'name': 'TEF.MC Inc.', 'owned': False, 'change': None, 'transactions': 0}]
+        {'symbol': 'TEF.MC', 'name': 'TEF.MC Inc.', 'owned': False, 'change': None, 'transactions': 0},
+    ]
     assert client.delete('/api/watchlist/TEF.MC?transactions=0').status_code == 204
     assert [ticker['symbol'] for ticker in client.get('/api/watchlist').json()] == ['SAN.MC']
 
 
-@pytest.mark.parametrize('symbol, expected', [
-    ('NOSUCH', (404, 'ticker_not_found')), ('', (422, 'invalid_input')), ('A\x00B', (422, 'invalid_input')),
-    ('A' * 1000, (422, 'invalid_input')), (None, (422, 'invalid_input'))])
+@pytest.mark.parametrize(
+    'symbol, expected',
+    [
+        ('NOSUCH', (404, 'ticker_not_found')),
+        ('', (422, 'invalid_input')),
+        ('A\x00B', (422, 'invalid_input')),
+        ('A' * 1000, (422, 'invalid_input')),
+        (None, (422, 'invalid_input')),
+    ],
+)
 def test_tickers_that_cannot_be_followed(sign_in, symbol, expected):
     client = sign_in()
     assert code(follow(client, symbol)) == expected
     assert client.get('/api/watchlist').json() == []
 
 
-TICKER_PATHS = ['', '/prices', '/technical', '/indicators', '/statements/cashflow/annual', '/dividends', '/analysts',
-                '/holders', '/news']
+TICKER_PATHS = [
+    '',
+    '/prices',
+    '/technical',
+    '/indicators',
+    '/statements/cashflow/annual',
+    '/dividends',
+    '/analysts',
+    '/holders',
+    '/news',
+]
 
 
 @pytest.mark.parametrize('path', TICKER_PATHS)
@@ -322,6 +365,7 @@ def test_a_part_that_fails_does_not_hide_the_rest_of_the_ticker(services, sign_i
 
     def dividend_screen(symbol):
         raise RuntimeError('unexpected data')
+
     monkeypatch.setattr(services.tickers, 'dividend_screen', dividend_screen)
     details = client.get('/api/tickers/TEF.MC').json()['details']
     assert (details['glance']['screen'], details['glance']['trend']) == (None, 'mixed')
@@ -329,9 +373,12 @@ def test_a_part_that_fails_does_not_hide_the_rest_of_the_ticker(services, sign_i
 
 # --- My portfolio ------------------------------------------------------------------
 
+
 def record(client, **changes):
-    return client.post('/api/transactions', json={
-        'symbol': 'TEF.MC', 'type': 'buy', 'date': '2026-01-05', 'shares': 10, 'price': 8, **changes})
+    return client.post(
+        '/api/transactions',
+        json={'symbol': 'TEF.MC', 'type': 'buy', 'date': '2026-01-05', 'shares': 10, 'price': 8, **changes},
+    )
 
 
 def test_an_empty_portfolio(sign_in):
@@ -345,7 +392,9 @@ def test_a_purchase_and_what_it_is_worth(sign_in):
     client = sign_in()
     response = record(client)
     assert (response.status_code, response.json()) == (
-        201, {'symbol': 'TEF.MC', 'type': 'buy', 'date': '2026-01-05', 'shares': 10.0, 'price': 8.0})
+        201,
+        {'symbol': 'TEF.MC', 'type': 'buy', 'date': '2026-01-05', 'shares': 10.0, 'price': 8.0},
+    )
     portfolio = client.get('/api/portfolio?period=max').json()
     assert (portfolio['figures']['value'], portfolio['figures']['total_gain']) == (100.0, 20.0)
     assert portfolio['holdings'][0]['weight'] == 1
@@ -360,18 +409,21 @@ def test_types_of_transaction(sign_in, type_):
     assert client.get('/api/transactions').json()[1]['type'] == type_
 
 
-@pytest.mark.parametrize('changes, expected, message', [
-    ({'shares': None}, (422, 'invalid_input'), 'Enter how many shares (more than 0).'),
-    ({'shares': 1e-9}, (422, 'invalid_input'), 'Enter how many shares (more than 0).'),  # stored as 0
-    ({'shares': 1e300}, (422, 'invalid_input'), 'Check these values: shares.'),
-    ({'shares': 'NaN'}, (422, 'invalid_input'), 'Check these values: shares.'),
-    ({'price': -1}, (422, 'invalid_input'), "The price can't be negative."),
-    ({'date': '2026-09-28'}, (422, 'invalid_input'), "The date can't be in the future."),
-    ({'date': '1999-12-31'}, (422, 'invalid_input'), "The date can't be before 01 Jan 2000."),
-    ({'type': 'gift'}, (422, 'invalid_input'), 'Check these values: type.'),
-    ({'type': 'sell'}, (409, 'oversold'), None),
-    ({'symbol': 'NOSUCH'}, (404, 'ticker_not_found'), None),
-])
+@pytest.mark.parametrize(
+    'changes, expected, message',
+    [
+        ({'shares': None}, (422, 'invalid_input'), 'Enter how many shares (more than 0).'),
+        ({'shares': 1e-9}, (422, 'invalid_input'), 'Enter how many shares (more than 0).'),  # stored as 0
+        ({'shares': 1e300}, (422, 'invalid_input'), 'Check these values: shares.'),
+        ({'shares': 'NaN'}, (422, 'invalid_input'), 'Check these values: shares.'),
+        ({'price': -1}, (422, 'invalid_input'), "The price can't be negative."),
+        ({'date': '2026-09-28'}, (422, 'invalid_input'), "The date can't be in the future."),
+        ({'date': '1999-12-31'}, (422, 'invalid_input'), "The date can't be before 01 Jan 2000."),
+        ({'type': 'gift'}, (422, 'invalid_input'), 'Check these values: type.'),
+        ({'type': 'sell'}, (409, 'oversold'), None),
+        ({'symbol': 'NOSUCH'}, (404, 'ticker_not_found'), None),
+    ],
+)
 def test_rejected_transactions_store_nothing(sign_in, changes, expected, message):
     client = sign_in()
     response = record(client, **changes)
@@ -384,7 +436,10 @@ def test_a_ticker_with_transactions_the_customer_was_not_told_about_is_not_remov
     client = sign_in()
     record(client)
     response = client.delete('/api/watchlist/TEF.MC?transactions=0')
-    assert code(response) == (409, 'transactions_changed') and 'now has 1 recorded transaction.' in response.json()['message']
+    assert (
+        code(response) == (409, 'transactions_changed')
+        and 'now has 1 recorded transaction.' in response.json()['message']
+    )
     assert code(client.delete('/api/watchlist/TEF.MC')) == (422, 'invalid_input')
     assert len(client.get('/api/transactions').json()) == 1
     assert client.delete('/api/watchlist/TEF.MC?transactions=1').status_code == 204
@@ -433,9 +488,16 @@ def test_a_missing_exchange_rate(services, sign_in):
     assert len(client.get('/api/transactions').json()) == 1
 
 
-@pytest.mark.parametrize('method, path', [
-    ('delete', 'transactions/99999999999999999999'), ('delete', 'transactions/0'), ('delete', 'watchlist/%00?transactions=0'),
-    ('put', 'dividends/%00/2026-03-02'), ('put', 'dividends/TEF.MC/yesterday')])
+@pytest.mark.parametrize(
+    'method, path',
+    [
+        ('delete', 'transactions/99999999999999999999'),
+        ('delete', 'transactions/0'),
+        ('delete', 'watchlist/%00?transactions=0'),
+        ('put', 'dividends/%00/2026-03-02'),
+        ('put', 'dividends/TEF.MC/yesterday'),
+    ],
+)
 def test_addresses_the_database_cannot_hold(sign_in, method, path):
     body = {'json': {'kind': 'cash'}} if method == 'put' else {}
     assert code(getattr(sign_in(), method)(f'/api/{path}', **body)) == (422, 'invalid_input')

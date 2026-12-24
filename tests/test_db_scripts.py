@@ -1,4 +1,5 @@
 """The database scripts and make commands (OPS-05, OPS-06), with fake docker and systemctl commands."""
+
 import os
 import shutil
 import subprocess
@@ -9,7 +10,7 @@ import pytest
 PROJECT = Path(__file__).parent.parent
 
 # A dump is good if it says "readable". Each call is logged, so tests can tell what reached the database.
-FAKE_DOCKER = '''#!/usr/bin/env bash
+FAKE_DOCKER = """#!/usr/bin/env bash
 echo "$*" >> "$DOCKER_LOG"
 case "$*" in
     *pg_dump*) printf '%s' "$DUMP"; exit "$DUMP_STATUS" ;;
@@ -17,7 +18,7 @@ case "$*" in
     *pg_restore*) cat > /dev/null; exit "$RESTORE_STATUS" ;;
     *printenv*) echo stocks ;;
 esac
-'''
+"""
 
 
 class Scripts:
@@ -41,10 +42,17 @@ class Scripts:
 
     def run(self, *command, answer='', dump='readable', dump_status=0, restore_status=0):
         env = os.environ | {
-            'PATH': f'{self.docker_log.parent / "bin"}:{os.environ["PATH"]}', 'BACKUP_DIR': str(self.backup_dir),
-            'HOME': str(self.home), 'DOCKER_LOG': str(self.docker_log), 'DUMP': dump, 'DUMP_STATUS': str(dump_status),
-            'RESTORE_STATUS': str(restore_status)}
-        return subprocess.run(command, cwd=self.project, env=env, input=answer, capture_output=True, text=True)
+            'PATH': f'{self.docker_log.parent / "bin"}:{os.environ["PATH"]}',
+            'BACKUP_DIR': str(self.backup_dir),
+            'HOME': str(self.home),
+            'DOCKER_LOG': str(self.docker_log),
+            'DUMP': dump,
+            'DUMP_STATUS': str(dump_status),
+            'RESTORE_STATUS': str(restore_status),
+        }
+        return subprocess.run(
+            command, check=False, cwd=self.project, env=env, input=answer, capture_output=True, text=True
+        )
 
     def backup(self, *label, **options):
         return self.run('scripts/db_backup.sh', *label, **options)
@@ -93,12 +101,15 @@ def test_only_the_owner_can_read_the_backups(scripts):
     assert (scripts.backup_dir / name).stat().st_mode & 0o777 == 0o600
 
 
-@pytest.mark.parametrize('failure', [
-    {'dump_status': 1},
-    {'dump': 'read', 'dump_status': 1},
-    {'dump': 'truncated'},
-    {'dump': ''},
-])
+@pytest.mark.parametrize(
+    'failure',
+    [
+        {'dump_status': 1},
+        {'dump': 'read', 'dump_status': 1},
+        {'dump': 'truncated'},
+        {'dump': ''},
+    ],
+)
 def test_a_failed_backup_is_an_error_and_changes_no_file(scripts, failure):
     earlier = daily_backups(20)
     for name in earlier:
@@ -123,8 +134,11 @@ def test_labels_that_would_confuse_the_file_names_are_rejected(scripts, label):
 
 
 def test_a_daily_backup_deletes_only_the_oldest_daily_ones(scripts):
-    others = ['stockanalyst-before-reset-2025-01-01T000000Z.dump', 'stockanalyst-daily-extra-2025-01-01T000000Z.dump',
-              'stockanalyst-manual-2025-01-01T000000Z.dump']
+    others = [
+        'stockanalyst-before-reset-2025-01-01T000000Z.dump',
+        'stockanalyst-daily-extra-2025-01-01T000000Z.dump',
+        'stockanalyst-manual-2025-01-01T000000Z.dump',
+    ]
     for name in daily_backups(16) + others:
         scripts.add_backup(name)
     assert scripts.backup('daily').returncode == 0

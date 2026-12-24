@@ -4,6 +4,7 @@
 
 The code lives in stockanalyst/adapters/api/ and frontend/.
 """
+
 import logging
 import sys
 from urllib.parse import urlsplit
@@ -23,8 +24,12 @@ def main():
     logging.getLogger('psycopg.pool').setLevel(logging.ERROR)  # the page says when it can't connect
     print(f'StockAnalyst: {settings.app_url}')
     # Only this machine can connect.
-    uvicorn.run(create_app(build_services(), settings), host='localhost', port=urlsplit(settings.app_url).port or 80,
-                log_level='warning')
+    uvicorn.run(
+        create_app(build_services(), settings),
+        host='localhost',
+        port=urlsplit(settings.app_url).port or 80,
+        log_level='warning',
+    )
 
 
 if __name__ == '__main__':

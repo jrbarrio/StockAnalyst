@@ -1,4 +1,5 @@
 """The details of a ticker the customer follows: one operation for the page and one for each of its tabs."""
+
 import logging
 from typing import Annotated
 
@@ -38,24 +39,39 @@ def ticker(symbol: FollowedSymbol, customer: SignedInCustomer, services: Service
         raise TickerNotLoaded(symbol)
     info = services.tickers.company_info(symbol)
     return schemas.Ticker(
-        symbol=symbol, loaded_at=loaded_at, price_date=services.tickers.last_price_date(symbol),
-        details=details(symbol, info, customer, services) if info and info.is_known() else None)
+        symbol=symbol,
+        loaded_at=loaded_at,
+        price_date=services.tickers.last_price_date(symbol),
+        details=details(symbol, info, customer, services) if info and info.is_known() else None,
+    )
 
 
 def details(symbol, info, customer, services):
     market, valuation = info.market_data, info.valuation
     return schemas.TickerDetails(
-        name=info.display_name(symbol), exchange=info.identity.exchange_name, currency=info.identity.currency,
+        name=info.display_name(symbol),
+        exchange=info.identity.exchange_name,
+        currency=info.identity.currency,
         figures=schemas.KeyFigures(
-            price=market.price, change=market.change, change_rate=market.change_rate,
-            fifty_two_week_low=market.fifty_two_week_low, fifty_two_week_high=market.fifty_two_week_high,
-            volume=market.last_volume, average_volume=market.average_volume, market_cap=valuation.market_cap,
-            dividend_yield_pct=info.dividend_stats.dividend_yield, trailing_pe=valuation.trailing_pe,
-            forward_pe=valuation.forward_pe, trailing_eps=valuation.trailing_eps,
-            price_to_book=valuation.price_to_book, beta=market.beta),
+            price=market.price,
+            change=market.change,
+            change_rate=market.change_rate,
+            fifty_two_week_low=market.fifty_two_week_low,
+            fifty_two_week_high=market.fifty_two_week_high,
+            volume=market.last_volume,
+            average_volume=market.average_volume,
+            market_cap=valuation.market_cap,
+            dividend_yield_pct=info.dividend_stats.dividend_yield,
+            trailing_pe=valuation.trailing_pe,
+            forward_pe=valuation.forward_pe,
+            trailing_eps=valuation.trailing_eps,
+            price_to_book=valuation.price_to_book,
+            beta=market.beta,
+        ),
         glance=at_a_glance(symbol, customer, services),
         profile=info.profile,
-        statistics=schemas.Statistics(**{**vars(valuation), **vars(info.profitability), **vars(info.balance_sheet)}))
+        statistics=schemas.Statistics(**{**vars(valuation), **vars(info.profitability), **vars(info.balance_sheet)}),
+    )
 
 
 def at_a_glance(symbol, customer, services):
@@ -66,9 +82,15 @@ def at_a_glance(symbol, customer, services):
     item = next(item for item in services.customers.watchlist_items(customer) if item.symbol == symbol)
     return schemas.AtAGlance(
         screen=screen(checked) if checked else None,
-        trend=signals and signals.trend, rsi=signals and signals.rsi, rsi_zone=signals and signals.rsi_zone,
-        target=signals and signals.target, target_change=signals and signals.target_change,
-        next_dividend=next_dividend(attempt(tickers.next_dividend, symbol)), shares=item.shares, value=item.value)
+        trend=signals and signals.trend,
+        rsi=signals and signals.rsi,
+        rsi_zone=signals and signals.rsi_zone,
+        target=signals and signals.target,
+        target_change=signals and signals.target_change,
+        next_dividend=next_dividend(attempt(tickers.next_dividend, symbol)),
+        shares=item.shares,
+        value=item.value,
+    )
 
 
 def attempt(query, symbol):
@@ -85,8 +107,12 @@ def attempt(query, symbol):
 def next_dividend(upcoming):
     if upcoming is None:
         return None
-    return schemas.NextDividend(per_share=upcoming.per_share, ex_date=upcoming.ex_date, pay_date=upcoming.pay_date,
-                                estimated=upcoming.source == ESTIMATED)
+    return schemas.NextDividend(
+        per_share=upcoming.per_share,
+        ex_date=upcoming.ex_date,
+        pay_date=upcoming.pay_date,
+        estimated=upcoming.source == ESTIMATED,
+    )
 
 
 @router.get('/prices')
@@ -97,10 +123,14 @@ def prices(symbol: FollowedSymbol, services: Services, period: schemas.Period = 
         return None
     averages = services.tickers.moving_averages(symbol, AVERAGES, bars.index[0])
     return schemas.Prices(
-        dates=dates(bars.index), **columns(bars, ['open', 'high', 'low', 'close', 'adj_close', 'volume']),
-        averages=schemas.MovingAverages(dates=dates(averages.index), lines=[
-            schemas.MovingAverage(window=window, values=averages[window].tolist()) for window in AVERAGES]),
-        summary=summarize(bars))
+        dates=dates(bars.index),
+        **columns(bars, ['open', 'high', 'low', 'close', 'adj_close', 'volume']),
+        averages=schemas.MovingAverages(
+            dates=dates(averages.index),
+            lines=[schemas.MovingAverage(window=window, values=averages[window].tolist()) for window in AVERAGES],
+        ),
+        summary=summarize(bars),
+    )
 
 
 @router.get('/technical')
@@ -110,9 +140,14 @@ def technical(symbol: FollowedSymbol, services: Services) -> schemas.Technical |
     if analysis is None:
         return None
     checked = services.tickers.dividend_screen(symbol)
-    return schemas.Technical(signals=analysis.signals, risk=analysis.risk, summary=analysis.summary,
-                             key_risk=analysis.key_risk, catalyst=analysis.catalyst,
-                             screen=screen(checked) if checked else None)
+    return schemas.Technical(
+        signals=analysis.signals,
+        risk=analysis.risk,
+        summary=analysis.summary,
+        key_risk=analysis.key_risk,
+        catalyst=analysis.catalyst,
+        screen=screen(checked) if checked else None,
+    )
 
 
 @router.get('/indicators')
@@ -124,14 +159,18 @@ def indicators(symbol: FollowedSymbol, services: Services, period: schemas.Perio
 
 
 @router.get('/statements/{statement}/{frequency}')
-def financial_statement(symbol: FollowedSymbol, statement: Statement, frequency: Frequency,
-                        services: Services) -> schemas.FinancialStatement:
+def financial_statement(
+    symbol: FollowedSymbol, statement: Statement, frequency: Frequency, services: Services
+) -> schemas.FinancialStatement:
     table = services.tickers.statement(symbol, statement, frequency)
     if table.empty:
         return schemas.FinancialStatement(periods=[], lines=[])
     return schemas.FinancialStatement(
         periods=list(table.columns),
-        lines=[schemas.StatementLine(name=name, values=values) for name, values in zip(table.index, table.values.tolist())])
+        lines=[
+            schemas.StatementLine(name=name, values=values) for name, values in zip(table.index, table.values.tolist())
+        ],
+    )
 
 
 @router.get('/dividends')
@@ -141,13 +180,21 @@ def ticker_dividends(symbol: FollowedSymbol, services: Services) -> schemas.Tick
     stats = info.dividend_stats if info else None
     return schemas.TickerDividends(
         payments=dated_values(paid),
-        last_year=dated_values(paid_since(paid, 1, today)), last_two_years=dated_values(paid_since(paid, 2, today)),
-        per_year=[schemas.YearlyDividend(year=year, per_share=amount)
-                  for year, amount in dividends_per_year(paid).items()] if len(paid) else [],
+        last_year=dated_values(paid_since(paid, 1, today)),
+        last_two_years=dated_values(paid_since(paid, 2, today)),
+        per_year=[
+            schemas.YearlyDividend(year=year, per_share=amount) for year, amount in dividends_per_year(paid).items()
+        ]
+        if len(paid)
+        else [],
         this_year=today.year,
-        annual_rate=stats and stats.dividend_rate, five_year_avg_yield_pct=stats and stats.five_year_avg_dividend_yield,
-        payout_ratio=stats and stats.payout_ratio, ex_dividend_date=stats and stats.ex_dividend_date,
-        next_dividend=next_dividend(tickers.next_dividend(symbol)), splits=dated_values(tickers.splits(symbol)))
+        annual_rate=stats and stats.dividend_rate,
+        five_year_avg_yield_pct=stats and stats.five_year_avg_dividend_yield,
+        payout_ratio=stats and stats.payout_ratio,
+        ex_dividend_date=stats and stats.ex_dividend_date,
+        next_dividend=next_dividend(tickers.next_dividend(symbol)),
+        splits=dated_values(tickers.splits(symbol)),
+    )
 
 
 @router.get('/analysts')
@@ -155,16 +202,22 @@ def analysts(symbol: FollowedSymbol, services: Services) -> schemas.Analysts:
     info = services.tickers.company_info(symbol)
     consensus = info.analyst_consensus if info else None
     return schemas.Analysts(
-        consensus=consensus and consensus.recommendation_key, opinions=consensus and consensus.number_of_analyst_opinions,
-        targets=services.tickers.price_targets(symbol), trends=services.tickers.recommendations(symbol)[::-1])
+        consensus=consensus and consensus.recommendation_key,
+        opinions=consensus and consensus.number_of_analyst_opinions,
+        targets=services.tickers.price_targets(symbol),
+        trends=services.tickers.recommendations(symbol)[::-1],
+    )
 
 
 @router.get('/holders')
 def holders(symbol: FollowedSymbol, services: Services) -> schemas.Holders:
     return schemas.Holders(
-        major=[schemas.MajorHolder(name=name, value=value)
-               for name, value in services.tickers.major_holders(symbol).items()],
-        institutional=services.tickers.institutional_holders(symbol))
+        major=[
+            schemas.MajorHolder(name=name, value=value)
+            for name, value in services.tickers.major_holders(symbol).items()
+        ],
+        institutional=services.tickers.institutional_holders(symbol),
+    )
 
 
 @router.get('/news')

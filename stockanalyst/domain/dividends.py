@@ -1,28 +1,31 @@
 """A stock's next dividend: the one the company has announced, or else an estimate from its dividend history."""
+
 from dataclasses import dataclass
 from datetime import date
 
 import pandas as pd
+
+from stockanalyst.domain.dates import calendar_years, timestamp
 
 ANNOUNCED, ESTIMATED = 'announced', 'estimated'
 
 
 @dataclass(frozen=True)
 class NextDividend:
-    ex_date: date | None       # buy before it to earn the dividend
-    pay_date: date | None      # when it is paid; None if not announced
-    per_share: float | None    # in the ticker's currency; None if not known
-    source: str                # ANNOUNCED (by the company, via the data provider) or ESTIMATED
+    ex_date: date | None  # buy before it to earn the dividend
+    pay_date: date | None  # when it is paid; None if not announced
+    per_share: float | None  # in the ticker's currency; None if not known
+    source: str  # ANNOUNCED (by the company, via the data provider) or ESTIMATED
 
 
 def dividends_per_year(dividends):
     """Dividend per share paid in each calendar year with dividends (`dividends`: per share by ex-date)."""
-    return dividends.groupby(dividends.index.year).sum()
+    return dividends.groupby(calendar_years(dividends)).sum()
 
 
 def paid_since(dividends, years, today):
     """The dividends with an ex-date in the last `years` years."""
-    return dividends[dividends.index > pd.Timestamp(today) - pd.DateOffset(years=years)]
+    return dividends[dividends.index > timestamp(today) - pd.DateOffset(years=years)]
 
 
 def next_dividend(stats, dividends, today):
@@ -33,14 +36,14 @@ def next_dividend(stats, dividends, today):
     the estimate repeats last year's dividends (`dividends`: per share by ex-date) a year later: the first one after
     `today`, without a payment date.
     """
-    today = pd.Timestamp(today).date()
+    today = timestamp(today).date()
     if stats is not None:
         ex, pay = stats.ex_dividend_date, stats.dividend_date
         if (ex and ex >= today) or (pay and pay >= today):
             return NextDividend(ex, pay, announced_amount(stats, dividends), ANNOUNCED)
     if dividends is None or dividends.empty:
         return None
-    end = pd.Timestamp(today)
+    end = timestamp(today)
     last_year = dividends[(dividends.index > end - pd.DateOffset(years=1)) & (dividends.index <= end)]
     upcoming = sorted(((d + pd.DateOffset(years=1)).date(), float(amount)) for d, amount in last_year.items())
     upcoming = [(d, amount) for d, amount in upcoming if d > today]

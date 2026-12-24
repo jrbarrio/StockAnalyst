@@ -4,12 +4,14 @@ The scrip customer bought 100 FLAT.MC 800 days ago, which paid 0.50 per share 46
 shares as the scrip dividend of the latest. They bought 50 DIVI.MC 600 days ago, which paid 1.00 per share 515 and 150
 days ago, and 2 more for 40 EUR 15 days after the first of those: that looks like its scrip shares.
 """
+
 from datetime import date
 
 import pandas as pd
 import pytest
 from playwright.sync_api import expect
 
+from stockanalyst.domain.dates import timestamp
 from tests.ui.market import TODAY, trading_day
 
 CASH, SCRIP = 'Cash', 'Scrip (shares)'
@@ -21,6 +23,7 @@ def dividends(sign_in):
         app = sign_in(scenario)
         app.open_tab('Dividends')
         return app
+
     return opened
 
 
@@ -33,7 +36,7 @@ def received(app):
 def test_dividend_history(dividends):
     app = dividends()
     assert app.grid()[1:] == [
-        [f'{trading_day(515)}', 'DIVI.MC', '50', '1', '50', SCRIP],     # suggested by the purchase of 2
+        [f'{trading_day(515)}', 'DIVI.MC', '50', '1', '50', SCRIP],  # suggested by the purchase of 2
         [f'{trading_day(465)}', 'FLAT.MC', '100', '0.5', '50', CASH],
         [f'{trading_day(150)}', 'DIVI.MC', '52', '1', '52', CASH],
         [f'{trading_day(100)}', 'FLAT.MC', '100', '0.5', '50', SCRIP],  # recorded
@@ -57,7 +60,7 @@ def test_scrip_shares_are_free(sign_in):
     app = sign_in('scrip')
     expect(app.side_metric('Net invested')).to_have_text('2,000.00 EUR')
     holdings = {row[0].split()[0]: row for row in app.list_rows('Ticker')[1:]}
-    assert (holdings['FLAT.MC'][2], holdings['FLAT.MC'][8]) == ('9.52 EUR', '5')   # 1,000 / 105
+    assert (holdings['FLAT.MC'][2], holdings['FLAT.MC'][8]) == ('9.52 EUR', '5')  # 1,000 / 105
     assert (holdings['DIVI.MC'][2], holdings['DIVI.MC'][8]) == ('19.23 EUR', '2')  # 1,000 / 52
     app.open_tab('Transactions')
     assert [row[2] for row in app.list_rows('Date')[1:]] == ['Buy', 'Buy', 'Scrip', 'Scrip']
@@ -97,12 +100,18 @@ def test_filter_the_history_by_ticker(dividends):
 def test_yearly_chart(dividends):
     app = dividends()
     per_year = {}
-    for days, symbol, amount in [(515, 'DIVI.MC', 50), (465, 'FLAT.MC', 50), (150, 'DIVI.MC', 52), (100, 'FLAT.MC', 50)]:
+    for days, symbol, amount in [
+        (515, 'DIVI.MC', 50),
+        (465, 'FLAT.MC', 50),
+        (150, 'DIVI.MC', 52),
+        (100, 'FLAT.MC', 50),
+    ]:
         pattern = '/' if days in (515, 100) else ''
         key = (symbol, pattern, str(trading_day(days).year))
         per_year[key] = per_year.get(key, 0) + amount
-    drawn = {(t['name'], t['pattern'] or '', str(x)): y
-             for t in app.chart()['traces'] for x, y in zip(t['x'], t['y']) if y}
+    drawn = {
+        (t['name'], t['pattern'] or '', str(x)): y for t in app.chart()['traces'] for x, y in zip(t['x'], t['y']) if y
+    }
     assert drawn == per_year
 
     app.choose('Total')
@@ -115,8 +124,11 @@ def test_yearly_chart(dividends):
 def projected():
     """[(date, symbol, amount)] (FUT-01 to FUT-04): the last 12 months again, on the shares held now."""
     end = date(TODAY.year + 1, 12, 31)
-    payments = [((pd.Timestamp(trading_day(days)) + pd.DateOffset(years=years)).date(), symbol, amount)
-                for days, symbol, amount in [(100, 'FLAT.MC', 52.5), (150, 'DIVI.MC', 52.0)] for years in (1, 2)]
+    payments = [
+        ((timestamp(trading_day(days)) + pd.DateOffset(years=years)).date(), symbol, amount)
+        for days, symbol, amount in [(100, 'FLAT.MC', 52.5), (150, 'DIVI.MC', 52.0)]
+        for years in (1, 2)
+    ]
     return sorted(p for p in payments if TODAY <= p[0] <= end)
 
 

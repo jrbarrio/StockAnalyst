@@ -21,7 +21,9 @@ function noticeError(error: Error) {
 }
 
 export const sessionQuery = queryOptions({
-  queryKey: ['session'], queryFn: loadSession, staleTime: Infinity,
+  queryKey: ['session'],
+  queryFn: loadSession,
+  staleTime: Infinity,
 });
 
 async function loadSession() {
@@ -33,70 +35,100 @@ async function loadSession() {
 export const alertsQuery = queryOptions({queryKey: ['alerts'], queryFn: () => request('get', '/api/alerts', {})});
 
 export const watchlistQuery = queryOptions({
-  queryKey: ['watchlist'], queryFn: () => request('get', '/api/watchlist', {}),
+  queryKey: ['watchlist'],
+  queryFn: () => request('get', '/api/watchlist', {}),
 });
 
-export const portfolioQuery = (period: Period) => queryOptions({
-  queryKey: ['portfolio', period], queryFn: () => request('get', '/api/portfolio', {query: {period}}),
-});
+export const portfolioQuery = (period: Period) =>
+  queryOptions({
+    queryKey: ['portfolio', period],
+    queryFn: () => request('get', '/api/portfolio', {query: {period}}),
+  });
 
 export const transactionsQuery = queryOptions({
-  queryKey: ['transactions'], queryFn: () => request('get', '/api/transactions', {}),
+  queryKey: ['transactions'],
+  queryFn: () => request('get', '/api/transactions', {}),
 });
 
 export const dividendsQuery = queryOptions({
-  queryKey: ['dividends'], queryFn: () => request('get', '/api/dividends', {}),
+  queryKey: ['dividends'],
+  queryFn: () => request('get', '/api/dividends', {}),
 });
 
-export const projectionQuery = (group: Schemas['ProjectedDividends']['group_by']) => queryOptions({
-  queryKey: ['projection', group], queryFn: () => request('get', '/api/dividends/projection', {query: {group_by: group}}),
-});
+export const projectionQuery = (group: Schemas['ProjectedDividends']['group_by']) =>
+  queryOptions({
+    queryKey: ['projection', group],
+    queryFn: () => request('get', '/api/dividends/projection', {query: {group_by: group}}),
+  });
 
 // The details of a ticker change only when its data is loaded again, usually once a day.
 const DETAILS = {staleTime: 15 * MINUTE, gcTime: 15 * MINUTE};
 
-export const tickerQuery = (symbol: string) => queryOptions({
-  queryKey: ['ticker', symbol], queryFn: () => request('get', '/api/tickers/{symbol}', {path: {symbol}}), ...DETAILS,
-});
+export const tickerQuery = (symbol: string) =>
+  queryOptions({
+    queryKey: ['ticker', symbol],
+    queryFn: () => request('get', '/api/tickers/{symbol}', {path: {symbol}}),
+    ...DETAILS,
+  });
 
-export const pricesQuery = (symbol: string, period: Period) => queryOptions({
-  queryKey: ['prices', symbol, period],
-  queryFn: () => request('get', '/api/tickers/{symbol}/prices', {path: {symbol}, query: {period}}), ...DETAILS,
-});
+export const pricesQuery = (symbol: string, period: Period) =>
+  queryOptions({
+    queryKey: ['prices', symbol, period],
+    queryFn: () => request('get', '/api/tickers/{symbol}/prices', {path: {symbol}, query: {period}}),
+    ...DETAILS,
+  });
 
-export const technicalQuery = (symbol: string) => queryOptions({
-  queryKey: ['technical', symbol],
-  queryFn: () => request('get', '/api/tickers/{symbol}/technical', {path: {symbol}}), ...DETAILS,
-});
+export const technicalQuery = (symbol: string) =>
+  queryOptions({
+    queryKey: ['technical', symbol],
+    queryFn: () => request('get', '/api/tickers/{symbol}/technical', {path: {symbol}}),
+    ...DETAILS,
+  });
 
-export const indicatorsQuery = (symbol: string, period: Period) => queryOptions({
-  queryKey: ['indicators', symbol, period],
-  queryFn: () => request('get', '/api/tickers/{symbol}/indicators', {path: {symbol}, query: {period}}), ...DETAILS,
-});
+export const indicatorsQuery = (symbol: string, period: Period) =>
+  queryOptions({
+    queryKey: ['indicators', symbol, period],
+    queryFn: () => request('get', '/api/tickers/{symbol}/indicators', {path: {symbol}, query: {period}}),
+    ...DETAILS,
+  });
 
-export const statementQuery = (symbol: string, statement: Schemas['Statement'], frequency: Schemas['Frequency']) => queryOptions({
-  queryKey: ['statement', symbol, statement, frequency],
-  queryFn: () => request('get', '/api/tickers/{symbol}/statements/{statement}/{frequency}',
-    {path: {symbol, statement, frequency}}),
-  ...DETAILS,
-});
+export const statementQuery = (symbol: string, statement: Schemas['Statement'], frequency: Schemas['Frequency']) =>
+  queryOptions({
+    queryKey: ['statement', symbol, statement, frequency],
+    queryFn: () =>
+      request('get', '/api/tickers/{symbol}/statements/{statement}/{frequency}', {
+        path: {symbol, statement, frequency},
+      }),
+    ...DETAILS,
+  });
 
-export const tickerDividendsQuery = (symbol: string) => queryOptions({
-  queryKey: ['ticker dividends', symbol],
-  queryFn: () => request('get', '/api/tickers/{symbol}/dividends', {path: {symbol}}), ...DETAILS,
-});
+export const tickerDividendsQuery = (symbol: string) =>
+  queryOptions({
+    queryKey: ['ticker dividends', symbol],
+    queryFn: () => request('get', '/api/tickers/{symbol}/dividends', {path: {symbol}}),
+    ...DETAILS,
+  });
 
-export const analystsQuery = (symbol: string) => queryOptions({
-  queryKey: ['analysts', symbol], queryFn: () => request('get', '/api/tickers/{symbol}/analysts', {path: {symbol}}), ...DETAILS,
-});
+export const analystsQuery = (symbol: string) =>
+  queryOptions({
+    queryKey: ['analysts', symbol],
+    queryFn: () => request('get', '/api/tickers/{symbol}/analysts', {path: {symbol}}),
+    ...DETAILS,
+  });
 
-export const holdersQuery = (symbol: string) => queryOptions({
-  queryKey: ['holders', symbol], queryFn: () => request('get', '/api/tickers/{symbol}/holders', {path: {symbol}}), ...DETAILS,
-});
+export const holdersQuery = (symbol: string) =>
+  queryOptions({
+    queryKey: ['holders', symbol],
+    queryFn: () => request('get', '/api/tickers/{symbol}/holders', {path: {symbol}}),
+    ...DETAILS,
+  });
 
-export const newsQuery = (symbol: string) => queryOptions({
-  queryKey: ['news', symbol], queryFn: () => request('get', '/api/tickers/{symbol}/news', {path: {symbol}}), ...DETAILS,
-});
+export const newsQuery = (symbol: string) =>
+  queryOptions({
+    queryKey: ['news', symbol],
+    queryFn: () => request('get', '/api/tickers/{symbol}/news', {path: {symbol}}),
+    ...DETAILS,
+  });
 
 /** A change to the customer's data. Whatever the pages keep may be wrong after it. */
 export function useChange<Input, Output>(change: (input: Input) => Promise<Output>) {

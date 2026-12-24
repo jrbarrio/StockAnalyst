@@ -1,0 +1,12 @@
+# For the scan of the project folder, which includes what git ignores. The scan of the history uses gitleaks' own
+# rules without these exceptions, so committing one of these files is still found.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Ignored by git: the local settings, which have to hold secrets, and the installed Python packages"
+paths = [
+  '''^\.env$''',
+  '''^secrets\.toml$''',
+  '''^\.venv/''',
+]

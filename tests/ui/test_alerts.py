@@ -3,6 +3,7 @@
 VALUE.MC and ADIP.MC rose for years, fell sharply and rebounded on the last day; PEND.MC and ADULL.MC just rose.
 VALUE.MC and PEND.MC have ratios and dividends that meet the fundamentals; the other two don't.
 """
+
 import pytest
 from playwright.sync_api import expect
 
@@ -29,15 +30,25 @@ def test_ranking(sign_in):
 def test_grid(sign_in):
     app = sign_in('screener', path='/alerts')
     assert {symbol: position(app, symbol) for symbol in ('VALUE.MC', 'ADIP.MC', 'PEND.MC', 'ADULL.MC')} == {
-        'VALUE.MC': (3, 4), 'ADIP.MC': (3, 0), 'PEND.MC': (1, 4), 'ADULL.MC': (1, 0)}
+        'VALUE.MC': (3, 4),
+        'ADIP.MC': (3, 0),
+        'PEND.MC': (1, 4),
+        'ADULL.MC': (1, 0),
+    }
     expect(in_grid(app)).to_have_count(4)
     assert [has_visible_border(in_grid(app, symbol)) for symbol in ('VALUE.MC', 'ADIP.MC', 'PEND.MC', 'ADULL.MC')] == [
-        True, True, False, False]
+        True,
+        True,
+        False,
+        False,
+    ]
     expect(in_grid(app, 'ADIP.MC')).to_have_accessible_name(
-        'ADIP.MC: Dip Iberia, 3 timing signals and 0 fundamentals met, entry signal')
+        'ADIP.MC: Dip Iberia, 3 timing signals and 0 fundamentals met, entry signal'
+    )
     highlighted = app.main.locator('.alerts-grid .cell.all')
-    assert [(cell.get_attribute('data-timing'), cell.get_attribute('data-fundamentals'))
-            for cell in highlighted.all()] == [('2', '4'), ('3', '4'), ('4', '4')]
+    assert [
+        (cell.get_attribute('data-timing'), cell.get_attribute('data-fundamentals')) for cell in highlighted.all()
+    ] == [('2', '4'), ('3', '4'), ('4', '4')]
 
 
 @pytest.mark.spec('ALR-13')
@@ -71,10 +82,10 @@ def test_a_cell_grows_to_show_all_its_tickers(sign_in):
     app = sign_in('crowd', path='/alerts')
     expect(in_grid(app)).to_have_count(41)
     assert len({position(app, symbol) for symbol in in_grid(app).all_inner_texts()}) == 1
-    outside = app.main.locator('.alerts-grid').evaluate('''grid => [...grid.querySelectorAll('.ticker')].filter(ticker => {
+    outside = app.main.locator('.alerts-grid').evaluate("""grid => [...grid.querySelectorAll('.ticker')].filter(ticker => {
         const inner = ticker.getBoundingClientRect(), cell = ticker.parentElement.getBoundingClientRect();
         return inner.bottom > cell.bottom || inner.right > cell.right;
-    }).length''')
+    }).length""")
     assert outside == 0
     app.capture('alerts-crowded')
 
@@ -98,8 +109,11 @@ def in_grid(app, symbol=None):
 
 def position(app, symbol):
     """(timing signals, fundamentals) of the cell the ticker is in."""
-    return tuple(in_grid(app, symbol).evaluate(
-        'ticker => [Number(ticker.parentElement.dataset.timing), Number(ticker.parentElement.dataset.fundamentals)]'))
+    return tuple(
+        in_grid(app, symbol).evaluate(
+            'ticker => [Number(ticker.parentElement.dataset.timing), Number(ticker.parentElement.dataset.fundamentals)]'
+        )
+    )
 
 
 def criteria(app):
@@ -119,10 +133,18 @@ def has_visible_border(element):
 def test_criteria_in_the_technical_tab(sign_in):
     app = sign_in('screener', path='/stock')  # VALUE.MC, the only one owned
     app.open_tab('Technical')
-    expect(app.panel).to_contain_text('Dividend value criteria: All criteria met (4/4 fundamentals, 3/4 timing signals)')
-    for met in ('Yield above its 5-year average', 'Payout ratio under 80%', 'Dividends every year for 5 years, no cuts',
-                'P/E under 20', 'RSI recovering from oversold', 'Price near or below the lower Bollinger band',
-                'Pullback toward a rising SMA 200'):
+    expect(app.panel).to_contain_text(
+        'Dividend value criteria: All criteria met (4/4 fundamentals, 3/4 timing signals)'
+    )
+    for met in (
+        'Yield above its 5-year average',
+        'Payout ratio under 80%',
+        'Dividends every year for 5 years, no cuts',
+        'P/E under 20',
+        'RSI recovering from oversold',
+        'Price near or below the lower Bollinger band',
+        'Pullback toward a rising SMA 200',
+    ):
         expect(app.panel.get_by_text(f'✓ {met}')).to_be_visible()
     expect(app.panel.get_by_text('✗ EMA 12 above EMA 26')).to_be_visible()
     app.capture('ticker-criteria-met')

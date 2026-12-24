@@ -4,7 +4,9 @@ import {capitalize} from '../format';
 type ScreenData = Schemas['Screen'];
 
 const COLORS: Record<ScreenData['verdict'], string> = {
-  'all criteria met': 'green', 'fundamentals met, timing signals pending': 'orange', 'fundamentals not met': 'red',
+  'all criteria met': 'green',
+  'fundamentals met, timing signals pending': 'orange',
+  'fundamentals not met': 'red',
 };
 
 export function Verdict({verdict}: {verdict: ScreenData['verdict']}) {
@@ -38,7 +40,8 @@ function Criteria({title, criteria}: {title: string; criteria: Schemas['Criterio
       {criteria.map(({name, met, detail}) => (
         <p key={name}>
           <span className={met ? 'green' : met === null ? 'muted' : 'red'}>{met ? '✓' : met === null ? '–' : '✗'}</span>
-          {` ${name} `}<span className="muted">· {detail}</span>
+          {` ${name} `}
+          <span className="muted">· {detail}</span>
         </p>
       ))}
     </div>

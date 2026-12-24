@@ -18,16 +18,20 @@ export function Alerts() {
     <div className="stack">
       <h1>Alerts</h1>
       <p className="caption">
-        Your tickers, owned and under observation, placed by the entry criteria they meet: the best matches are at the top
-        right. A mechanical check of your criteria, not investment advice.
+        Your tickers, owned and under observation, placed by the entry criteria they meet: the best matches are at the
+        top right. A mechanical check of your criteria, not investment advice.
       </p>
       <Loaded query={query} waiting="Checking your tickers…">
-        {({alerts, totals}) => (alerts.length ? (
-          <>
-            <Totals totals={totals} minTiming={alerts[0]!.screen.min_timing} />
-            <Checked alerts={alerts} minTiming={alerts[0]!.screen.min_timing} />
-          </>
-        ) : <Message>No tickers to check yet. Add some to your observation list in My tickers.</Message>)}
+        {({alerts, totals}) =>
+          alerts.length ? (
+            <>
+              <Totals totals={totals} minTiming={alerts[0]!.screen.min_timing} />
+              <Checked alerts={alerts} minTiming={alerts[0]!.screen.min_timing} />
+            </>
+          ) : (
+            <Message>No tickers to check yet. Add some to your observation list in My tickers.</Message>
+          )
+        }
       </Loaded>
     </div>
   );
@@ -37,10 +41,15 @@ function Totals({totals, minTiming}: {totals: Schemas['AlertTotals']; minTiming:
   return (
     <InSidebar>
       <hr />
-      <div className="main-figure"><Metric label="All criteria met" value={totals.all_met} /></div>
+      <div className="main-figure">
+        <Metric label="All criteria met" value={totals.all_met} />
+      </div>
       <Metrics>
-        <Metric label="Entry signal" value={totals.entry_signals}
-          help={`At least ${minTiming} timing signals met, whatever the fundamentals`} />
+        <Metric
+          label="Entry signal"
+          value={totals.entry_signals}
+          help={`At least ${minTiming} timing signals met, whatever the fundamentals`}
+        />
         <Metric label="Tickers checked" value={totals.checked} />
       </Metrics>
     </InSidebar>
@@ -76,22 +85,35 @@ function Ranking({alerts, selected, onSelect, minTiming}: RankingProps) {
     <div className="stack">
       <h3>Ranking</h3>
       {alerts.map((alert, index) => {
-        const {symbol, name, owned, entry_signal: entry, screen} = alert, isSelected = symbol === selected;
-        const notes = [owned && 'owned', isSelected && 'selected'].filter(Boolean).map(note => ` · ${note}`).join('');
+        const {symbol, name, owned, entry_signal: entry, screen} = alert,
+          isSelected = symbol === selected;
+        const notes = [owned && 'owned', isSelected && 'selected']
+          .filter(Boolean)
+          .map(note => ` · ${note}`)
+          .join('');
         return (
           <div key={symbol} className={entry ? 'alert-row entry' : 'alert-row'}>
             <span className="muted">{index + 1}</span>
             <div>
-              <button type="button" className={isSelected ? 'button primary' : 'button plain'} title={name ?? undefined}
-                onClick={() => onSelect(symbol)}>
-                <strong>{symbol}</strong>{notes}
+              <button
+                type="button"
+                className={isSelected ? 'button primary' : 'button plain'}
+                title={name ?? undefined}
+                onClick={() => onSelect(symbol)}
+              >
+                <strong>{symbol}</strong>
+                {notes}
               </button>
-              <div><Verdict verdict={screen.verdict} /></div>
+              <div>
+                <Verdict verdict={screen.verdict} />
+              </div>
               <div className="counts caption">
                 {`${screen.timing_met}/${screen.timing} timing, ${screen.fundamentals_met}/${screen.fundamentals} fundamentals`}
               </div>
             </div>
-            <button type="button" className="button" onClick={() => navigate(tickerAddress(symbol))}>Open</button>
+            <button type="button" className="button" onClick={() => navigate(tickerAddress(symbol))}>
+              Open
+            </button>
           </div>
         );
       })}

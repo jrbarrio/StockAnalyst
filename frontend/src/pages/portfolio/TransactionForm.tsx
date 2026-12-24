@@ -7,7 +7,10 @@ import {general, localDate, number} from '../../format';
 
 type Type = Schemas['NewTransaction']['type'];
 const TYPES: Record<Type, string> = {
-  buy: 'Buy', company_equity: 'Company equity', scrip: 'Scrip dividend', sell: 'Sell',
+  buy: 'Buy',
+  company_equity: 'Company equity',
+  scrip: 'Scrip dividend',
+  sell: 'Sell',
 };
 
 function emptyForm() {
@@ -32,15 +35,21 @@ export function TransactionForm() {
     record.reset();
     const symbol = form.symbol.trim().toUpperCase();
     const wrong = unreadable(event.currentTarget);
-    const rejected = wrong.length ? `Check these values: ${wrong.join(', ')}.`
-      : !symbol ? 'Enter a ticker.' : !form.date ? 'Enter the date.' : null;
+    const rejected = wrong.length
+      ? `Check these values: ${wrong.join(', ')}.`
+      : !symbol
+        ? 'Enter a ticker.'
+        : !form.date
+          ? 'Enter the date.'
+          : null;
     setProblem(rejected);
     if (rejected) return;
     unsent = null;
     try {
       await record.mutateAsync({...form, symbol, shares: amount(form.shares), price: amount(form.price)});
       setForm(emptyForm());
-    } catch (error) {  // shown below; the form stays as it is, to correct it
+    } catch (error) {
+      // shown below; the form stays as it is, to correct it
       if (error instanceof ApiError && stopsThePage(error)) unsent = form;
     }
   }
@@ -49,15 +58,28 @@ export function TransactionForm() {
   return (
     <>
       <form className="card transaction-form" onSubmit={submit} noValidate>
-        <Field label="Ticker" help={'Any Yahoo Finance symbol. Madrid-listed stocks end in .MC, e.g. TEF.MC. Crypto looks like '
-          + 'BTC-EUR.'}>
+        <Field
+          label="Ticker"
+          help={
+            'Any Yahoo Finance symbol. Madrid-listed stocks end in .MC, e.g. TEF.MC. Crypto looks like ' + 'BTC-EUR.'
+          }
+        >
           {id => <input id={id} {...change('symbol')} placeholder="e.g. TEF.MC" autoComplete="off" />}
         </Field>
-        <Field label="Type" help={'Company equity: shares bought through a company equity plan (e.g. an employee stock purchase '
-          + 'plan). Scrip dividend: new shares received instead of a cash dividend; they cost nothing.'}>
+        <Field
+          label="Type"
+          help={
+            'Company equity: shares bought through a company equity plan (e.g. an employee stock purchase ' +
+            'plan). Scrip dividend: new shares received instead of a cash dividend; they cost nothing.'
+          }
+        >
           {id => (
             <select id={id} {...change('type')}>
-              {Object.entries(TYPES).map(([type, label]) => <option key={type} value={type}>{label}</option>)}
+              {Object.entries(TYPES).map(([type, label]) => (
+                <option key={type} value={type}>
+                  {label}
+                </option>
+              ))}
             </select>
           )}
         </Field>
@@ -65,13 +87,24 @@ export function TransactionForm() {
         <Field label="Shares">
           {id => <input id={id} type="number" step="any" {...change('shares')} placeholder="e.g. 100" />}
         </Field>
-        <Field label="Price per share" help={"In the ticker's currency. Leave empty to use that day's closing price. For a scrip "
-          + 'dividend, what each share received was worth.'}>
+        <Field
+          label="Price per share"
+          help={
+            "In the ticker's currency. Leave empty to use that day's closing price. For a scrip " +
+            'dividend, what each share received was worth.'
+          }
+        >
           {id => <input id={id} type="number" step="any" {...change('price')} placeholder="Day's close" />}
         </Field>
-        <button type="submit" className="button primary" disabled={record.isPending}>Record</button>
+        <button type="submit" className="button primary" disabled={record.isPending}>
+          Record
+        </button>
       </form>
-      {record.isPending && <p className="caption" role="status">Loading {record.variables.symbol}…</p>}
+      {record.isPending && (
+        <p className="caption" role="status">
+          Loading {record.variables.symbol}…
+        </p>
+      )}
       {error && <Message kind="error">{error}</Message>}
       {record.isSuccess && !problem && <Message kind="success">{confirmation(record.data)}</Message>}
     </>
@@ -80,7 +113,8 @@ export function TransactionForm() {
 
 /** The labels of the fields whose text isn't a number or a date. Their value is empty, as if nothing had been entered. */
 function unreadable(form: HTMLFormElement) {
-  return [...form.querySelectorAll('input')].filter(input => input.validity.badInput)
+  return [...form.querySelectorAll('input')]
+    .filter(input => input.validity.badInput)
     .map(input => input.labels?.[0]?.textContent?.toLowerCase());
 }
 

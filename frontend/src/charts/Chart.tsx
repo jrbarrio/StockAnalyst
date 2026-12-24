@@ -10,9 +10,15 @@ export interface Figure {
   layout?: Record<string, unknown>;
 }
 
-const plotly = () => import('plotly.js-finance-dist-min');  // large: only the pages with charts load it
+const plotly = () => import('plotly.js-finance-dist-min'); // large: only the pages with charts load it
 
-const AXIS = {gridcolor: GRID, zeroline: false, automargin: true, ticklabelstandoff: 6, tickfont: {color: MUTED, size: 12}};
+const AXIS = {
+  gridcolor: GRID,
+  zeroline: false,
+  automargin: true,
+  ticklabelstandoff: 6,
+  tickfont: {color: MUTED, size: 12},
+};
 const X_AXIS = {...AXIS, showgrid: false};
 const CONFIG = {displaylogo: false, responsive: true, modeBarButtonsToRemove: ['lasso2d', 'select2d']};
 
@@ -24,11 +30,16 @@ export function Chart({title, height, traces, layout = {}}: Figure) {
     void plotly().then(({default: Plotly}) => {
       if (!replaced && element.current) void Plotly.react(element.current, traces, complete(layout, height), CONFIG);
     });
-    return () => { replaced = true; };
+    return () => {
+      replaced = true;
+    };
   }, [traces, layout, height]);
   useEffect(() => {
     const drawn = element.current!;
-    return () => void plotly().then(({default: Plotly}) => { if (!drawn.isConnected) Plotly.purge(drawn); });
+    return () =>
+      void plotly().then(({default: Plotly}) => {
+        if (!drawn.isConnected) Plotly.purge(drawn);
+      });
   }, []);
   return (
     <figure className="chart">
@@ -39,11 +50,22 @@ export function Chart({title, height, traces, layout = {}}: Figure) {
 }
 
 function complete(layout: Properties, height: number) {
-  const axes = Object.fromEntries(Object.entries({xaxis: {}, yaxis: {}, ...layout})
-    .map(([name, value]) => [name, name === 'xaxis' ? {...X_AXIS, ...value as Properties}
-      : name.startsWith('yaxis') ? {...AXIS, ...value as Properties} : value]));
+  const axes = Object.fromEntries(
+    Object.entries({xaxis: {}, yaxis: {}, ...layout}).map(([name, value]) => [
+      name,
+      name === 'xaxis'
+        ? {...X_AXIS, ...(value as Properties)}
+        : name.startsWith('yaxis')
+          ? {...AXIS, ...(value as Properties)}
+          : value,
+    ]),
+  );
   return {
-    height, autosize: true, margin: {l: 10, r: 10, t: 20, b: 10}, paper_bgcolor: 'transparent', plot_bgcolor: 'transparent',
+    height,
+    autosize: true,
+    margin: {l: 10, r: 10, t: 20, b: 10},
+    paper_bgcolor: 'transparent',
+    plot_bgcolor: 'transparent',
     font: {family: 'Red Hat Text, sans-serif', color: TEXT, size: 12},
     legend: {orientation: 'h', yref: 'container', yanchor: 'bottom', y: 0, x: 0, font: {color: MUTED}},
     hoverlabel: {bgcolor: TOOLTIP, bordercolor: BORDER, font: {color: TEXT}},

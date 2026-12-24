@@ -5,7 +5,14 @@ import pandas as pd
 import pytest
 
 from stockanalyst.domain.technical import (
-    BEARISH, BULLISH, analyze, days_since_cross, drawdown_periods, moving_averages, risk_metrics, technical_target,
+    BEARISH,
+    BULLISH,
+    analyze,
+    days_since_cross,
+    drawdown_periods,
+    moving_averages,
+    risk_metrics,
+    technical_target,
 )
 from tests.fakes import daily_prices
 
@@ -13,8 +20,18 @@ from tests.fakes import daily_prices
 def prices_from(closes, start='2024-01-01'):
     index = pd.bdate_range(start, periods=len(closes), name='date')
     closes = pd.Series(closes, index=index, dtype=float)
-    return pd.DataFrame({'open': closes, 'high': closes * 1.01, 'low': closes * 0.99, 'close': closes,
-                         'adj_close': closes, 'volume': 1000.0, 'dividends': 0.0, 'stock_splits': 0.0})
+    return pd.DataFrame(
+        {
+            'open': closes,
+            'high': closes * 1.01,
+            'low': closes * 0.99,
+            'close': closes,
+            'adj_close': closes,
+            'volume': 1000.0,
+            'dividends': 0.0,
+            'stock_splits': 0.0,
+        }
+    )
 
 
 def test_steady_rise_is_a_strong_bullish_trend():
@@ -23,7 +40,7 @@ def test_steady_rise_is_a_strong_bullish_trend():
     assert s.trend == BULLISH and s.ema_signal == BULLISH
     assert s.rsi > 70 and s.rsi_zone == 'overbought'
     assert s.adx > 25 and s.adx_strength == 'strong trend'
-    assert s.target == s.year_high                                  # bullish: the 1-year high
+    assert s.target == s.year_high  # bullish: the 1-year high
     assert analysis.risk.max_drawdown == 0 and analysis.risk.sharpe > 0
     assert analysis.summary.startswith('The trend is bullish')
 
@@ -34,14 +51,14 @@ def test_rise_then_fall_is_bearish_with_a_death_cross():
     s = analysis.signals
     assert s.trend == BEARISH and s.ema_signal == BEARISH
     assert s.golden_cross is False and s.ma_cross_days is not None
-    assert s.target == pytest.approx(s.year_low + (s.year_high - s.year_low) / 2)   # 50% retracement
+    assert s.target == pytest.approx(s.year_low + (s.year_high - s.year_low) / 2)  # 50% retracement
     assert analysis.key_risk.startswith('Death cross')
     assert 'golden cross' in analysis.catalyst
     assert analysis.risk.max_drawdown == pytest.approx(90 / 140 - 1, abs=0.01)
 
 
 def test_target_is_the_fibonacci_midpoint_unless_bullish():
-    assert technical_target(BEARISH, 67.8, 140.4) == pytest.approx(104.1)   # the ACS example
+    assert technical_target(BEARISH, 67.8, 140.4) == pytest.approx(104.1)  # the ACS example
     assert technical_target(BULLISH, 67.8, 140.4) == 140.4
 
 
@@ -79,5 +96,5 @@ def test_moving_averages_use_the_history_before_their_first_date():
 
 def test_change_to_the_target():
     signals = analyze(prices_from(np.linspace(50, 100, 400))).signals
-    assert signals.target_change == pytest.approx(101 / 100 - 1)   # the 1-year high is 1% above the last close
+    assert signals.target_change == pytest.approx(101 / 100 - 1)  # the 1-year high is 1% above the last close
     assert replace(signals, price=0.0).target_change is None

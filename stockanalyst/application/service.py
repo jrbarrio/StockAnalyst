@@ -1,5 +1,6 @@
 """Read-side use cases on the stored ticker data."""
-from datetime import datetime, timezone
+
+from datetime import UTC, datetime
 
 import pandas as pd
 
@@ -7,14 +8,14 @@ from stockanalyst.application.ports import TickerRepository
 from stockanalyst.domain import prices as price_calc
 from stockanalyst.domain import screening, technical
 from stockanalyst.domain.dividends import next_dividend
-from stockanalyst.domain.portfolio import unadjust
 from stockanalyst.domain.models import Frequency, Statement
+from stockanalyst.domain.portfolio import unadjust
 
 
 class TickerService:
     """Reads the stored ticker data. It never downloads anything: the loader (TickerLoader) fills the repository."""
 
-    def __init__(self, repository: TickerRepository, clock=lambda: datetime.now(timezone.utc)):
+    def __init__(self, repository: TickerRepository, clock=lambda: datetime.now(UTC)):
         self.repository = repository
         self.clock = clock
 
@@ -62,14 +63,19 @@ class TickerService:
     def dividend_screen(self, symbol):
         """Which of the criteria for undervalued stocks with continuous dividends the stock meets (see
         domain.screening). None without stored prices or company info."""
-        return screening.screen(self.repository.company_info(symbol), self.dividends(symbol),
-                                self.repository.prices(symbol), self.clock().date())
+        return screening.screen(
+            self.repository.company_info(symbol),
+            self.dividends(symbol),
+            self.repository.prices(symbol),
+            self.clock().date(),
+        )
 
     def indicators(self, symbol, period):
         """Daily indicator values over a chart period, computed on the full history so long averages are defined
         from its first day."""
-        return price_calc.slice_period(technical.indicators(self.repository.prices(symbol)), period,
-                                       today=self.clock().date())
+        return price_calc.slice_period(
+            technical.indicators(self.repository.prices(symbol)), period, today=self.clock().date()
+        )
 
     def next_dividend(self, symbol):
         """The stock's next dividend payment: announced, else estimated from last year's (see

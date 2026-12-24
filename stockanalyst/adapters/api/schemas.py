@@ -1,5 +1,6 @@
 """What the API receives and returns. Figures are values, not text: the client formats them. Rates are fractions unless
 their name ends in `_pct`. A missing value, also a NaN, is sent as null."""
+
 from datetime import date, datetime
 from typing import Annotated, Literal
 
@@ -11,14 +12,26 @@ class Model(BaseModel):
 
 
 class Error(Model):
-    code: Literal['not_signed_in', 'customer_changed', 'forbidden_origin', 'not_found', 'ticker_not_found', 'oversold',
-                  'transactions_changed', 'exchange_rate_not_loaded', 'invalid_input', 'storage_unavailable', 'internal']
+    code: Literal[
+        'not_signed_in',
+        'customer_changed',
+        'forbidden_origin',
+        'not_found',
+        'ticker_not_found',
+        'oversold',
+        'transactions_changed',
+        'exchange_rate_not_loaded',
+        'invalid_input',
+        'storage_unavailable',
+        'internal',
+    ]
     message: str
 
 
 # ---------------------------------------------------------------------------
 # Session
 # ---------------------------------------------------------------------------
+
 
 class Account(Model):
     id: int  # to send in X-Customer
@@ -38,6 +51,7 @@ class SessionState(Model):
 # Alerts
 # ---------------------------------------------------------------------------
 
+
 class Criterion(Model):
     name: str
     group: Literal['fundamental', 'timing']
@@ -52,7 +66,7 @@ class Screen(Model):
     fundamentals: int  # how many there are
     timing_met: int
     timing: int
-    min_timing: int    # how many timing signals are needed
+    min_timing: int  # how many timing signals are needed
 
 
 class Alert(Model):
@@ -86,7 +100,7 @@ class FollowedTicker(Model):
     name: str | None
     owned: bool
     change: float | None  # since the previous close
-    transactions: int     # recorded ones, which are deleted with it
+    transactions: int  # recorded ones, which are deleted with it
 
 
 class NewTicker(Model):
@@ -100,6 +114,7 @@ class AddedTicker(Model):
 # ---------------------------------------------------------------------------
 # One ticker
 # ---------------------------------------------------------------------------
+
 
 class NextDividend(Model):
     per_share: float | None
@@ -127,6 +142,7 @@ class KeyFigures(Model):
 
 class AtAGlance(Model):
     """Each part is null if it couldn't be worked out."""
+
     screen: Screen | None
     trend: str | None
     rsi: float | None
@@ -291,13 +307,13 @@ class TickerDividends(Model):
     last_year: list[DatedValue]
     last_two_years: list[DatedValue]
     per_year: list[YearlyDividend]
-    this_year: int              # usually incomplete
+    this_year: int  # usually incomplete
     annual_rate: float | None
     five_year_avg_yield_pct: float | None
     payout_ratio: float | None
     ex_dividend_date: date | None
     next_dividend: NextDividend | None
-    splits: list[DatedValue]    # shares after each one per share before, oldest first
+    splits: list[DatedValue]  # shares after each one per share before, oldest first
 
 
 class PriceTargets(Model):
@@ -332,7 +348,7 @@ class MajorHolder(Model):
 class InstitutionalHolder(Model):
     holder: str
     date_reported: date | None
-    pct_held: float | None    # fractions, both
+    pct_held: float | None  # fractions, both
     shares: int | None
     value: float | None
     pct_change: float | None
@@ -371,7 +387,7 @@ class PortfolioFigures(Model):
     dividends_collected: float
     dividends_last_year: float
     dividend_yield: float | None
-    scrip_value: float     # the parts of the total gain, with the dividends collected
+    scrip_value: float  # the parts of the total gain, with the dividends collected
     purchased_gain: float
     realized_gain: float
 
@@ -415,15 +431,15 @@ class StockSeries(Stock):
 
 
 class ValueChart(Model):
-    dates: list[date]            # one a week for long periods
+    dates: list[date]  # one a week for long periods
     total: list[float]
     with_dividends: list[float]
     net_invested: list[float]
     dividends: list[float]
     gain: list[float]
-    stocks: list[StockSeries]    # the most valuable first
+    stocks: list[StockSeries]  # the most valuable first
     since: date
-    days: int                    # with prices in the period
+    days: int  # with prices in the period
 
 
 class Portfolio(Model):
@@ -440,6 +456,7 @@ class Portfolio(Model):
 # ---------------------------------------------------------------------------
 # Transactions
 # ---------------------------------------------------------------------------
+
 
 def rounded_as_stored(value: float):
     return round(value, 8)
@@ -471,7 +488,7 @@ class Transaction(Model):
     symbol: str
     type: Literal['buy', 'company_equity', 'scrip', 'sell', 'split']
     date: date
-    shares: float   # negative for those a reverse split removed
+    shares: float  # negative for those a reverse split removed
     price: float | None  # this and the amount, in the ticker's currency
     amount: float | None
     split_ratio: float | None
@@ -499,7 +516,7 @@ class DividendPayment(Model):
     per_share: float  # in the ticker's currency
     amount: float
     kind: DividendKind
-    recorded: bool    # as a scrip dividend transaction, so it can't be cash
+    recorded: bool  # as a scrip dividend transaction, so it can't be cash
 
 
 class PaymentTotals(Model):

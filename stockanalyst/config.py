@@ -1,4 +1,5 @@
 """Settings shared by the entry points."""
+
 import os
 
 DB_URL = os.getenv(

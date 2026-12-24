@@ -1,4 +1,5 @@
 """docs/spec/portfolio/transactions.md"""
+
 import re
 from datetime import timedelta
 
@@ -11,10 +12,12 @@ from tests.ui.market import TODAY, trading_day
 @pytest.fixture
 def transactions(sign_in):
     """Opens the Transactions tab for a scenario."""
+
     def opened(scenario):
         app = sign_in(scenario)
         app.open_tab('Transactions')
         return app
+
     return opened
 
 
@@ -42,11 +45,14 @@ def test_recording_an_unknown_ticker_downloads_it(transactions):
 
 
 @pytest.mark.spec('TX-01', 'TX-12', 'TX-13', 'DIV-09')
-@pytest.mark.parametrize('kind, label, message', [
-    ('Company equity', 'Company equity', 'Bought (company equity) 5 FLAT.MC'),
-    ('Scrip dividend', 'Scrip', 'Received 5 FLAT.MC as a scrip dividend'),
-    ('Sell', 'Sell', 'Sold 5 FLAT.MC'),
-])
+@pytest.mark.parametrize(
+    'kind, label, message',
+    [
+        ('Company equity', 'Company equity', 'Bought (company equity) 5 FLAT.MC'),
+        ('Scrip dividend', 'Scrip', 'Received 5 FLAT.MC as a scrip dividend'),
+        ('Sell', 'Sell', 'Sold 5 FLAT.MC'),
+    ],
+)
 def test_types_of_transaction(transactions, kind, label, message):
     app = transactions('investor')
     app.record('FLAT.MC', kind, 5, 10)
@@ -75,9 +81,14 @@ def test_a_valid_number_of_shares_changed_to_a_negative_one_is_not_recorded(tran
 
 
 @pytest.mark.spec('TX-03', 'TX-14')
-@pytest.mark.parametrize('days_from_today, message', [
-    (1, "The date can't be in the future"), (-365 * 40, "The date can't be before 01 Jan 2000"),
-], ids=['tomorrow', 'before 2000'])
+@pytest.mark.parametrize(
+    'days_from_today, message',
+    [
+        (1, "The date can't be in the future"),
+        (-365 * 40, "The date can't be before 01 Jan 2000"),
+    ],
+    ids=['tomorrow', 'before 2000'],
+)
 def test_dates_out_of_range_are_not_recorded(transactions, days_from_today, message):
     app = transactions('newcomer')
     app.record('FLAT.MC', 'Buy', 5, 10, day=TODAY + timedelta(days=days_from_today))
@@ -163,5 +174,7 @@ def test_splits(transactions):
 
     app.open_tab('Value')
     holdings = {row[0].split()[0]: row[1:6] for row in app.list_rows('Ticker')[1:]}
-    assert holdings == {'SPLT.MC': ['21', '10.00 EUR', '10.00 EUR', '210.00', '210.00'],
-                        'MERGE.MC': ['2', '50.00 EUR', '40.00 EUR', '100.00', '80.00']}
+    assert holdings == {
+        'SPLT.MC': ['21', '10.00 EUR', '10.00 EUR', '210.00', '210.00'],
+        'MERGE.MC': ['2', '50.00 EUR', '40.00 EUR', '100.00', '80.00'],
+    }

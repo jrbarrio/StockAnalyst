@@ -22,16 +22,17 @@ class TickerNotLoaded(TickerNotFound):
 
     def __init__(self, symbol):
         super().__init__(symbol)
-        self.args = (f'{symbol} has not been loaded into the database yet; '
-                     f'run: uv run python update_db.py {symbol}',)
+        self.args = (f'{symbol} has not been loaded into the database yet; run: uv run python update_db.py {symbol}',)
 
 
 class ExchangeRateNotLoaded(Exception):
     """The daily rates needed to convert to the base currency are not in the database, so amounts can't be valued."""
 
     def __init__(self, symbol):
-        super().__init__(f'the exchange rate {symbol} has not been loaded into the database yet; '
-                         f'run: uv run python update_db.py {symbol}')
+        super().__init__(
+            f'the exchange rate {symbol} has not been loaded into the database yet; '
+            f'run: uv run python update_db.py {symbol}'
+        )
         self.symbol = symbol
 
 

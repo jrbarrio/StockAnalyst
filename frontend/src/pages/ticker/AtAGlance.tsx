@@ -22,8 +22,10 @@ export function AtAGlance({glance, currency}: {glance: Schemas['AtAGlance']; cur
       </dl>
       <hr />
       <dl>
-        <Fact label={dividend?.estimated ? 'Next dividend (estimated)' : 'Next dividend'}
-          value={dividend?.per_share == null ? NOTHING : `${number(dividend.per_share, 4)} ${currency}`} />
+        <Fact
+          label={dividend?.estimated ? 'Next dividend (estimated)' : 'Next dividend'}
+          value={dividend?.per_share == null ? NOTHING : `${number(dividend.per_share, 4)} ${currency}`}
+        />
         <Fact label="Ex-dividend date" value={dividend?.ex_date ? day(dividend.ex_date) : NOTHING} />
       </dl>
       <hr />
@@ -38,7 +40,12 @@ export function AtAGlance({glance, currency}: {glance: Schemas['AtAGlance']; cur
 }
 
 function Fact({label, value}: {label: string; value: ReactNode}) {
-  return <><dt className="caption">{label}</dt><dd>{value}</dd></>;
+  return (
+    <>
+      <dt className="caption">{label}</dt>
+      <dd>{value}</dd>
+    </>
+  );
 }
 
 function target({target: price, target_change: change}: Schemas['AtAGlance'], currency: string) {

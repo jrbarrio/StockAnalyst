@@ -1,4 +1,5 @@
 """Composition root: the only place that picks concrete adapters for the application's ports."""
+
 import atexit
 from dataclasses import dataclass
 
@@ -9,8 +10,8 @@ from stockanalyst.adapters.postgres_customers import PostgresCustomerRepository
 from stockanalyst.adapters.postgres_repository import PostgresTickerRepository
 from stockanalyst.adapters.yfinance_provider import YFinanceProvider
 from stockanalyst.application.customers import CustomerService
-from stockanalyst.application.portfolio import PortfolioService
 from stockanalyst.application.loader import TickerLoader
+from stockanalyst.application.portfolio import PortfolioService
 from stockanalyst.application.service import TickerService
 
 
@@ -25,11 +26,14 @@ class Services:
 def connection_pool():
     """The connections to Postgres, shared by all repositories. It opens without waiting for the database."""
     pool = ConnectionPool(
-        config.DB_URL, min_size=1, max_size=10, open=True,
+        config.DB_URL,
+        min_size=1,
+        max_size=10,
+        open=True,
         check=ConnectionPool.check_connection,  # replaces connections Postgres has closed, e.g. in a restart
-        timeout=5,            # seconds a query waits for a connection before failing with StorageUnavailable
+        timeout=5,  # seconds a query waits for a connection before failing with StorageUnavailable
         reconnect_timeout=5,  # by default it retries for 5 minutes, less and less often, so it notices late that
-                              # the database is back; after giving up, the next query tries again at once
+        # the database is back; after giving up, the next query tries again at once
     )
     atexit.register(pool.close)
     return pool

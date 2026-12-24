@@ -6,7 +6,7 @@ StockAnalyst is a web app, a React client over a FastAPI API, where investors si
 
 ## Commands
 
-Run everything from the project root, with `uv` (Python 3.14+). There is no linter or CI.
+Run everything from the project root, with `uv` (Python 3.14+). There is no CI.
 
 ```bash
 uv sync                          # install dependencies
@@ -26,6 +26,10 @@ make test                        # all tests, also the client's; needs neither d
 uv run pytest tests/test_portfolio.py::test_overselling_is_an_error   # a single test
 uv run playwright install --only-shell chromium   # once, for the next one
 make test-ui                     # the pages in a browser, against docs/spec; not part of make test
+
+npm run check                    # everything: formatting, lint, types, secrets, tests with 80% coverage, test-ui
+npm run check:quick              # the same without test-ui
+npm run format                   # fix the formatting
 ```
 
 `make db-reset` deletes all data, after a backup unless `SKIP_BACKUP=1`. Market data can be downloaded again; customers' transactions and dividend choices can't.

@@ -1,4 +1,5 @@
 """Google sign-in (OpenID Connect) and the session, which is a signed cookie."""
+
 import logging
 
 from authlib.integrations.starlette_client import OAuth
@@ -19,15 +20,21 @@ router = APIRouter()
 
 
 def google_client(settings):
-    return OAuth().register(PROVIDER, client_id=settings.client_id, client_secret=settings.client_secret,
-                            server_metadata_url=settings.metadata_url,
-                            client_kwargs={'scope': 'openid email profile'})
+    return OAuth().register(
+        PROVIDER,
+        client_id=settings.client_id,
+        client_secret=settings.client_secret,
+        server_metadata_url=settings.metadata_url,
+        client_kwargs={'scope': 'openid email profile'},
+    )
 
 
 @router.get('/api/session')
 def session(request: Request, customer: VisitingCustomer) -> SessionState:
-    return SessionState(sign_in_configured=request.app.state.settings.sign_in_configured,
-                        customer=Account.model_validate(customer) if customer else None)
+    return SessionState(
+        sign_in_configured=request.app.state.settings.sign_in_configured,
+        customer=Account.model_validate(customer) if customer else None,
+    )
 
 
 @router.get('/login', include_in_schema=False)
@@ -37,8 +44,11 @@ async def login(request: Request, choose_account: bool = False):
         return RedirectResponse('/', 303)
     prompt = {'prompt': 'select_account'} if choose_account else {}
     try:
-        return await request.app.state.google.authorize_redirect(request, f'{settings.app_url}/oauth2callback', **prompt)
+        return await request.app.state.google.authorize_redirect(
+            request, f'{settings.app_url}/oauth2callback', **prompt
+        )
     except Exception:  # Google can't be reached, or its answer makes no sense
+        log.warning('sign-in failed', exc_info=True)
         return sign_in_failed()
 
 
@@ -49,6 +59,7 @@ async def callback(request: Request, services: Services):
         claims = token['userinfo']
         identity = VerifiedIdentity(PROVIDER, claims.get('sub'), claims.get('email'), claims.get('name'))
     except Exception:  # cancelled, forged, expired or already used, or Google can't be reached
+        log.warning('sign-in failed', exc_info=True)
         return sign_in_failed()
     request.session.clear()
     try:
@@ -59,13 +70,13 @@ async def callback(request: Request, services: Services):
         log.warning('sign-in without a database: %s', error)
         return RedirectResponse('/?sign_in=no_database', 303)
     except Exception:
+        log.warning('sign-in failed', exc_info=True)
         return sign_in_failed()
     request.session.update(provider=identity.provider, subject=identity.subject)
     return RedirectResponse('/', 303)
 
 
 def sign_in_failed():
-    log.warning('sign-in failed', exc_info=True)
     return RedirectResponse('/?sign_in=failed', 303)
 
 

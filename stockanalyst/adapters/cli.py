@@ -5,10 +5,13 @@ Usage:  uv run python update_db.py [TICKER ...]
 
 This refreshes the stored data; the app only downloads a ticker the first time a customer adds it.
 """
+
 import logging
 import sys
 
 from stockanalyst.bootstrap import build_services
+
+log = logging.getLogger(__name__)
 
 
 def main(symbols=None):
@@ -28,10 +31,13 @@ def main(symbols=None):
             snapshot = loader.update(symbol)
         except Exception as e:
             print(f'{symbol}: update failed ({e})')
+            log.debug('%s: update failed', symbol, exc_info=True)
             failed.append(symbol)
             return
-        print(f'{symbol}: upserted {len(snapshot.prices)} prices, {len(snapshot.dividends)} dividends, '
-              f'{len(snapshot.news)} news, last {snapshot.prices.index[-1].date()}')
+        print(
+            f'{symbol}: upserted {len(snapshot.prices)} prices, {len(snapshot.dividends)} dividends, '
+            f'{len(snapshot.news)} news, last {snapshot.prices.index[-1].date()}'
+        )
 
     for symbol in symbols:
         load(symbol)

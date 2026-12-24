@@ -1,4 +1,5 @@
 """Write-side use cases: download tickers from the market data provider into the repository."""
+
 import logging
 
 from stockanalyst.application.ports import MarketDataProvider, TickerRepository
@@ -31,10 +32,10 @@ class TickerLoader:
         Raises TickerNotFound if the provider doesn't know `symbol`. A failed exchange rate is only logged."""
         if self.repository.last_updated(symbol) is None:
             self.update(symbol)
-        currency = (info.identity.currency if (info := self.repository.company_info(symbol)) else None)
+        currency = info.identity.currency if (info := self.repository.company_info(symbol)) else None
         fx = fx_symbol(currency, self.base_currency)
         if fx and self.repository.last_updated(fx) is None:
             try:
                 self.update(fx)
             except Exception as e:
-                log.warning('%s: could not load the exchange rate %s (%s)', symbol, fx, e)
+                log.warning('%s: could not load the exchange rate %s (%s)', symbol, fx, e, exc_info=True)

@@ -14,7 +14,11 @@ import {Tickers} from './pages/Tickers';
 
 export function App() {
   const busy = useIsFetching() + useIsMutating() > 0;
-  return <div id="page" aria-busy={busy}><Page /></div>;
+  return (
+    <div id="page" aria-busy={busy}>
+      <Page />
+    </div>
+  );
 }
 
 function Page() {
@@ -31,7 +35,14 @@ function Page() {
       </Layout>
     );
   }
-  if (problem) return <div className="app alone"><main><Outage error={problem} /></main></div>;
+  if (problem)
+    return (
+      <div className="app alone">
+        <main>
+          <Outage error={problem} />
+        </main>
+      </div>
+    );
   return session ? <SignIn configured={session.sign_in_configured} /> : null;
 }
 
@@ -50,14 +61,18 @@ function Pages({customer}: {customer: Schemas['Account']}) {
 function Outage({error}: {error: Error}) {
   const customerChanged = error instanceof ApiError && error.code === 'customer_changed';
   function retry() {
-    if (customerChanged) return window.location.reload();  // so that nothing of the previous customer stays in memory
+    if (customerChanged) return window.location.reload(); // so that nothing of the previous customer stays in memory
     setOutage(null);
     void queryClient.resetQueries();
   }
   return (
     <div className="stack">
       <Message kind="error">{error.message}</Message>
-      <div><button type="button" className="button" onClick={retry}>{customerChanged ? 'Reload' : 'Try again'}</button></div>
+      <div>
+        <button type="button" className="button" onClick={retry}>
+          {customerChanged ? 'Reload' : 'Try again'}
+        </button>
+      </div>
     </div>
   );
 }

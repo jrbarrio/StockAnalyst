@@ -1,4 +1,5 @@
 """Connection handling shared by the Postgres adapters."""
+
 from contextlib import ExitStack, contextmanager
 
 import pandas as pd

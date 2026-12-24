@@ -36,7 +36,9 @@ Python 3.14 or later with `uv`, Node 22.22 or later, Docker with Compose, and a 
 | `make frontend-dev` | Serves the client on <http://localhost:5173>, updated as it is edited. Needs `make app` running |
 | `make api-types` | Generates the client's types after changing the API |
 | `make load` | Refreshes the market data |
-| `make test` | Runs the unit tests of Python and of the client, and checks its types; needs neither database nor network, except the first time, to install the client's packages |
+| `make test` | Runs the unit tests of Python and of the client, with their coverage, and checks the client's types; needs neither database nor network, except the first time, to install the client's packages |
+| `npm run check`, `check:quick` | Run every check, and every check but `make test-ui` (OPS-07) |
+| `npm run format` | Fixes the formatting of the Python code and the client |
 | `make test-ui` | Tests the pages against these specs in a browser; needs neither database nor network |
 | `make db-up`, `db-down`, `db-restart` | Start, stop or restart Postgres; the data is kept |
 | `make db-status`, `db-logs`, `db-psql` | Inspect the database; `db-status` also shows the date of the latest backup |
@@ -69,3 +71,8 @@ Python 3.14 or later with `uv`, Node 22.22 or later, Docker with Compose, and a 
   minutes, it tries again every 5 minutes, up to 3 attempts, and then the service is marked as failed.
   Each successful daily backup deletes all but the latest 14 daily ones; backups with other labels are never deleted
   automatically.
+- **OPS-07** `npm run check` runs all its checks even if one fails, and fails if any does: the formatting (Prettier, Ruff),
+  the lint (ESLint, Ruff) with a cyclomatic complexity of at most 15 per function, the types (`tsc`, ty), secrets
+  (gitleaks), the unit tests, with a coverage of at least 80% of the Python code and of the client, and `make test-ui`.
+  gitleaks reads the git history and the project folder, including what git ignores, except `.env`, `secrets.toml` and
+  `.venv/`. It has to be installed separately.

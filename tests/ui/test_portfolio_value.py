@@ -8,13 +8,15 @@ at 50 and closed at 49 on the last day, at 0.9 EUR/USD since 300 days ago. So:
     net invested   100 × 8 + 10 × 40 × 0.8      =   800 + 320 = 1,120
     a year ago     100 × 10 + 10 × 50 × 0.8     = 1,000 + 400 = 1,400
 """
+
 from datetime import date
 
 import pandas as pd
 import pytest
 from playwright.sync_api import expect
 
-from tests.ui.market import TODAY, trading_day, trading_days, wednesday
+from stockanalyst.domain.dates import timestamp
+from tests.ui.market import trading_day, trading_days
 
 AS_OF = trading_day(0)
 FALL, ZERO, RISE = '#b8432f', '#4c5172', '#14796a'  # the map's colours
@@ -49,15 +51,15 @@ def test_figures(sign_in):
 
     expect(app.side_metric('Value')).to_have_text('1,541.00 EUR')
     expect(app.side_metric(f'Day change ({AS_OF:%d %b})')).to_have_text('+91.00 EUR')  # 100 × 1 - 10 × 1 × 0.9
-    expect(app.side_delta(f'Day change ({AS_OF:%d %b})')).to_contain_text('+6.28%')    # of 1,450
+    expect(app.side_delta(f'Day change ({AS_OF:%d %b})')).to_contain_text('+6.28%')  # of 1,450
     expect(app.side_metric('Net invested')).to_have_text('1,120.00 EUR')
     expect(app.side_metric('Dividends collected')).to_have_text('100.00 EUR')
-    expect(app.side_metric('Total gain')).to_have_text('+521.00 EUR')                  # 1,541 + 100 - 1,120
+    expect(app.side_metric('Total gain')).to_have_text('+521.00 EUR')  # 1,541 + 100 - 1,120
     expect(app.side_delta('Total gain')).to_contain_text('+46.52%')
-    expect(app.side_metric('Gain (1Y)')).to_have_text('+191.00 EUR')                   # 1,541 - 1,400 + 50
+    expect(app.side_metric('Gain (1Y)')).to_have_text('+191.00 EUR')  # 1,541 - 1,400 + 50
     expect(app.side_delta('Gain (1Y)')).to_contain_text('+13.64%')
     expect(app.side_metric('Dividends (1Y)')).to_have_text('50.00 EUR')
-    expect(app.side_metric('Dividend yield')).to_have_text('3.24%')                    # 50 / 1,541
+    expect(app.side_metric('Dividend yield')).to_have_text('3.24%')  # 50 / 1,541
     app.capture('portfolio-value')
 
 
@@ -73,11 +75,13 @@ def test_figures_in_the_sidebar_are_not_cut(sign_in):
 def test_growth_rates(sign_in):
     app = sign_in('investor')
     first = trading_day(800)
-    year_ago = (pd.Timestamp(AS_OF) - pd.DateOffset(years=1)).date()
+    year_ago = (timestamp(AS_OF) - pd.DateOffset(years=1)).date()
     last_flows = [(trading_day(100), 50), (AS_OF, 1541)]
     all_flows = [(first, -800), (trading_day(465), 50), (trading_day(400), -320), *last_flows]
 
-    expect(app.side_metric('Growth (last 12 months)')).to_have_text(percent(annual_rate([(year_ago, -1400), *last_flows])))
+    expect(app.side_metric('Growth (last 12 months)')).to_have_text(
+        percent(annual_rate([(year_ago, -1400), *last_flows]))
+    )
     expect(app.side_metric('Annualized growth')).to_have_text(percent(annual_rate(all_flows)))
     expect(app.side_metric('Gain on invested (last 12 months)')).to_have_text(percent(191 / 1120))
     years = (AS_OF - first).days / 365
@@ -111,13 +115,52 @@ def test_total_gain_explains_its_parts(sign_in):
 def test_holdings_table(sign_in):
     app = sign_in('investor')
     header, *holdings = app.list_rows('Ticker')
-    assert header == ['Ticker', 'Shares', 'Avg cost', 'Price', 'Purchase value (EUR)', 'Value (EUR)', 'Weight',
-                      'Cash dividends (EUR)', 'Scrip shares', 'Gain', 'Day', '1Y', '']
+    assert header == [
+        'Ticker',
+        'Shares',
+        'Avg cost',
+        'Price',
+        'Purchase value (EUR)',
+        'Value (EUR)',
+        'Weight',
+        'Cash dividends (EUR)',
+        'Scrip shares',
+        'Gain',
+        'Day',
+        '1Y',
+        '',
+    ]
     assert holdings == [
-        ['FLAT.MC\nFlat Iberia', '100', '8.00 EUR', '11.00 EUR', '800.00', '1,100.00', '71.4%', '100.00', '–',
-         '+37.50%', '+10.00%', '+15.00%', 'Open'],
-        ['USCO\nDollar Company', '10', '40.00 USD', '49.00 USD', '320.00', '441.00', '28.6%', '–', '–',
-         '+22.50%', '-2.00%', '+10.25%', 'Open'],
+        [
+            'FLAT.MC\nFlat Iberia',
+            '100',
+            '8.00 EUR',
+            '11.00 EUR',
+            '800.00',
+            '1,100.00',
+            '71.4%',
+            '100.00',
+            '–',
+            '+37.50%',
+            '+10.00%',
+            '+15.00%',
+            'Open',
+        ],
+        [
+            'USCO\nDollar Company',
+            '10',
+            '40.00 USD',
+            '49.00 USD',
+            '320.00',
+            '441.00',
+            '28.6%',
+            '–',
+            '–',
+            '+22.50%',
+            '-2.00%',
+            '+10.25%',
+            'Open',
+        ],
     ]
 
 
@@ -133,8 +176,9 @@ def test_a_holding_opens_its_ticker(sign_in):
 def test_chart_views(sign_in):
     app = sign_in('investor')
     last = {name: trace['y'][-1] for name, trace in app.traces().items()}
-    assert last == pytest.approx({'Value of your stocks': 1541, 'Value + dividends': 1641, 'Net invested': 1120,
-                                  'Dividends collected': 100})
+    assert last == pytest.approx(
+        {'Value of your stocks': 1541, 'Value + dividends': 1641, 'Net invested': 1120, 'Dividends collected': 100}
+    )
 
     app.choose('By stock')
     traces = app.traces()
@@ -160,8 +204,9 @@ def test_each_stock_has_its_own_colour(sign_in):
 @pytest.mark.spec('VAL-10')
 def test_map_of_the_holdings(sign_in):
     app = sign_in('investor')
-    expect(tiles(app)).to_have_text(['FLAT.MCFlat Iberia+10.00%1,100.00 EUR, 71.4%',
-                                     'USCODollar Company-2.00%441.00 EUR, 28.6%'])
+    expect(tiles(app)).to_have_text(
+        ['FLAT.MCFlat Iberia+10.00%1,100.00 EUR, 71.4%', 'USCODollar Company-2.00%441.00 EUR, 28.6%']
+    )
     expect(tiles(app).first).to_have_accessible_name('Open FLAT.MC: Flat Iberia, +10.00%, 1,100.00 EUR, 71.4%')
     areas = [(box['width'] + 4) * (box['height'] + 4) for box in (tile.bounding_box() for tile in tiles(app).all())]
     assert areas[0] / sum(areas) == pytest.approx(0.714, abs=0.01)
@@ -170,8 +215,11 @@ def test_map_of_the_holdings(sign_in):
 @pytest.mark.spec('VAL-11')
 def test_the_map_is_coloured_by_the_chosen_return(sign_in):
     app = sign_in('investor')
-    for option, limit, returns in [('Day', 2, ['+10.00%', '-2.00%']), ('Period', 30, ['+15.00%', '+10.25%']),
-                                   ('Gain', 60, ['+37.50%', '+22.50%'])]:
+    for option, limit, returns in [
+        ('Day', 2, ['+10.00%', '-2.00%']),
+        ('Period', 30, ['+15.00%', '+10.25%']),
+        ('Gain', 60, ['+37.50%', '+22.50%']),
+    ]:
         app.choose(option, control='Colour by')
         expect(app.map_scale).to_have_text(f'-{limit}%+{limit}%')
         for tile, text in zip(tiles(app).all(), returns):
@@ -208,14 +256,14 @@ def test_names_are_shown_as_they_are(sign_in):
 
 
 # How far the widest line of a tile goes into its right margin, in pixels.
-TEXT_IN_MARGIN = '''tile => {
+TEXT_IN_MARGIN = """tile => {
     const limit = tile.getBoundingClientRect().right - parseFloat(getComputedStyle(tile).paddingRight);
     return Math.max(0, ...[...tile.querySelectorAll('span:not([hidden])')].map(line => {
         const text = document.createRange();
         text.selectNodeContents(line);
         return text.getBoundingClientRect().right - limit;
     }));
-}'''
+}"""
 
 
 @pytest.mark.spec('VAL-10')
@@ -248,10 +296,15 @@ def test_the_value_is_visible_without_the_sidebar(sign_in):
 
 
 @pytest.mark.spec('VAL-04')
-@pytest.mark.parametrize('period, offset', [
-    ('1M', pd.DateOffset(months=1)), ('3M', pd.DateOffset(months=3)), ('6M', pd.DateOffset(months=6)),
-    ('2Y', pd.DateOffset(years=2)),
-])
+@pytest.mark.parametrize(
+    'period, offset',
+    [
+        ('1M', pd.DateOffset(months=1)),
+        ('3M', pd.DateOffset(months=3)),
+        ('6M', pd.DateOffset(months=6)),
+        ('2Y', pd.DateOffset(years=2)),
+    ],
+)
 def test_periods_count_back_from_the_valuation_date(sign_in, period, offset):
     app = sign_in('investor')
     app.choose(period)
@@ -317,7 +370,7 @@ def test_valued_on_the_latest_date_with_prices_for_every_stock(sign_in):
 @pytest.mark.spec('CUR-01', 'CUR-03')
 def test_quotes_in_pence(sign_in):
     app = sign_in('pence')
-    expect(app.side_metric('Value')).to_have_text('60.00 EUR')         # 10 × 500p at 1.2 EUR/GBP
+    expect(app.side_metric('Value')).to_have_text('60.00 EUR')  # 10 × 500p at 1.2 EUR/GBP
     expect(app.side_metric('Net invested')).to_have_text('48.00 EUR')  # 10 × 400p
 
 
@@ -366,8 +419,8 @@ def tiles(app):
 
 
 def background(element):
-    return element.evaluate('''node => '#' + getComputedStyle(node).backgroundColor
-        .match(/\\d+/g).slice(0, 3).map(n => Number(n).toString(16).padStart(2, '0')).join('')''')
+    return element.evaluate("""node => '#' + getComputedStyle(node).backgroundColor
+        .match(/\\d+/g).slice(0, 3).map(n => Number(n).toString(16).padStart(2, '0')).join('')""")
 
 
 def day(text):

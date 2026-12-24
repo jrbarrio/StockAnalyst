@@ -1,4 +1,5 @@
 """Creates the web application: the API, the sign-in and the files of the client."""
+
 import secrets
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request
@@ -23,8 +24,14 @@ pages = APIRouter(include_in_schema=False)
 
 def create_app(services, settings):
     """`services` is a bootstrap.Services."""
-    app = FastAPI(title='StockAnalyst', version='1', openapi_url=None, exception_handlers=HANDLERS,
-                  responses={'default': {'model': Error}}, generate_unique_id_function=lambda route: route.name)
+    app = FastAPI(
+        title='StockAnalyst',
+        version='1',
+        openapi_url=None,
+        exception_handlers=HANDLERS,
+        responses={'default': {'model': Error}},
+        generate_unique_id_function=lambda route: route.name,
+    )
     app.state.services = services
     app.state.settings = settings
     app.state.google = google_client(settings)
@@ -36,10 +43,15 @@ def create_app(services, settings):
     app.mount('/assets', ClientFiles(directory=settings.client_folder / 'assets', check_dir=False))
 
     # The last one added is the first to see a request.
-    app.add_middleware(SessionMiddleware, session_cookie=SESSION_COOKIE, max_age=SESSION_SECONDS, same_site='lax',
-                       https_only=settings.app_url.startswith('https:'),
-                       # Without a secret nobody can sign in, so it doesn't matter that this one doesn't last.
-                       secret_key=settings.cookie_secret if settings.sign_in_configured else secrets.token_hex(32))
+    app.add_middleware(
+        SessionMiddleware,
+        session_cookie=SESSION_COOKIE,
+        max_age=SESSION_SECONDS,
+        same_site='lax',
+        https_only=settings.app_url.startswith('https:'),
+        # Without a secret nobody can sign in, so it doesn't matter that this one doesn't last.
+        secret_key=settings.cookie_secret if settings.sign_in_configured else secrets.token_hex(32),
+    )
     app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
     app.add_middleware(Guard, app_url=settings.app_url)
     return app
@@ -65,8 +77,7 @@ def unknown_operation(path: str, customer: SignedInCustomer):
 
 
 async def client(request: Request):
-    return FileResponse(request.app.state.settings.client_folder / 'index.html',
-                        headers={'Cache-Control': 'no-cache'})
+    return FileResponse(request.app.state.settings.client_folder / 'index.html', headers={'Cache-Control': 'no-cache'})
 
 
 for page in PAGES:

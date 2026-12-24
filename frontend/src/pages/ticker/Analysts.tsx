@@ -19,8 +19,11 @@ export function Analysts({symbol}: {symbol: string}) {
             <Metric label="Analysts" value={opinions || NOTHING} />
             {targets && (
               <>
-                <Metric label="Target (mean)" value={number(targets.mean)}
-                  delta={targets.upside === null ? null : `${signedPercent(targets.upside, 1)} vs price`} />
+                <Metric
+                  label="Target (mean)"
+                  value={number(targets.mean)}
+                  delta={targets.upside === null ? null : `${signedPercent(targets.upside, 1)} vs price`}
+                />
                 <Metric label="Target (low)" value={number(targets.low)} />
                 <Metric label="Target (high)" value={number(targets.high)} />
               </>

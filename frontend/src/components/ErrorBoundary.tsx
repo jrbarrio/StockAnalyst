@@ -10,7 +10,10 @@ export class ErrorBoundary extends Component<{children: ReactNode}, {failed: boo
   }
 
   override render() {
-    return this.state.failed
-      ? <Message kind="error">Something went wrong. Reload the page to try again.</Message> : this.props.children;
+    return this.state.failed ? (
+      <Message kind="error">Something went wrong. Reload the page to try again.</Message>
+    ) : (
+      this.props.children
+    );
   }
 }

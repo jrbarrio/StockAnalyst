@@ -1,4 +1,5 @@
 """What the adapters do when the database can't be reached (ARC-04), without needing one."""
+
 from contextlib import contextmanager
 from types import SimpleNamespace
 
@@ -30,14 +31,17 @@ def test_storage_unavailable_gives_the_reason_and_not_just_the_pool_timeout(monk
     assert str(raised.value) == 'database "nope" does not exist'
 
 
-@pytest.mark.parametrize('url', [
-    'postgres//ana:SEC-RET@localhost/db',      # typo in the scheme
-    'postgresql://ana:SEC%RET@localhost/db',   # the rest have an unescaped character in the password
-    'postgresql://ana:SEC RET@localhost/db',
-    'postgresql://ana:SEC@RET@localhost/db',
-    'postgresql://ana:SEC/RET@localhost/db',
-    'postgresql://ana:S@EC/RET@localhost/db',
-])
+@pytest.mark.parametrize(
+    'url',
+    [
+        'postgres//ana:SEC-RET@localhost/db',  # typo in the scheme
+        'postgresql://ana:SEC%RET@localhost/db',  # the rest have an unescaped character in the password
+        'postgresql://ana:SEC RET@localhost/db',
+        'postgresql://ana:SEC@RET@localhost/db',
+        'postgresql://ana:SEC/RET@localhost/db',
+        'postgresql://ana:S@EC/RET@localhost/db',
+    ],
+)
 def test_an_invalid_url_is_reported_without_quoting_it(url):
     with pytest.raises(StorageUnavailable) as raised:
         PostgresAdapter(TimedOutPool(url))._query('SELECT 1')

@@ -1,12 +1,19 @@
 """Price history calculations on the domain's daily price DataFrame (see models.PRICE_COLUMNS)."""
+
 from dataclasses import dataclass
 from datetime import date
 
 import pandas as pd
 
+from stockanalyst.domain.dates import timestamp
+
 PERIOD_OFFSETS = {
-    '1mo': pd.DateOffset(months=1), '3mo': pd.DateOffset(months=3), '6mo': pd.DateOffset(months=6),
-    '1y': pd.DateOffset(years=1), '2y': pd.DateOffset(years=2), '5y': pd.DateOffset(years=5),
+    '1mo': pd.DateOffset(months=1),
+    '3mo': pd.DateOffset(months=3),
+    '6mo': pd.DateOffset(months=6),
+    '1y': pd.DateOffset(years=1),
+    '2y': pd.DateOffset(years=2),
+    '5y': pd.DateOffset(years=5),
     '10y': pd.DateOffset(years=10),
 }
 PERIODS = [*PERIOD_OFFSETS, 'ytd', 'max']
@@ -17,7 +24,7 @@ WEEKLY_PERIODS = {'10y', 'max'}
 
 def slice_period(prices, period, today):
     """Rows of `prices` that fall in `period` ('1mo'...'10y', 'ytd' or 'max') counting back from `today`."""
-    today = pd.Timestamp(today).normalize()
+    today = timestamp(today).normalize()
     if period == 'max':
         return prices
     if period == 'ytd':
@@ -29,9 +36,20 @@ def slice_period(prices, period, today):
 
 def to_weekly(prices):
     """Weekly OHLCV bars starting on Mondays, like yfinance's interval='1wk'."""
-    return prices.resample('W-MON', label='left', closed='left').agg({
-        'open': 'first', 'high': 'max', 'low': 'min', 'close': 'last', 'adj_close': 'last', 'volume': 'sum',
-    }).dropna(subset=['close'])
+    return (
+        prices.resample('W-MON', label='left', closed='left')
+        .agg(
+            {
+                'open': 'first',
+                'high': 'max',
+                'low': 'min',
+                'close': 'last',
+                'adj_close': 'last',
+                'volume': 'sum',
+            }
+        )
+        .dropna(subset=['close'])
+    )
 
 
 def history_for_period(prices, period, today):
@@ -54,5 +72,10 @@ def summarize(bars):
     if bars.empty:
         return None
     first, last = float(bars['close'].iloc[0]), float(bars['close'].iloc[-1])
-    return PeriodSummary(last / first - 1 if first else None, float(bars['high'].max()), float(bars['low'].min()), last,
-                         bars.index[-1].date())
+    return PeriodSummary(
+        last / first - 1 if first else None,
+        float(bars['high'].max()),
+        float(bars['low'].min()),
+        last,
+        bars.index[-1].date(),
+    )

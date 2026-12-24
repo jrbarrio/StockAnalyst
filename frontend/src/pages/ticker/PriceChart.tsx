@@ -30,8 +30,13 @@ export function PriceChart({symbol}: {symbol: string}) {
         <Averages chosen={windows} onChange={setWindows} />
       </div>
       <Loaded query={query}>
-        {prices => (prices ? <Prices prices={prices} style={style} windows={windows} />
-          : <Message>No price history returned for this period.</Message>)}
+        {prices =>
+          prices ? (
+            <Prices prices={prices} style={style} windows={windows} />
+          ) : (
+            <Message>No price history returned for this period.</Message>
+          )
+        }
       </Loaded>
     </>
   );
@@ -44,8 +49,11 @@ function Averages({chosen, onChange}: {chosen: number[]; onChange: (windows: num
       <div className="tags">
         {WINDOWS.map(window => (
           <label key={window}>
-            <input type="checkbox" checked={chosen.includes(window)}
-              onChange={({target}) => onChange(target.checked ? [...chosen, window] : chosen.filter(w => w !== window))} />
+            <input
+              type="checkbox"
+              checked={chosen.includes(window)}
+              onChange={({target}) => onChange(target.checked ? [...chosen, window] : chosen.filter(w => w !== window))}
+            />
             <span>SMA {window}</span>
           </label>
         ))}
@@ -66,15 +74,21 @@ function Prices({prices, style, windows}: {prices: Schemas['Prices']; style: str
         <Metric label="Low" value={number(summary.low)} />
         <Metric label="Last close" value={number(summary.last)} help={summary.last_date} />
       </Metrics>
-      <Section title="Price table"><PriceTable prices={prices} /></Section>
+      <Section title="Price table">
+        <PriceTable prices={prices} />
+      </Section>
     </>
   );
 }
 
 function PriceTable({prices}: {prices: Schemas['Prices']}) {
   const {open, high, low, close, adj_close: adjusted, volume} = prices;
-  const rows = prices.dates.map((date, i) => [
-    date, ...[open, high, low, close, adjusted].map(values => number(values[i], 4)), number(volume[i], 0),
-  ]).reverse();
+  const rows = prices.dates
+    .map((date, i) => [
+      date,
+      ...[open, high, low, close, adjusted].map(values => number(values[i], 4)),
+      number(volume[i], 0),
+    ])
+    .reverse();
   return <DataTable headers={['Date', 'Open', 'High', 'Low', 'Close', 'Adj Close', 'Volume']} rows={rows} />;
 }

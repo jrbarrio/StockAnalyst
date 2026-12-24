@@ -23,9 +23,16 @@ export function Transactions() {
 }
 
 function History({transactions}: {transactions: Transaction[]}) {
-  const remove = useChange((id: number) => request(
-    'delete', '/api/transactions/{transaction_id}', {path: {transaction_id: id}}));
-  if (!transactions.length) return <><h4>Transaction history (0)</h4><p>No transactions yet.</p></>;
+  const remove = useChange((id: number) =>
+    request('delete', '/api/transactions/{transaction_id}', {path: {transaction_id: id}}),
+  );
+  if (!transactions.length)
+    return (
+      <>
+        <h4>Transaction history (0)</h4>
+        <p>No transactions yet.</p>
+      </>
+    );
   return (
     <>
       <h4>Transaction history ({transactions.length})</h4>
@@ -34,7 +41,11 @@ function History({transactions}: {transactions: Transaction[]}) {
         <table className="list">
           <thead>
             <tr>
-              {['Date', 'Ticker', 'Type', 'Shares', 'Price', 'Amount', ''].map(name => <th key={name} scope="col">{name}</th>)}
+              {['Date', 'Ticker', 'Type', 'Shares', 'Price', 'Amount', ''].map(name => (
+                <th key={name} scope="col">
+                  {name}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -43,14 +54,23 @@ function History({transactions}: {transactions: Transaction[]}) {
               return (
                 <tr key={id ?? `${symbol} ${date}`}>
                   <td>{date}</td>
-                  <td><strong>{symbol}</strong></td>
-                  <td><Type transaction={transaction} /></td>
+                  <td>
+                    <strong>{symbol}</strong>
+                  </td>
+                  <td>
+                    <Type transaction={transaction} />
+                  </td>
                   <td>{type === 'split' ? signedGeneral(shares) : general(shares)}</td>
                   <td>{number(price, 4)}</td>
                   <td>{amount === null ? NOTHING : number(amount)}</td>
                   <td>
                     {id !== null && (
-                      <button type="button" className="button" disabled={remove.isPending} onClick={() => remove.mutate(id)}>
+                      <button
+                        type="button"
+                        className="button"
+                        disabled={remove.isPending}
+                        onClick={() => remove.mutate(id)}
+                      >
                         Delete
                       </button>
                     )}
@@ -62,14 +82,15 @@ function History({transactions}: {transactions: Transaction[]}) {
         </table>
       </div>
       <p className="caption">
-        Prices and amounts are in each ticker's currency, as recorded. <strong>Scrip</strong>: shares received as a scrip
-        dividend, recorded with the Scrip dividend type, or the purchase of the same stock worth closest to a dividend, around
-        its ex-dividend date, if that dividend is marked as scrip in the Dividend history of My portfolio (change it there to
-        Cash to make it a normal purchase). They count as free shares: their amount is not money invested and adds no cost. To
-        correct a transaction, delete it and record it again. <strong>Company equity</strong>: shares bought through a company
-        equity plan; they count as a normal purchase at the price recorded. <strong>Split</strong>: shares a stock split added
-        to (or a reverse split removed from) the shares you held the day before, rounded down to whole shares; they come from
-        the split itself, cost nothing and can't be deleted.
+        Prices and amounts are in each ticker's currency, as recorded. <strong>Scrip</strong>: shares received as a
+        scrip dividend, recorded with the Scrip dividend type, or the purchase of the same stock worth closest to a
+        dividend, around its ex-dividend date, if that dividend is marked as scrip in the Dividend history of My
+        portfolio (change it there to Cash to make it a normal purchase). They count as free shares: their amount is not
+        money invested and adds no cost. To correct a transaction, delete it and record it again.{' '}
+        <strong>Company equity</strong>: shares bought through a company equity plan; they count as a normal purchase at
+        the price recorded. <strong>Split</strong>: shares a stock split added to (or a reverse split removed from) the
+        shares you held the day before, rounded down to whole shares; they come from the split itself, cost nothing and
+        can't be deleted.
       </p>
     </>
   );
@@ -85,7 +106,12 @@ const TYPES = {
 
 function Type({transaction: {type, shares, split_ratio: ratio}}: {transaction: Transaction}) {
   const {label, color, help}: {label: string; color: string; help?: string} = TYPES[type];
-  const explanation = ratio === null ? help
-    : `Stock split ${splitRatio(ratio)}: shares ${shares > 0 ? 'added' : 'removed'} at no cost`;
-  return <span className={`with-help ${color}`}>{label}{explanation && <Help>{explanation}</Help>}</span>;
+  const explanation =
+    ratio === null ? help : `Stock split ${splitRatio(ratio)}: shares ${shares > 0 ? 'added' : 'removed'} at no cost`;
+  return (
+    <span className={`with-help ${color}`}>
+      {label}
+      {explanation && <Help>{explanation}</Help>}
+    </span>
+  );
 }

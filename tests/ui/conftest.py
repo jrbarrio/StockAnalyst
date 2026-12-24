@@ -1,4 +1,5 @@
 """Fixtures of the UI tests, and the summary of the spec rules they check."""
+
 import re
 from collections import defaultdict
 from urllib.parse import urlparse
@@ -28,8 +29,9 @@ def start_app(identity_provider, tmp_path_factory):
     servers = []
 
     def start(client_id=CLIENT_ID, in_memory=True, **environment):
-        server = AppServer(tmp_path_factory.mktemp('app'), client_id, identity_provider.metadata_url, in_memory,
-                           **environment)
+        server = AppServer(
+            tmp_path_factory.mktemp('app'), client_id, identity_provider.metadata_url, in_memory, **environment
+        )
         servers.append(server)
         return server
 
@@ -45,7 +47,13 @@ def in_memory_app(start_app):
 
 @pytest.fixture(scope='session')
 def browser_context_args(browser_context_args):
-    return {**browser_context_args, 'viewport': VIEWPORT, 'color_scheme': 'light', 'locale': 'en-GB', 'timezone_id': 'UTC'}
+    return {
+        **browser_context_args,
+        'viewport': VIEWPORT,
+        'color_scheme': 'light',
+        'locale': 'en-GB',
+        'timezone_id': 'UTC',
+    }
 
 
 @pytest.fixture(autouse=True)
@@ -63,15 +71,21 @@ def visit(page):
         app = AppPage(page, server.url, SCREENSHOTS)
         app.open()
         return app
+
     return open_app
 
 
 @pytest.fixture
 def sign_in(visit, in_memory_app, identity_provider):
     """Signs in a new customer with the data of a scenario (see market.SCENARIOS)."""
+
     def signed_in(scenario, path='/', server=None, **claims):
-        identity_provider.user = {'sub': f'{scenario}:{uuid4().hex}', 'email': f'{scenario}@example.com',
-                                  'name': f'{scenario.title()} Example', **claims}
+        identity_provider.user = {
+            'sub': f'{scenario}:{uuid4().hex}',
+            'email': f'{scenario}@example.com',
+            'name': f'{scenario.title()} Example',
+            **claims,
+        }
         app = visit(server or in_memory_app)
         app.page.get_by_role('button', name='Sign in with Google').click()
         expect(app.sidebar.get_by_role('button', name='Log out')).to_be_visible(timeout=20_000)
@@ -79,6 +93,7 @@ def sign_in(visit, in_memory_app, identity_provider):
         if path != '/':
             app.open(path)
         return app
+
     return signed_in
 
 
@@ -94,11 +109,15 @@ def no_unexpected_errors(page):
 # Spec rules: each test names those it checks with @pytest.mark.spec('TX-03').
 # ---------------------------------------------------------------------------
 
+
 def spec_rules():
     """{rule id: document} for every rule in docs/spec."""
     folder = PROJECT / 'docs' / 'spec'
-    return {rule: str(path.relative_to(folder)) for path in sorted(folder.rglob('*.md'))
-            for rule in RULE.findall(path.read_text())}
+    return {
+        rule: str(path.relative_to(folder))
+        for path in sorted(folder.rglob('*.md'))
+        for rule in RULE.findall(path.read_text())
+    }
 
 
 def pytest_configure(config):

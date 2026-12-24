@@ -1,4 +1,5 @@
 """docs/spec/accounts/sign-in-and-profile.md"""
+
 from uuid import uuid4
 
 import pytest

@@ -6,6 +6,7 @@ Tabular data stays in pandas:
 - financial statements: DataFrame with line items as rows and period-end dates (datetime.date) as columns,
   most recent first
 """
+
 from dataclasses import dataclass, field, fields
 from datetime import date, datetime
 from enum import StrEnum
@@ -30,6 +31,7 @@ class Frequency(StrEnum):
 # Company information, grouped by topic. Every field is optional because the
 # provider only returns what applies (crypto has no valuation ratios, etc.).
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True)
 class Section:
@@ -115,6 +117,7 @@ class Valuation(Section):
 @dataclass(frozen=True)
 class Profitability(Section):
     """Fractions, 0.12 = 12%."""
+
     profit_margins: float | None = None
     operating_margins: float | None = None
     return_on_assets: float | None = None
@@ -134,13 +137,14 @@ class BalanceSheet(Section):
 @dataclass(frozen=True)
 class DividendStats(Section):
     """Yields are already percentages (4.35 = 4.35%); payout ratio is a fraction."""
+
     dividend_rate: float | None = None
     dividend_yield: float | None = None
     five_year_avg_dividend_yield: float | None = None
     payout_ratio: float | None = None
-    ex_dividend_date: date | None = None       # latest announced ex-dividend date (may be past or upcoming)
-    dividend_date: date | None = None          # payment date of that dividend, when announced
-    last_dividend_value: float | None = None   # per share, of the dividend on last_dividend_date
+    ex_dividend_date: date | None = None  # latest announced ex-dividend date (may be past or upcoming)
+    dividend_date: date | None = None  # payment date of that dividend, when announced
+    last_dividend_value: float | None = None  # per share, of the dividend on last_dividend_date
     last_dividend_date: date | None = None
 
 
@@ -177,6 +181,7 @@ def section_types():
 # ---------------------------------------------------------------------------
 # Analysts, holders and news
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True)
 class RecommendationTrend:
@@ -229,6 +234,7 @@ class NewsArticle:
 # ---------------------------------------------------------------------------
 # Everything the provider returns for one ticker
 # ---------------------------------------------------------------------------
+
 
 @dataclass
 class TickerSnapshot:

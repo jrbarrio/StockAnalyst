@@ -1,4 +1,5 @@
 """Runs the app in a process of its own, away from the project's secrets."""
+
 import os
 import socket
 import subprocess
@@ -10,7 +11,7 @@ from pathlib import Path
 PROJECT = Path(__file__).parents[2]
 STARTUP_SECONDS = 60
 
-SECRETS = '''
+SECRETS = """
 [auth]
 cookie_secret = "only-for-the-ui-tests-0123456789"
 
@@ -18,7 +19,7 @@ cookie_secret = "only-for-the-ui-tests-0123456789"
 client_id = "{client_id}"
 client_secret = "not-a-secret"
 server_metadata_url = "{metadata_url}"
-'''
+"""
 
 
 def free_port():
@@ -40,9 +41,20 @@ class AppServer:
         script = PROJECT / ('tests/ui/app_entry.py' if in_memory else 'app.py')
         with self.log.open('w') as log:
             self.process = subprocess.Popen(
-                [sys.executable, str(script)], cwd=folder, stdout=log, stderr=subprocess.STDOUT,
-                env={**os.environ, 'PYTHONPATH': str(PROJECT), 'HOME': str(folder), 'TZ': 'UTC', 'APP_URL': self.url,
-                     'SECRETS_FILE': str(secrets), **environment})
+                [sys.executable, str(script)],
+                cwd=folder,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                env={
+                    **os.environ,
+                    'PYTHONPATH': str(PROJECT),
+                    'HOME': str(folder),
+                    'TZ': 'UTC',
+                    'APP_URL': self.url,
+                    'SECRETS_FILE': str(secrets),
+                    **environment,
+                },
+            )
         self._wait_until_ready()
 
     def _wait_until_ready(self):

@@ -1,4 +1,5 @@
 """What the API needs to know to run: its own address, and the Google client in the secrets file."""
+
 import os
 import tomllib
 from dataclasses import dataclass

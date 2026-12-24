@@ -12,7 +12,11 @@ import {big} from '../../format';
 import {useRemembered} from '../../remembered';
 
 type Statement = Schemas['Statement'];
-const STATEMENTS = {'Income statement': 'income_stmt', 'Balance sheet': 'balance_sheet', 'Cash flow': 'cashflow'} as const;
+const STATEMENTS = {
+  'Income statement': 'income_stmt',
+  'Balance sheet': 'balance_sheet',
+  'Cash flow': 'cashflow',
+} as const;
 const FREQUENCIES = {Annual: 'annual', Quarterly: 'quarterly'} as const;
 
 export function Financials({symbol}: {symbol: string}) {
@@ -23,14 +27,27 @@ export function Financials({symbol}: {symbol: string}) {
   return (
     <>
       <div className="row">
-        <Choice label="Statement" options={Object.keys(STATEMENTS) as (keyof typeof STATEMENTS)[]} value={label}
-          onChange={setLabel} />
-        <Choice label="Frequency" options={Object.keys(FREQUENCIES) as (keyof typeof FREQUENCIES)[]} value={frequency}
-          onChange={setFrequency} />
+        <Choice
+          label="Statement"
+          options={Object.keys(STATEMENTS) as (keyof typeof STATEMENTS)[]}
+          value={label}
+          onChange={setLabel}
+        />
+        <Choice
+          label="Frequency"
+          options={Object.keys(FREQUENCIES) as (keyof typeof FREQUENCIES)[]}
+          value={frequency}
+          onChange={setFrequency}
+        />
       </div>
       <Loaded query={query}>
-        {data => (data.lines.length ? <StatementTable data={data} statement={statement} />
-          : <Message>No data returned for this statement.</Message>)}
+        {data =>
+          data.lines.length ? (
+            <StatementTable data={data} statement={statement} />
+          ) : (
+            <Message>No data returned for this statement.</Message>
+          )
+        }
       </Loaded>
     </>
   );
@@ -41,7 +58,10 @@ function StatementTable({data, statement}: {data: Schemas['FinancialStatement'];
   return (
     <>
       {figure && <Chart {...figure} />}
-      <DataTable headers={['', ...data.periods]} rows={data.lines.map(({name, values}) => [name, ...values.map(big)])} />
+      <DataTable
+        headers={['', ...data.periods]}
+        rows={data.lines.map(({name, values}) => [name, ...values.map(big)])}
+      />
     </>
   );
 }

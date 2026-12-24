@@ -42,14 +42,14 @@ frontend-dev: frontend/node_modules/.package-lock.json
 
 api-types: frontend/node_modules/.package-lock.json
 	uv run python -m stockanalyst.adapters.api.describe > frontend/openapi.json
-	cd frontend && npx openapi-typescript openapi.json -o src/api/schema.d.ts
+	cd frontend && npx openapi-typescript openapi.json -o src/api/schema.d.ts && npx prettier --write openapi.json src/api/schema.d.ts
 
 load:
 	uv run python update_db.py $(TICKERS)
 
 test: frontend/node_modules/.package-lock.json
-	uv run pytest
-	cd frontend && npm test
+	cd frontend && npm run typecheck
+	npm test
 
 test-ui: frontend/dist/index.html
 	uv run pytest tests/ui -n 6

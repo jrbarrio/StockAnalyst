@@ -1,4 +1,5 @@
 """What applies to every request and response, whatever answers it."""
+
 import logging
 from urllib.parse import urlsplit
 
@@ -10,8 +11,10 @@ log = logging.getLogger(__name__)
 
 READING = {'GET', 'HEAD', 'OPTIONS'}
 # Plotly and React set styles in the elements.
-CONTENT_POLICY = ("default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; "
-                  "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+CONTENT_POLICY = (
+    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; "
+    "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+)
 
 
 class Guard:

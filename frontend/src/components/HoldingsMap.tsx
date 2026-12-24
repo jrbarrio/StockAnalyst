@@ -23,27 +23,40 @@ export function HoldingsMap({tiles, onOpen}: {tiles: Tile[]; onOpen: (symbol: st
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(map.current!);
-    void document.fonts.ready.then(() => setFontReady(true));  // what fits depends on the font
+    void document.fonts.ready.then(() => setFontReady(true)); // what fits depends on the font
     return () => observer.disconnect();
   }, []);
   useLayoutEffect(() => map.current!.querySelectorAll('button').forEach(fitLines));
 
   return (
     <div ref={map} className="holdings-map">
-      {size.width > 0 && treemap(tiles, size.width + GAP, size.height + GAP).map(({tile, x, y, width, height}) => {
-        const summary = `${tile.symbol}: ${tile.name}, ${tile.change}, ${tile.value}`;
-        return (
-          <button key={tile.symbol} type="button" data-symbol={tile.symbol} title={summary} aria-label={`Open ${summary}`}
-            className={width < 110 || height < 70 ? 'tiny' : width < 230 || height < 150 ? 'small' : ''}
-            style={{left: x, top: y, width: Math.max(width - GAP, 1), height: Math.max(height - GAP, 1), background: tile.color}}
-            onClick={() => onOpen(tile.symbol)}>
-            <span className="symbol">{tile.symbol}</span>
-            <span className="name">{tile.name}</span>
-            <span className="change">{tile.change}</span>
-            <span className="value">{tile.value}</span>
-          </button>
-        );
-      })}
+      {size.width > 0 &&
+        treemap(tiles, size.width + GAP, size.height + GAP).map(({tile, x, y, width, height}) => {
+          const summary = `${tile.symbol}: ${tile.name}, ${tile.change}, ${tile.value}`;
+          return (
+            <button
+              key={tile.symbol}
+              type="button"
+              data-symbol={tile.symbol}
+              title={summary}
+              aria-label={`Open ${summary}`}
+              className={width < 110 || height < 70 ? 'tiny' : width < 230 || height < 150 ? 'small' : ''}
+              style={{
+                left: x,
+                top: y,
+                width: Math.max(width - GAP, 1),
+                height: Math.max(height - GAP, 1),
+                background: tile.color,
+              }}
+              onClick={() => onOpen(tile.symbol)}
+            >
+              <span className="symbol">{tile.symbol}</span>
+              <span className="name">{tile.name}</span>
+              <span className="change">{tile.change}</span>
+              <span className="value">{tile.value}</span>
+            </button>
+          );
+        })}
     </div>
   );
 }
@@ -51,7 +64,9 @@ export function HoldingsMap({tiles, onOpen}: {tiles: Tile[]; onOpen: (symbol: st
 /** Leave only the lines that fit whole, the most important first; without its symbol, a tile's figures mean nothing. */
 function fitLines(tile: HTMLButtonElement) {
   const lines = ['symbol', 'change', 'name', 'value'].map(name => tile.querySelector<HTMLElement>(`.${name}`)!);
-  lines.forEach(line => { line.hidden = true; });
+  lines.forEach(line => {
+    line.hidden = true;
+  });
   for (const line of lines) {
     line.hidden = false;
     // a line is as wide as the tile without its margins, which the tile's own scrollWidth doesn't discount

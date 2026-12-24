@@ -14,7 +14,10 @@ export function Choice<T extends string>({label, options, value, onChange, help}
   const name = useId();
   return (
     <div className="field">
-      <div className="field-label"><span>{label}</span>{help && <Help>{help}</Help>}</div>
+      <div className="field-label">
+        <span>{label}</span>
+        {help && <Help>{help}</Help>}
+      </div>
       <div className="choice" role="radiogroup" aria-label={label}>
         {options.map(option => (
           <label key={option}>

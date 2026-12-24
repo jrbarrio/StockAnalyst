@@ -62,17 +62,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "enum": [
-                "1mo",
-                "3mo",
-                "6mo",
-                "ytd",
-                "1y",
-                "2y",
-                "5y",
-                "10y",
-                "max"
-              ],
+              "enum": ["1mo", "3mo", "6mo", "ytd", "1y", "2y", "5y", "10y", "max"],
               "type": "string",
               "default": "1y",
               "title": "Period"
@@ -419,10 +409,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "enum": [
-                "month",
-                "year"
-              ],
+              "enum": ["month", "year"],
               "type": "string",
               "default": "month",
               "title": "Group By"
@@ -718,17 +705,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "enum": [
-                "1mo",
-                "3mo",
-                "6mo",
-                "ytd",
-                "1y",
-                "2y",
-                "5y",
-                "10y",
-                "max"
-              ],
+              "enum": ["1mo", "3mo", "6mo", "ytd", "1y", "2y", "5y", "10y", "max"],
               "type": "string",
               "default": "1y",
               "title": "Period"
@@ -867,17 +844,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "enum": [
-                "1mo",
-                "3mo",
-                "6mo",
-                "ytd",
-                "1y",
-                "2y",
-                "5y",
-                "10y",
-                "max"
-              ],
+              "enum": ["1mo", "3mo", "6mo", "ytd", "1y", "2y", "5y", "10y", "max"],
               "type": "string",
               "default": "1y",
               "title": "Period"
@@ -1320,14 +1287,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "id",
-          "display_name",
-          "name",
-          "email",
-          "created_at",
-          "last_login_at"
-        ],
+        "required": ["id", "display_name", "name", "email", "created_at", "last_login_at"],
         "title": "Account"
       },
       "AddedTicker": {
@@ -1338,9 +1298,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "symbol"
-        ],
+        "required": ["symbol"],
         "title": "AddedTicker"
       },
       "Alert": {
@@ -1373,13 +1331,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "symbol",
-          "name",
-          "owned",
-          "entry_signal",
-          "screen"
-        ],
+        "required": ["symbol", "name", "owned", "entry_signal", "screen"],
         "title": "Alert"
       },
       "AlertTotals": {
@@ -1398,11 +1350,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "all_met",
-          "entry_signals",
-          "checked"
-        ],
+        "required": ["all_met", "entry_signals", "checked"],
         "title": "AlertTotals"
       },
       "Alerts": {
@@ -1419,10 +1367,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "alerts",
-          "totals"
-        ],
+        "required": ["alerts", "totals"],
         "title": "Alerts"
       },
       "Analysts": {
@@ -1468,12 +1413,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "consensus",
-          "opinions",
-          "targets",
-          "trends"
-        ],
+        "required": ["consensus", "opinions", "targets", "trends"],
         "title": "Analysts"
       },
       "AtAGlance": {
@@ -1592,10 +1532,7 @@
           },
           "group": {
             "type": "string",
-            "enum": [
-              "fundamental",
-              "timing"
-            ],
+            "enum": ["fundamental", "timing"],
             "title": "Group"
           },
           "met": {
@@ -1615,12 +1552,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "name",
-          "group",
-          "met",
-          "detail"
-        ],
+        "required": ["name", "group", "met", "detail"],
         "title": "Criterion"
       },
       "DatedValue": {
@@ -1636,10 +1568,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "date",
-          "value"
-        ],
+        "required": ["date", "value"],
         "title": "DatedValue"
       },
       "DividendFigures": {
@@ -1669,12 +1598,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "collected",
-          "last_year",
-          "dividend_yield",
-          "as_shares"
-        ],
+        "required": ["collected", "last_year", "dividend_yield", "as_shares"],
         "title": "DividendFigures"
       },
       "DividendPayment": {
@@ -1706,10 +1630,7 @@
           },
           "kind": {
             "type": "string",
-            "enum": [
-              "cash",
-              "scrip"
-            ],
+            "enum": ["cash", "scrip"],
             "title": "Kind"
           },
           "recorded": {
@@ -1718,16 +1639,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "symbol",
-          "name",
-          "ex_date",
-          "shares",
-          "per_share",
-          "amount",
-          "kind",
-          "recorded"
-        ],
+        "required": ["symbol", "name", "ex_date", "shares", "per_share", "amount", "kind", "recorded"],
         "title": "DividendPayment"
       },
       "Dividends": {
@@ -1758,13 +1670,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "base_currency",
-          "figures",
-          "by_year",
-          "payments",
-          "totals"
-        ],
+        "required": ["base_currency", "figures", "by_year", "payments", "totals"],
         "title": "Dividends"
       },
       "Error": {
@@ -1792,10 +1698,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "code",
-          "message"
-        ],
+        "required": ["code", "message"],
         "title": "Error"
       },
       "ExpectedPayment": {
@@ -1823,13 +1726,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "symbol",
-          "ex_date",
-          "shares",
-          "per_share",
-          "amount"
-        ],
+        "required": ["symbol", "ex_date", "shares", "per_share", "amount"],
         "title": "ExpectedPayment"
       },
       "FinancialStatement": {
@@ -1851,10 +1748,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "periods",
-          "lines"
-        ],
+        "required": ["periods", "lines"],
         "title": "FinancialStatement"
       },
       "FollowedTicker": {
@@ -1895,21 +1789,12 @@
           }
         },
         "type": "object",
-        "required": [
-          "symbol",
-          "name",
-          "owned",
-          "change",
-          "transactions"
-        ],
+        "required": ["symbol", "name", "owned", "change", "transactions"],
         "title": "FollowedTicker"
       },
       "Frequency": {
         "type": "string",
-        "enum": [
-          "annual",
-          "quarterly"
-        ],
+        "enum": ["annual", "quarterly"],
         "title": "Frequency"
       },
       "Growth": {
@@ -2009,10 +1894,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "major",
-          "institutional"
-        ],
+        "required": ["major", "institutional"],
         "title": "Holders"
       },
       "Holding": {
@@ -2301,18 +2183,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "dates",
-          "close",
-          "ema12",
-          "ema26",
-          "sma50",
-          "sma200",
-          "bb_upper",
-          "bb_lower",
-          "rsi",
-          "adx"
-        ],
+        "required": ["dates", "close", "ema12", "ema26", "sma50", "sma200", "bb_upper", "bb_lower", "rsi", "adx"],
         "title": "Indicators"
       },
       "InstitutionalHolder": {
@@ -2379,14 +2250,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "holder",
-          "date_reported",
-          "pct_held",
-          "shares",
-          "value",
-          "pct_change"
-        ],
+        "required": ["holder", "date_reported", "pct_held", "shares", "value", "pct_change"],
         "title": "InstitutionalHolder"
       },
       "KeyFigures": {
@@ -2584,10 +2448,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "name",
-          "value"
-        ],
+        "required": ["name", "value"],
         "title": "MajorHolder"
       },
       "MovingAverage": {
@@ -2612,10 +2473,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "window",
-          "values"
-        ],
+        "required": ["window", "values"],
         "title": "MovingAverage"
       },
       "MovingAverages": {
@@ -2637,10 +2495,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "dates",
-          "lines"
-        ],
+        "required": ["dates", "lines"],
         "title": "MovingAverages"
       },
       "NewTicker": {
@@ -2653,9 +2508,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "symbol"
-        ],
+        "required": ["symbol"],
         "title": "NewTicker"
       },
       "NewTransaction": {
@@ -2668,12 +2521,7 @@
           },
           "type": {
             "type": "string",
-            "enum": [
-              "buy",
-              "company_equity",
-              "scrip",
-              "sell"
-            ],
+            "enum": ["buy", "company_equity", "scrip", "sell"],
             "title": "Type"
           },
           "date": {
@@ -2709,11 +2557,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "symbol",
-          "type",
-          "date"
-        ],
+        "required": ["symbol", "type", "date"],
         "title": "NewTransaction"
       },
       "NewsArticle": {
@@ -2762,13 +2606,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "id",
-          "title",
-          "url",
-          "provider",
-          "published_at"
-        ],
+        "required": ["id", "title", "url", "provider", "published_at"],
         "title": "NewsArticle"
       },
       "NextDividend": {
@@ -2814,12 +2652,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "per_share",
-          "ex_date",
-          "pay_date",
-          "estimated"
-        ],
+        "required": ["per_share", "ex_date", "pay_date", "estimated"],
         "title": "NextDividend"
       },
       "PaymentTotals": {
@@ -2853,13 +2686,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "symbol",
-          "payments",
-          "cash",
-          "scrip",
-          "suggested"
-        ],
+        "required": ["symbol", "payments", "cash", "scrip", "suggested"],
         "title": "PaymentTotals"
       },
       "PeriodSummary": {
@@ -2915,30 +2742,14 @@
           }
         },
         "type": "object",
-        "required": [
-          "change",
-          "high",
-          "low",
-          "last",
-          "last_date"
-        ],
+        "required": ["change", "high", "low", "last", "last_date"],
         "title": "PeriodSummary"
       },
       "Portfolio": {
         "properties": {
           "period": {
             "type": "string",
-            "enum": [
-              "1mo",
-              "3mo",
-              "6mo",
-              "ytd",
-              "1y",
-              "2y",
-              "5y",
-              "10y",
-              "max"
-            ],
+            "enum": ["1mo", "3mo", "6mo", "ytd", "1y", "2y", "5y", "10y", "max"],
             "title": "Period"
           },
           "base_currency": {
@@ -2996,16 +2807,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "period",
-          "base_currency",
-          "as_of",
-          "waiting_for",
-          "figures",
-          "growth",
-          "holdings",
-          "chart"
-        ],
+        "required": ["period", "base_currency", "as_of", "waiting_for", "figures", "growth", "holdings", "chart"],
         "title": "Portfolio"
       },
       "PortfolioFigures": {
@@ -3174,12 +2976,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "mean",
-          "low",
-          "high",
-          "upside"
-        ],
+        "required": ["mean", "low", "high", "upside"],
         "title": "PriceTargets"
       },
       "Prices": {
@@ -3284,17 +3081,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "dates",
-          "open",
-          "high",
-          "low",
-          "close",
-          "adj_close",
-          "volume",
-          "averages",
-          "summary"
-        ],
+        "required": ["dates", "open", "high", "low", "close", "adj_close", "volume", "averages", "summary"],
         "title": "Prices"
       },
       "Profile": {
@@ -3431,10 +3218,7 @@
           },
           "group_by": {
             "type": "string",
-            "enum": [
-              "month",
-              "year"
-            ],
+            "enum": ["month", "year"],
             "title": "Group By"
           },
           "periods": {
@@ -3480,17 +3264,12 @@
         "properties": {
           "kind": {
             "type": "string",
-            "enum": [
-              "cash",
-              "scrip"
-            ],
+            "enum": ["cash", "scrip"],
             "title": "Kind"
           }
         },
         "type": "object",
-        "required": [
-          "kind"
-        ],
+        "required": ["kind"],
         "title": "ReceivedAs"
       },
       "RecommendationTrend": {
@@ -3525,15 +3304,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "period",
-          "months_ago",
-          "strong_buy",
-          "buy",
-          "hold",
-          "sell",
-          "strong_sell"
-        ],
+        "required": ["period", "months_ago", "strong_buy", "buy", "hold", "sell", "strong_sell"],
         "title": "RecommendationTrend"
       },
       "RecordedTransaction": {
@@ -3544,12 +3315,7 @@
           },
           "type": {
             "type": "string",
-            "enum": [
-              "buy",
-              "company_equity",
-              "scrip",
-              "sell"
-            ],
+            "enum": ["buy", "company_equity", "scrip", "sell"],
             "title": "Type"
           },
           "date": {
@@ -3567,13 +3333,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "symbol",
-          "type",
-          "date",
-          "shares",
-          "price"
-        ],
+        "required": ["symbol", "type", "date", "shares", "price"],
         "title": "RecordedTransaction"
       },
       "Risk": {
@@ -3646,25 +3406,14 @@
           }
         },
         "type": "object",
-        "required": [
-          "annual_return",
-          "volatility",
-          "sharpe",
-          "sortino",
-          "max_drawdown",
-          "avg_drawdown_days"
-        ],
+        "required": ["annual_return", "volatility", "sharpe", "sortino", "max_drawdown", "avg_drawdown_days"],
         "title": "Risk"
       },
       "Screen": {
         "properties": {
           "verdict": {
             "type": "string",
-            "enum": [
-              "all criteria met",
-              "fundamentals met, timing signals pending",
-              "fundamentals not met"
-            ],
+            "enum": ["all criteria met", "fundamentals met, timing signals pending", "fundamentals not met"],
             "title": "Verdict"
           },
           "criteria": {
@@ -3696,15 +3445,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "verdict",
-          "criteria",
-          "fundamentals_met",
-          "fundamentals",
-          "timing_met",
-          "timing",
-          "min_timing"
-        ],
+        "required": ["verdict", "criteria", "fundamentals_met", "fundamentals", "timing_met", "timing", "min_timing"],
         "title": "Screen"
       },
       "SessionState": {
@@ -3725,10 +3466,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "sign_in_configured",
-          "customer"
-        ],
+        "required": ["sign_in_configured", "customer"],
         "title": "SessionState"
       },
       "Signals": {
@@ -3921,11 +3659,7 @@
       },
       "Statement": {
         "type": "string",
-        "enum": [
-          "income_stmt",
-          "balance_sheet",
-          "cashflow"
-        ],
+        "enum": ["income_stmt", "balance_sheet", "cashflow"],
         "title": "Statement"
       },
       "StatementLine": {
@@ -3950,10 +3684,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "name",
-          "values"
-        ],
+        "required": ["name", "values"],
         "title": "StatementLine"
       },
       "Statistics": {
@@ -4160,10 +3891,7 @@
           },
           "kind": {
             "type": "string",
-            "enum": [
-              "cash",
-              "scrip"
-            ],
+            "enum": ["cash", "scrip"],
             "title": "Kind"
           },
           "amounts": {
@@ -4175,13 +3903,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "symbol",
-          "name",
-          "position",
-          "kind",
-          "amounts"
-        ],
+        "required": ["symbol", "name", "position", "kind", "amounts"],
         "title": "StockDividends"
       },
       "StockForecast": {
@@ -4207,12 +3929,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "symbol",
-          "name",
-          "position",
-          "amounts"
-        ],
+        "required": ["symbol", "name", "position", "amounts"],
         "title": "StockForecast"
       },
       "StockSeries": {
@@ -4245,12 +3962,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "symbol",
-          "name",
-          "position",
-          "values"
-        ],
+        "required": ["symbol", "name", "position", "values"],
         "title": "StockSeries"
       },
       "Technical": {
@@ -4306,14 +4018,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "signals",
-          "risk",
-          "summary",
-          "key_risk",
-          "catalyst",
-          "screen"
-        ],
+        "required": ["signals", "risk", "summary", "key_risk", "catalyst", "screen"],
         "title": "Technical"
       },
       "Ticker": {
@@ -4351,12 +4056,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "symbol",
-          "loaded_at",
-          "price_date",
-          "details"
-        ],
+        "required": ["symbol", "loaded_at", "price_date", "details"],
         "title": "Ticker"
       },
       "TickerDetails": {
@@ -4401,15 +4101,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "name",
-          "exchange",
-          "currency",
-          "figures",
-          "glance",
-          "profile",
-          "statistics"
-        ],
+        "required": ["name", "exchange", "currency", "figures", "glance", "profile", "statistics"],
         "title": "TickerDetails"
       },
       "TickerDividends": {
@@ -4544,13 +4236,7 @@
           },
           "type": {
             "type": "string",
-            "enum": [
-              "buy",
-              "company_equity",
-              "scrip",
-              "sell",
-              "split"
-            ],
+            "enum": ["buy", "company_equity", "scrip", "sell", "split"],
             "title": "Type"
           },
           "date": {
@@ -4597,16 +4283,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "id",
-          "symbol",
-          "type",
-          "date",
-          "shares",
-          "price",
-          "amount",
-          "split_ratio"
-        ],
+        "required": ["id", "symbol", "type", "date", "shares", "price", "amount", "split_ratio"],
         "title": "Transaction"
       },
       "ValueChart": {
@@ -4697,10 +4374,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "year",
-          "per_share"
-        ],
+        "required": ["year", "per_share"],
         "title": "YearlyDividend"
       },
       "YearlyDividends": {
@@ -4742,13 +4416,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "years",
-          "by_stock",
-          "cash",
-          "scrip",
-          "total"
-        ],
+        "required": ["years", "by_stock", "cash", "scrip", "total"],
         "title": "YearlyDividends"
       }
     }

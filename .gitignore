@@ -18,3 +18,7 @@ test-results/
 # Web client
 frontend/node_modules/
 frontend/dist/
+
+# Test coverage
+.coverage
+frontend/coverage/

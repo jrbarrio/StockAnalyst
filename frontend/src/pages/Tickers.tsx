@@ -20,8 +20,9 @@ export function Tickers() {
 function Followed({tickers}: {tickers: Ticker[]}) {
   const [parameters] = useSearchParams();
   const navigate = useNavigate();
-  const remove = useChange(({symbol, transactions}: Ticker) => request(
-    'delete', '/api/watchlist/{symbol}', {path: {symbol}, query: {transactions}}));
+  const remove = useChange(({symbol, transactions}: Ticker) =>
+    request('delete', '/api/watchlist/{symbol}', {path: {symbol}, query: {transactions}}),
+  );
   const asked = parameters.get('symbol');
   const first = tickers.find(ticker => ticker.owned) ?? tickers[0];
   const selected = tickers.find(ticker => ticker.symbol === asked) ?? first;
@@ -31,7 +32,7 @@ function Followed({tickers}: {tickers: Ticker[]}) {
       await remove.mutateAsync(ticker);
     } catch (error) {
       if (error instanceof ApiError && error.code === 'transactions_changed') {
-        void queryClient.invalidateQueries({queryKey: watchlistQuery.queryKey});  // to ask again with the right number
+        void queryClient.invalidateQueries({queryKey: watchlistQuery.queryKey}); // to ask again with the right number
       }
       throw error;
     }
@@ -40,11 +41,20 @@ function Followed({tickers}: {tickers: Ticker[]}) {
 
   return (
     <>
-      <TickerLists tickers={tickers} selected={selected?.symbol} onSelect={symbol => navigate(tickerAddress(symbol))}
-        onRemove={stopFollowing} problem={remove.error?.message} />
-      {selected ? <TickerDetails symbol={selected.symbol} /> : (
+      <TickerLists
+        tickers={tickers}
+        selected={selected?.symbol}
+        onSelect={symbol => navigate(tickerAddress(symbol))}
+        onRemove={stopFollowing}
+        problem={remove.error?.message}
+      />
+      {selected ? (
+        <TickerDetails symbol={selected.symbol} />
+      ) : (
         <div className="stack">
-          <InSidebar><About /></InSidebar>
+          <InSidebar>
+            <About />
+          </InSidebar>
           <h1>Welcome to StockAnalyst</h1>
           <Message>
             You are not following any tickers yet. Add one to watch in the sidebar, or record the stocks you own in the
