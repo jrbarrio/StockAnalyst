@@ -1,6 +1,18 @@
 # 03 Map redesign: intent
 
-Status: planned, 2026-12-24. How to do it: [plan](plan.md).
+Status: implemented, 2026-12-24, except comparing the figures on real data, which needs the owner to sign in. How it was
+done: [plan](plan.md).
+
+Times in the browser, from the click until the page has finished, with the four tickers of the UI tests' data in memory
+(not comparable with those of change 01, which are of the service calls on the real database):
+
+| Action | Before | After |
+|---|---|---|
+| Open My tickers | 0.32 s | 0.35 s |
+| Open My portfolio | 0.21 s | 0.23 s |
+| Open Alerts | 0.13 s | 0.14 s |
+| Change the map's colours | – | 0.12 s |
+| Select an alert | – | 0.16 s; 0.23 s with 41 tickers |
 
 Redesign My portfolio, My tickers and Alerts after mockup C, chosen from three. Open the HTML to try the controls:
 

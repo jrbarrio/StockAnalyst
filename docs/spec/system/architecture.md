@@ -56,3 +56,5 @@ Loader CLI ───┘            │                      └─ yfinance prov
 - **ARC-08** Every page has the same dark theme, whatever the browser prefers; there is no light one. It is set in
   `.streamlit/config.toml`, and the chart colours in `adapters/theme.py`. The app serves its own font from `static/`, so
   showing a page requests no fonts from other sites. Everything in `static/` can be read without signing in.
+- **ARC-09** On a phone the pages show one column with the sidebar closed, and only tables scroll sideways. Everything
+  that can be pressed also works with touch and with the keyboard.

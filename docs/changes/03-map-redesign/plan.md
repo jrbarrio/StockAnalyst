@@ -26,97 +26,97 @@ Baseline: 181 unit tests pass, and 97 UI tests in 84 s, with one expected failur
 
 ## Step 1: theme
 
-- [ ] `.streamlit/config.toml`: dark base; background `#23263b`, panels and sidebar `#2c3049`, text `#eeeef7`, primary
+- [x] `.streamlit/config.toml`: dark base; background `#23263b`, panels and sidebar `#2c3049`, text `#eeeef7`, primary
       `#f0c46a`, green text `#6fd6b8`, red text `#ff9d8e`, orange text `#f0c46a`; font, metric size and
       `enableStaticServing`. It holds no secrets, so it is committed.
-- [ ] `static/RedHatText.woff2` (30 KB, weights 400 to 700) and its licence, `static/RedHatText-OFL.txt`. Streamlit
+- [x] `static/RedHatText.woff2` (30 KB, weights 400 to 700) and its licence, `static/RedHatText-OFL.txt`. Streamlit
       serves everything in `static/` without sign-in: nothing else goes there.
-- [ ] `adapters/theme.py`: every chart colour now fixed in `streamlit_app.py`, by role (value, value plus dividends, net
+- [x] `adapters/theme.py`: every chart colour now fixed in `streamlit_app.py`, by role (value, value plus dividends, net
       invested, dividends, rise, fall, volume, neutral, ratings), and `HOLDING_COLORS`: `#338ced`, `#e76624`, `#00a888`,
       `#d28e05`, `#e24d8b`, `#0aac23`, `#9887ef`, `#eb6263`. No colour stays in `streamlit_app.py`.
-- [ ] `tests/ui/server.py`: run a small script in the server's temporary folder that runs the real one, with links there
+- [x] `tests/ui/server.py`: run a small script in the server's temporary folder that runs the real one, with links there
       to the project's `config.toml` and `static/`. Tried: theme and font load. The secrets must still come only from
       `--secrets.files`, so link the one file and not the whole `.streamlit` folder.
-- [ ] A UI test that the background is the theme's and that the font has loaded.
+- [x] A UI test that the background is the theme's and that the font has loaded.
 
 Check: look at every screenshot, in particular candles, the ratings bars, hatched scrip bars, data tables, messages,
 primary buttons and the sign-in page.
 
 ## Step 2: My portfolio
 
-- [ ] `adapters/components/holdings_map.py`, `.js` and `.css`. The Python function receives plain tiles (symbol, name,
+- [x] `adapters/components/holdings_map.py`, `.js` and `.css`. The Python function receives plain tiles (symbol, name,
       value, weight, return, text and colour) and returns the symbol opened, if any. The files are read as text, as the
       project isn't an installed package. The layout is `treemap()` of `docs/mockups/shared/lib.js`.
   - Text is set with `textContent`: names come from Yahoo.
   - The tiles are laid out again when the width changes.
   - A tile shows as many lines as fit, whole: symbol, then return, name, and value with weight. Its accessible name
     always has all of them.
-- [ ] `theme.py`: `return_color(value, limit)`, from grey at 0 to full colour at the limit and beyond; grey without a
+- [x] `theme.py`: `return_color(value, limit)`, from grey at 0 to full colour at the limit and beyond; grey without a
       value. `MAP_LIMITS`: Day 2%, Period 30%, Gain 60%.
-- [ ] `render_holdings_map(history, period_label)`, in a fragment: the Day, Period or Gain control, the scale and the map.
+- [x] `render_holdings_map(history, period_label)`, in a fragment: the Day, Period or Gain control, the scale and the map.
       Its returns are `h.change`, `history.period_gain(symbol)[1]` and `h.unrealized_return`, as in the table. Holdings
       without a value are left out. Opening a tile does the same as the Open button.
-- [ ] `render_current_value` and `render_growth`: the twelve figures go to the sidebar with `st.metric`, keeping labels,
+- [x] `render_current_value` and `render_growth`: the twelve figures go to the sidebar with `st.metric`, keeping labels,
       changes and help texts. Value goes alone; the others in pairs, grouped by selected period, total and growth.
-- [ ] The line under the title starts with the value, before "Values as of …".
-- [ ] Remove the donut. The chart takes the full width.
-- [ ] Holdings table: the name goes under the symbol, and the widths are adjusted so that no value or button is cut.
-- [ ] Unit tests of `return_color`: zero, sign, limit, beyond the limit and no value.
-- [ ] UI tests: tiles in order of value with the right text, colour for each option, an opened ticker by click and by
+- [x] The line under the title starts with the value, before "Values as of …".
+- [x] Remove the donut. The chart takes the full width.
+- [x] Holdings table: the name goes under the symbol, and the widths are adjusted so that no value or button is cut.
+- [x] Unit tests of `return_color`: zero, sign, limit, beyond the limit and no value.
+- [x] UI tests: tiles in order of value with the right text, colour for each option, an opened ticker by click and by
       Enter, one holding, a name with HTML in it, everything sold, an empty portfolio and a missing exchange rate. The
       test of the donut's colours now covers only the chart by stock.
 
 ## Step 3: My tickers
 
-- [ ] `render_header`: name and description stay in the main area; the price and the other eleven figures go to the
+- [x] `render_header`: name and description stay in the main area; the price and the other eleven figures go to the
       sidebar, below the lists.
-- [ ] `render_at_a_glance(symbol, info, item)`, in a column to the right of the tabs: verdict and criteria counts, trend,
+- [x] `render_at_a_glance(symbol, info, item)`, in a column to the right of the tabs: verdict and criteria counts, trend,
       RSI, technical target, next dividend, and shares held with `item.value` in the ticker's currency.
   - It uses `load` with `dividend_screen`, `technical_analysis` and `next_dividend`, all cached, and never
     `PortfolioService`.
   - Each part without data shows `–`. As in `safe()`, `StorageUnavailable` isn't caught.
   - It says that it isn't investment advice.
-- [ ] The candles, technical and dividend charts still fit in the narrower column.
-- [ ] UI tests: the panel for an owned ticker, an observed one, one without technical data and one without dividends. The
+- [x] The candles, technical and dividend charts still fit in the narrower column.
+- [x] UI tests: the panel for an owned ticker, an observed one, one without technical data and one without dividends. The
       lists still start closed.
 
 ## Step 4: Alerts
 
-- [ ] `adapters/components/alerts_grid.py`, `.js` and `.css`: five by five cells, axis titles, the highlighted area and
+- [x] `adapters/components/alerts_grid.py`, `.js` and `.css`: five by five cells, axis titles, the highlighted area and
       the framed tickers. It receives each ticker's symbol, name, counts and entry signal, and the selected symbol, and
       returns the symbol chosen. Rows grow with their fullest cell.
-- [ ] `render_alerts`, in a fragment: the grid, the criteria of the selected ticker, and the ranking. The selection is
+- [x] `render_alerts`, in a fragment: the grid, the criteria of the selected ticker, and the ranking. The selection is
       kept in the session; if that ticker is no longer checked, the first of the ranking is selected.
-- [ ] The criteria come from `render_screen`, already used in the Technical tab, so both show the same.
-- [ ] Ranking: same order, frames, verdicts, counts and Open buttons. A button on the symbol selects it. The names of the
+- [x] The criteria come from `render_screen`, already used in the Technical tab, so both show the same.
+- [x] Ranking: same order, frames, verdicts, counts and Open buttons. A button on the symbol selects it. The names of the
       timing signals met move to the criteria.
-- [ ] Totals go to the sidebar. The page still says that it isn't investment advice.
-- [ ] UI tests: each ticker of the `screener` scenario in its cell, frames in both places, selection by click and by
+- [x] Totals go to the sidebar. The page still says that it isn't investment advice.
+- [x] UI tests: each ticker of the `screener` scenario in its cell, frames in both places, selection by click and by
       Enter, Open, no tickers, and 41 tickers in one cell, all visible. The last one needs a new scenario in
       `tests/ui/market.py`.
 
 ## Step 5: compare and finish
 
 - [ ] Compare the figures before and after on [real data](#comparing-figures).
-- [ ] At 390 px wide: nothing scrolls sideways except the tables, and tiles and grid tickers can be tapped.
-- [ ] With the keyboard only: reach and open a tile, select an alert and open it.
-- [ ] Measure the times of each page as in change 01. They must be about the same.
-- [ ] Set the status in the intent to implemented, with the times.
+- [x] At 390 px wide: nothing scrolls sideways except the tables, and tiles and grid tickers can be tapped.
+- [x] With the keyboard only: reach and open a tile, select an alert and open it.
+- [x] Measure the times of each page as in change 01. They must be about the same.
+- [x] Set the status in the intent to implemented, with the times.
 
 ## Documentation
 
 With the step that changes it:
 
-- [ ] Step 1: `system/architecture.md`, a new **ARC-08**: one dark theme from `config.toml`, a font served by the app and
+- [x] Step 1: `system/architecture.md`, a new **ARC-08**: one dark theme from `config.toml`, a font served by the app and
       no outside requests for it. `system/configuration-and-operations.md` and `docs/TECH_STACK.md`: `config.toml` and
       `static/`.
-- [ ] Step 2: `portfolio/valuation-and-gains.md`: **VAL-07** (colours in the charts by stock), **VAL-08** (name under
+- [x] Step 2: `portfolio/valuation-and-gains.md`: **VAL-07** (colours in the charts by stock), **VAL-08** (name under
       the symbol), and new **VAL-10** (the map: size, content, opening a ticker), **VAL-11** (its colours, limits and
       scale) and **VAL-12** (the value is visible without the sidebar).
-- [ ] Step 3: `tickers/ticker-details.md`: **TKD-02**, **TKD-03** and a new **TKD-21** (At a glance).
-- [ ] Step 4: `alerts/dividend-value-criteria.md`: **ALR-08**, **ALR-10**, new **ALR-12** (the grid) and **ALR-13** (the
+- [x] Step 3: `tickers/ticker-details.md`: **TKD-02**, **TKD-03** and a new **TKD-21** (At a glance).
+- [x] Step 4: `alerts/dividend-value-criteria.md`: **ALR-08**, **ALR-10**, new **ALR-12** (the grid) and **ALR-13** (the
       selected ticker), and the introduction, which speaks of "both pages".
-- [ ] Step 4: `CLAUDE.md`: `adapters/theme.py` and `adapters/components/`.
+- [x] Step 4: `CLAUDE.md`: `adapters/theme.py` and `adapters/components/`.
 
 The specs come first in each commit: the UI tests refuse to run if they name a rule that isn't there.
 
@@ -141,6 +141,8 @@ Besides the [decisions of the intent](intent.md#decisions):
 
 - The sidebar's navigation stays as Streamlit draws it, a list with icons, instead of four tiles. The customer's name and
   Log out stay below it instead of at the bottom.
+- Streamlit writes in white on the primary colour, which can't be read on amber. `theme.CSS` makes that text dark. It also
+  holds the other few styles the theme settings can't set.
 - Figures in the sidebar are label over value, in pairs, instead of one per line: `st.metric` keeps the help texts and
   the changes.
 
