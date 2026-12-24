@@ -10,6 +10,7 @@ the intent and plan of each one.
 | 01 Database speed-up | Implemented | Merged into `main` | [intent](changes/01-db-speedup/intent.md), [plan](changes/01-db-speedup/plan.md) |
 | 02 Database backups and local access | Implemented | Merged into `main` | [intent](changes/02-db-backups/intent.md), [plan](changes/02-db-backups/plan.md) |
 | 03 Map redesign | Implemented, one check pending | Merged into `main` | [intent](changes/03-map-redesign/intent.md), [plan](changes/03-map-redesign/plan.md) |
+| 04 React frontend | Intent in draft | `react` | [intent](changes/04-react-frontend/intent.md) |
 
 ## Pending
 
