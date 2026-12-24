@@ -1,0 +1,55 @@
+@startuml 3-components-web-app
+!include <C4/C4_Component>
+
+title StockAnalyst - Web app components (C4 level 3)
+
+Person(customer, "Customer")
+
+Container_Boundary(web, "Web app") {
+  Component(ui, "Streamlit UI", "adapters/streamlit_app.py", "Pages, charts, forms and sign-in. Caches ticker queries for 15 minutes")
+
+  Boundary(application, "Application", "use cases and ports") {
+    Component(portfolio, "PortfolioService", "application/portfolio.py", "Portfolio value, growth, dividends received and projected, in the base currency")
+    Component(customers, "CustomerService", "application/customers.py", "Sign-in, watchlist, transactions, alerts and dividend types")
+    Component(tickers, "TickerService", "application/service.py", "Read-only queries and analysis of stored tickers")
+    Component(tickerloader, "TickerLoader", "application/loader.py", "Downloads a ticker, and its exchange rate, if not stored")
+  }
+
+  Component(domain, "Domain", "domain/*.py, pandas, TA-Lib", "Models and pure logic: portfolio accounting, dividends, prices, technical analysis and screening. No I/O")
+
+  Boundary(driven, "Driven adapters", "implement the ports in application/ports.py") {
+    Component(customerrepo, "PostgresCustomerRepository", "adapters/postgres_customers.py", "Implements CustomerRepository")
+    Component(tickerrepo, "PostgresTickerRepository", "adapters/postgres_repository.py", "Implements TickerRepository")
+    Component(provider, "YFinanceProvider", "adapters/yfinance_provider.py", "Implements MarketDataProvider")
+  }
+}
+
+System_Ext(google, "Google Identity", "OpenID Connect provider")
+ContainerDb(db, "Database", "PostgreSQL 17")
+System_Ext(yahoo, "Yahoo Finance", "Market data")
+
+Rel(customer, ui, "Uses", "HTTP, WebSocket")
+Rel_R(ui, google, "Signs customers in", "OpenID Connect")
+Rel(ui, portfolio, "Uses")
+Rel(ui, customers, "Uses")
+Rel(ui, tickers, "Uses")
+
+Rel(portfolio, customers, "Gets transactions and dividend types")
+Rel(portfolio, tickers, "Gets prices, dividends and rates")
+Rel(customers, tickers, "Gets prices, splits and screens")
+Rel(customers, tickerloader, "Loads a newly added ticker")
+
+Rel(application, domain, "Applies logic from")
+Rel(ui, domain, "Uses models and helpers")
+
+Rel(customers, customerrepo, "Stores customer data")
+Rel(tickers, tickerrepo, "Reads ticker data")
+Rel(tickerloader, tickerrepo, "Saves snapshots")
+Rel(tickerloader, provider, "Fetches snapshots")
+
+Rel(customerrepo, db, "Reads and writes", "SQL")
+Rel(tickerrepo, db, "Reads and writes", "SQL")
+Rel(provider, yahoo, "Downloads", "HTTPS")
+
+SHOW_LEGEND()
+@enduml

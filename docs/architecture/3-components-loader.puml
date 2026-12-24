@@ -1,0 +1,44 @@
+@startuml 3-components-loader
+!include <C4/C4_Component>
+
+title StockAnalyst - Loader components (C4 level 3)
+
+Person(operator, "Operator")
+
+Container_Boundary(loader, "Loader") {
+  Component(cli, "Loader CLI", "adapters/cli.py", "Updates each ticker in turn, reports failures and carries on")
+
+  Boundary(application, "Application", "use cases and ports") {
+    Component(portfolio, "PortfolioService", "application/portfolio.py", "Works out which exchange rates the tickers need")
+    Component(tickers, "TickerService", "application/service.py", "Reads each ticker's currency")
+    Component(customers, "CustomerService", "application/customers.py", "Lists every ticker a customer follows")
+    Component(tickerloader, "TickerLoader", "application/loader.py", "Downloads a ticker and stores it")
+  }
+
+  Boundary(driven, "Driven adapters", "implement the ports in application/ports.py") {
+    Component(tickerrepo, "PostgresTickerRepository", "adapters/postgres_repository.py", "Saves each snapshot in one transaction")
+    Component(customerrepo, "PostgresCustomerRepository", "adapters/postgres_customers.py", "Implements CustomerRepository")
+    Component(provider, "YFinanceProvider", "adapters/yfinance_provider.py", "Implements MarketDataProvider")
+  }
+}
+
+ContainerDb(db, "Database", "PostgreSQL 17")
+System_Ext(yahoo, "Yahoo Finance", "Market data")
+
+Rel(operator, cli, "Runs", "make load")
+Rel(cli, customers, "1. Gets followed tickers, if none are given")
+Rel(cli, tickerloader, "2. Updates tickers, then exchange rates")
+Rel(cli, portfolio, "3. Gets needed exchange rates, if no tickers are given")
+Rel(portfolio, tickers, "Gets currencies")
+
+Rel(customers, customerrepo, "Reads watchlists")
+Rel(tickers, tickerrepo, "Reads company info")
+Rel(tickerloader, tickerrepo, "Saves snapshots")
+Rel(tickerloader, provider, "Fetches snapshots")
+
+Rel(customerrepo, db, "Reads", "SQL")
+Rel(tickerrepo, db, "Reads and writes", "SQL")
+Rel(provider, yahoo, "Downloads", "HTTPS")
+
+SHOW_LEGEND()
+@enduml

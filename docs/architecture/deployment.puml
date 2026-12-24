@@ -1,0 +1,32 @@
+@startuml deployment
+!include <C4/C4_Deployment>
+
+title StockAnalyst - Local deployment
+
+Deployment_Node(machine, "Local machine", "Linux") {
+  Deployment_Node(browser, "Web browser") {
+    Container(page, "StockAnalyst pages", "Streamlit frontend")
+  }
+  Deployment_Node(venv, "Python environment", "Python 3.14, uv") {
+    Container(web, "Web app", "Streamlit, port 8501", "make app")
+    Container(loader, "Loader", "Python CLI", "make load, run on demand")
+  }
+  Deployment_Node(docker, "Docker Compose", "make db-up") {
+    Deployment_Node(dbcontainer, "stockanalyst-db", "postgres:17") {
+      ContainerDb(db, "Database", "PostgreSQL 17", "Schema created from db/init/*.sql. Data kept in the pgdata volume")
+    }
+  }
+}
+
+System_Ext(google, "Google Identity", "OpenID Connect provider")
+System_Ext(yahoo, "Yahoo Finance", "Market data")
+
+Rel(page, web, "Uses", "HTTP, WebSocket, localhost:8501")
+Rel(web, db, "Reads and writes", "SQL, localhost:5432")
+Rel(loader, db, "Reads and writes", "SQL, localhost:5432")
+Rel(web, google, "Signs customers in", "OpenID Connect")
+Rel(web, yahoo, "Downloads a newly added ticker and its exchange rate", "HTTPS")
+Rel(loader, yahoo, "Downloads tickers and exchange rates", "HTTPS")
+
+SHOW_LEGEND()
+@enduml
