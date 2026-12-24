@@ -1,6 +1,6 @@
 # 03 Map redesign: intent
 
-Status: implemented, 2026-12-24, except comparing the figures on real data, which needs the owner to sign in. How it was
+Status: implemented, 2026-12-24, except comparing the figures on real data, closed without doing it. How it was
 done: [plan](plan.md).
 
 Times in the browser, from the click until the page has finished, with the four tickers of the UI tests' data in memory

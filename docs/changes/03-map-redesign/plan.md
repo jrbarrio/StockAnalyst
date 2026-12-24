@@ -97,7 +97,7 @@ primary buttons and the sign-in page.
 
 ## Step 5: compare and finish
 
-- [ ] Compare the figures before and after on [real data](#comparing-figures).
+- [ ] Compare the figures before and after on [real data](#comparing-figures). Closed without doing it.
 - [x] At 390 px wide: nothing scrolls sideways except the tables, and tiles and grid tickers can be tapped.
 - [x] With the keyboard only: reach and open a tile, select an alert and open it.
 - [x] Measure the times of each page as in change 01. They must be about the same.
@@ -121,6 +121,10 @@ With the step that changes it:
 The specs come first in each commit: the UI tests refuse to run if they name a rule that isn't there.
 
 ## Comparing figures
+
+Closed on 2026-12-24 without doing it: change 04 replaced these pages. It
+[compared the redesigned pages with React](../04-react-frontend/plan.md#step-8-compare-both-uis) on real data and found no
+differences in figures, but the pages from before the redesign were never compared. The plan was:
 
 The domain and services don't change, so the risk is a figure that is lost or put under the wrong label. Signing in
 writes to the database, so use a copy:

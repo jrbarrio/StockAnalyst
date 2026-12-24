@@ -9,14 +9,12 @@ the intent and plan of each one.
 |---|---|---|---|
 | 01 Database speed-up | Implemented | Merged into `main` | [intent](changes/01-db-speedup/intent.md), [plan](changes/01-db-speedup/plan.md) |
 | 02 Database backups and local access | Implemented | Merged into `main` | [intent](changes/02-db-backups/intent.md), [plan](changes/02-db-backups/plan.md) |
-| 03 Map redesign | Implemented, one check pending | Merged into `main` | [intent](changes/03-map-redesign/intent.md), [plan](changes/03-map-redesign/plan.md) |
+| 03 Map redesign | Implemented, one check not done | Merged into `main` | [intent](changes/03-map-redesign/intent.md), [plan](changes/03-map-redesign/plan.md) |
 | 04 React frontend | Implemented | Merged into `main` | [intent](changes/04-react-frontend/intent.md), [plan](changes/04-react-frontend/plan.md) |
 
 ## Pending
 
-- **04**: the address with port 8502 can be deleted from the Google OAuth client.
-- **03**: [compare the figures before and after on real data](changes/03-map-redesign/plan.md#comparing-figures). The
-  owner has to sign in with Google for it.
+Nothing. The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
 
 Known defects are in [known gaps](spec/known-gaps.md).
 
