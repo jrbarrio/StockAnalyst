@@ -82,3 +82,7 @@ Python 3.14 or later with `uv`, Node 22.22 or later, Docker with Compose, and a 
 - **OPS-09** In Claude Code, `.claude/settings.json` sets two hooks. When Claude finishes a turn, `npm run check:quick`
   runs, and a failure is sent back to it once; the next time it finishes, nothing is checked. Edits to any file named
   `.env` are blocked, with the editing tools and with common shell commands, but not from a script that writes the file.
+- **OPS-10** On GitHub, each push to any branch runs `.github/workflows/ci.yml`. It first looks for secrets in the git
+  history with gitleaks, and stops if it finds any. Then it runs `npm run check` (OPS-07), with the browser tests in
+  Google Chrome. If it fails, the traces and screenshots of the browser tests that failed are kept as the artifact
+  `playwright-report`. It uses no secrets.

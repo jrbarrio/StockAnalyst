@@ -66,8 +66,8 @@ PostgreSQL runs them when it creates the database, and `make db-schema` applies 
 | Matplotlib | 3.11.2 | Charts in the notebooks only |
 | PlantUML | Not pinned | Architecture diagrams, using its bundled C4 library |
 
-There is no CI pipeline. `npm run check` runs all the checks on this machine: see
-[OPS-07](spec/system/configuration-and-operations.md).
+`npm run check` runs all the checks on this machine, and GitHub Actions runs it on every push: see
+[OPS-07 and OPS-10](spec/system/configuration-and-operations.md).
 
 ## Code structure
 

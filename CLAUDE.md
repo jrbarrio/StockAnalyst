@@ -6,7 +6,7 @@ StockAnalyst is a web app, a React client over a FastAPI API, where investors si
 
 ## Commands
 
-Run everything from the project root, with `uv` (Python 3.14+). There is no CI.
+Run everything from the project root, with `uv` (Python 3.14+). GitHub Actions runs `npm run check` on every push (`.github/workflows/ci.yml`).
 
 ```bash
 uv sync                          # install dependencies

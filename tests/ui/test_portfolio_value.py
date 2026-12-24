@@ -273,7 +273,7 @@ def test_small_tiles_show_only_what_fits(sign_in):
     expect(tiles(app)).to_have_count(14)
     for tile in tiles(app).all():
         assert tile.evaluate('t => t.scrollWidth <= t.clientWidth && t.scrollHeight <= t.clientHeight')
-        assert tile.evaluate(TEXT_IN_MARGIN) <= 0.5  # browsers round the widths that the page compares
+        assert tile.evaluate(TEXT_IN_MARGIN) < 1  # the page compares two widths that browsers round to whole pixels
         assert '%' in tile.get_attribute('aria-label')
         text, symbol = tile.inner_text(), tile.get_attribute('data-symbol')
         assert not text or text.startswith(symbol)
