@@ -72,7 +72,7 @@ The `stockanalyst` package is hexagonal (ports and adapters):
 | `.env` | PostgreSQL user, password, database and port for Docker Compose |
 | `DATABASE_URL` environment variable | Database the app and loader connect to. Defaults to the local one |
 | `.streamlit/secrets.toml` | Google OAuth client and cookie secret |
-| `BACKUP_DIR` environment variable | Folder for database backups. Defaults to `~/backups/stockanalyst` |
+| `BACKUP_DIR` environment variable | Folder for database backups, as an absolute path. Defaults to `~/backups/stockanalyst` |
 | `stockanalyst/config.py` | Base currency, EUR |
 
 The app and loader do not read `.env`. If you change the PostgreSQL settings there, set `DATABASE_URL` to match.

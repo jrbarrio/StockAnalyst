@@ -69,7 +69,12 @@ db-schema:
 db-backup:
 	@scripts/db_backup.sh
 
+# Other characters are special to sed or systemd.
 db-backup-schedule:
+	@if printf '%s\n' "$(CURDIR)" "$(BACKUP_DIR)" | grep -qvE '^/[[:alnum:] /._,:=@+-]*$$'; then \
+		echo "The project folder and BACKUP_DIR must be absolute paths without special characters" >&2; \
+		exit 1; \
+	fi
 	@mkdir -p "$(SYSTEMD_USER_DIR)"
 	@sed -e 's|@PROJECT@|$(CURDIR)|' -e 's|@BACKUP_DIR@|$(BACKUP_DIR)|' ops/stockanalyst-backup.service \
 		> "$(SYSTEMD_USER_DIR)/stockanalyst-backup.service"

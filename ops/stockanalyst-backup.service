@@ -12,3 +12,5 @@ Environment="BACKUP_DIR=@BACKUP_DIR@"
 ExecStart=bash scripts/db_backup.sh daily
 Restart=on-failure
 RestartSec=5min
+# Otherwise a stuck backup would block all the later ones.
+TimeoutStartSec=10min

@@ -1,6 +1,6 @@
 # 02 Database backups and local access: plan
 
-Implements the [intent](intent.md). There are four steps, each in its own commit with its documentation. The order
+Implements the [intent](intent.md). There are four steps, which were committed together. The order
 matters: by the time step 4 recreates the container, there are tested backups. After each step, run `make test`.
 
 ## Before starting
@@ -85,7 +85,7 @@ Check:
 
 ## Documentation
 
-In the same commit as the step that changes it:
+With the step that changes it:
 
 - [x] Step 1: `docs/TECH_STACK.md`, "Back up and restore": replace the manual commands. Keep the advice to stop the app
       before restoring.
@@ -110,5 +110,7 @@ With the app and loader stopped, so that the data doesn't change in between:
 
 ## Undoing it
 
-Revert the step's commit. For step 3, run `make db-backup-unschedule` first; for step 4, run `make db-up` afterwards. No
-step changes the schema or the stored data, and existing backups are kept.
+The steps don't have separate commits. To undo everything, run `make db-backup-unschedule`, revert the commits and run
+`make db-up`, which opens the port again. To undo only one step, remove its files and settings by hand: step 3 needs
+`make db-backup-unschedule` first, and step 4 `make db-up` afterwards. No step changes the schema or the stored data, and
+existing backups are kept.

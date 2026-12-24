@@ -11,13 +11,12 @@ Python 3.14 or later with `uv`, Docker with Compose, and a Google OAuth client.
 | `DATABASE_URL` | Environment of the app and the loader | `postgresql://stockanalyst:stockanalyst@localhost:5432/stockanalyst` |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | `.env`, read by Docker Compose | `stockanalyst` (all three), `5432` |
 | Google client id and secret, cookie secret, redirect URI | `.streamlit/secrets.toml` | None |
-| `BACKUP_DIR` | Environment of the backup commands | `~/backups/stockanalyst` |
+| `BACKUP_DIR` | Environment of the backup commands; an absolute path | `~/backups/stockanalyst` |
 | Base currency | `BASE_CURRENCY` in `stockanalyst/config.py` | `EUR` |
 
 - **OPS-01** `.env` configures only the database container. If you change the user, password, database or port there, set
   `DATABASE_URL` to match.
-- **OPS-02** `.env` and `.streamlit/secrets.toml` hold secrets and must not be committed. `.gitignore` currently covers
-  only the second.
+- **OPS-02** `.env` and `.streamlit/secrets.toml` hold secrets and must not be committed. `.gitignore` covers both.
 
 ## First run
 
@@ -50,16 +49,18 @@ Python 3.14 or later with `uv`, Docker with Compose, and a Google OAuth client.
 - **OPS-05** Backups and restores:
   - A backup is a file named `stockanalyst-<label>-<UTC date and time>.dump`, with the label `manual` for
     `make db-backup`. Only its owner can read it, and the folder too if the command creates it.
+  - A backup fails if another session keeps a table locked for more than 60 seconds.
   - It has its final name only once it has been read back completely. A failed backup is an error, leaves no file and
     deletes no other backup.
   - Restoring first checks the file, asks for confirmation and makes a backup labelled `before-restore`. If any of these
     fails, or the restore itself, the database stays as it was.
   - `scripts/db_restore.sh <file> <database>` restores into another existing database, to test a backup. It asks for
-    confirmation, but makes no backup of that database.
+    confirmation, but makes no backup of that database unless it is the app's. It rejects connection strings.
   - A backup can't be restored while the database has a newer table that refers to one in the backup: delete that table
     first.
 - **OPS-06** Once scheduled, a systemd user timer makes a backup labelled `daily` every day at midnight, or at the next
   login if the computer was off or the user logged out. It uses the project folder and `BACKUP_DIR` of when it was
-  scheduled. If it fails, it tries again every 5 minutes, up to 3 attempts, and then the service is marked as failed.
+  scheduled, and refuses to schedule paths with characters such as `&` or `%`. If it fails or takes more than 10
+  minutes, it tries again every 5 minutes, up to 3 attempts, and then the service is marked as failed.
   Each successful daily backup deletes all but the latest 14 daily ones; backups with other labels are never deleted
   automatically.

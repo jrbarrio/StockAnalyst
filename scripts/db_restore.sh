@@ -10,6 +10,8 @@ fail() {
 
 [[ $# -ge 1 && $# -le 2 && -n $1 ]] || fail "usage: db_restore.sh <file> [database]"
 [[ -f $1 && -r $1 ]] || fail "can't read the file $1"
+# pg_restore also accepts connection strings, which could name the app's database without being recognized below.
+[[ -z ${2:-} || $2 =~ ^[A-Za-z0-9_-]+$ ]] || fail "$2 isn't a plain database name"
 backup=$(realpath -- "$1")
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."

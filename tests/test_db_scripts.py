@@ -1,4 +1,4 @@
-"""The database scripts and `make db-reset` (OPS-05), with a fake docker command instead of a database."""
+"""The database scripts and make commands (OPS-05, OPS-06), with fake docker and systemctl commands."""
 import os
 import shutil
 import subprocess
@@ -14,31 +14,36 @@ echo "$*" >> "$DOCKER_LOG"
 case "$*" in
     *pg_dump*) printf '%s' "$DUMP"; exit "$DUMP_STATUS" ;;
     *pg_restore*--file=/dev/null*) [[ $(cat) == readable ]] ;;
-    *pg_restore*) cat > /dev/null ;;
+    *pg_restore*) cat > /dev/null; exit "$RESTORE_STATUS" ;;
     *printenv*) echo stocks ;;
 esac
 '''
 
 
 class Scripts:
-    """A copy of the scripts without the Compose files, so not even a mistake here reaches the real database."""
+    """A copy of the scripts without the Compose files, and with its own home folder, so not even a mistake here
+    reaches the real database or schedule."""
 
     def __init__(self, folder):
         self.project = folder / 'project'
         self.backup_dir = folder / 'backups' / 'stockanalyst'
+        self.home = folder / 'home'
         self.docker_log = folder / 'docker.log'
         self.docker_log.touch()
-        shutil.copytree(PROJECT / 'scripts', self.project / 'scripts')
+        for name in ('scripts', 'ops'):
+            shutil.copytree(PROJECT / name, self.project / name)
         shutil.copy(PROJECT / 'Makefile', self.project)
-        docker = folder / 'bin' / 'docker'
-        docker.parent.mkdir()
-        docker.write_text(FAKE_DOCKER)
-        docker.chmod(0o755)
+        (folder / 'bin').mkdir()
+        for name, content in {'docker': FAKE_DOCKER, 'systemctl': '#!/bin/sh\n'}.items():
+            command = folder / 'bin' / name
+            command.write_text(content)
+            command.chmod(0o755)
 
-    def run(self, *command, answer='', dump='readable', dump_status=0):
+    def run(self, *command, answer='', dump='readable', dump_status=0, restore_status=0):
         env = os.environ | {
             'PATH': f'{self.docker_log.parent / "bin"}:{os.environ["PATH"]}', 'BACKUP_DIR': str(self.backup_dir),
-            'DOCKER_LOG': str(self.docker_log), 'DUMP': dump, 'DUMP_STATUS': str(dump_status)}
+            'HOME': str(self.home), 'DOCKER_LOG': str(self.docker_log), 'DUMP': dump, 'DUMP_STATUS': str(dump_status),
+            'RESTORE_STATUS': str(restore_status)}
         return subprocess.run(command, cwd=self.project, env=env, input=answer, capture_output=True, text=True)
 
     def backup(self, *label, **options):
@@ -55,6 +60,10 @@ class Scripts:
         path = self.backup_dir / name
         path.write_text(content)
         return path
+
+    def scheduled_service(self):
+        path = self.home / '.config/systemd/user/stockanalyst-backup.service'
+        return path.read_text() if path.exists() else None
 
     def docker_was_asked_to(self, action):
         return action in self.docker_log.read_text()
@@ -202,3 +211,48 @@ def test_a_reset_can_skip_the_backup_and_says_so(scripts):
     assert 'WITHOUT a backup' in result.stdout + result.stderr
     assert scripts.docker_was_asked_to('down -v')
     assert scripts.backups() == []
+
+
+@pytest.mark.parametrize('database', ['dbname=stocks', 'postgresql:///stocks', 'host=localhost dbname=stocks'])
+def test_a_connection_string_cannot_avoid_the_backup(scripts, database):
+    backup = scripts.add_backup('chosen.dump')
+    assert scripts.restore(str(backup), database, answer='y\n').returncode != 0
+    assert not scripts.docker_was_asked_to('--single-transaction')
+
+
+def test_a_restore_that_fails_is_an_error_and_applies_no_schema(scripts):
+    backup = scripts.add_backup('chosen.dump')
+    result = scripts.run('make', 'db-restore', f'FILE={backup}', answer='y\n', restore_status=1)
+    assert result.returncode != 0
+    assert 'the database is as it was' in result.stderr
+    assert 'Applying' not in result.stdout
+
+
+def test_a_relative_backup_folder_is_rejected(scripts):
+    result = scripts.run('env', 'BACKUP_DIR=relative', 'scripts/db_backup.sh')
+    assert result.returncode != 0
+    assert not (scripts.project / 'relative').exists()
+
+
+def test_the_daily_backup_uses_the_project_and_the_chosen_folder(scripts):
+    assert scripts.run('make', 'db-backup-schedule', 'BACKUP_DIR=/mnt/my backups').returncode == 0
+    service = scripts.scheduled_service()
+    assert f'WorkingDirectory={scripts.project}\n' in service
+    assert 'BACKUP_DIR=/mnt/my backups"\n' in service
+
+
+@pytest.mark.parametrize('folder', ['/mnt/R&D', '/mnt/100%home', '/mnt/a|b', 'relative', ''])
+def test_a_folder_that_systemd_would_misread_is_not_scheduled(scripts, folder):
+    result = scripts.run('make', 'db-backup-schedule', f'BACKUP_DIR={folder}')
+    assert result.returncode != 0
+    assert 'BACKUP_DIR' in result.stderr
+    assert scripts.scheduled_service() is None
+
+
+def test_the_status_shows_the_latest_backup(scripts):
+    assert 'Latest backup: none' in scripts.run('make', 'db-status').stdout
+    older, latest = 'stockanalyst-manual-older.dump', 'stockanalyst-daily-latest.dump'
+    for day, name in enumerate([older, latest]):
+        os.utime(scripts.add_backup(name), times=(day * 86400, day * 86400))
+    status = scripts.run('make', 'db-status').stdout
+    assert latest in status and older not in status
