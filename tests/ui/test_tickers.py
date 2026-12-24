@@ -26,8 +26,7 @@ def add(app, symbol):
 
 def buttons(app):
     """The symbols listed in the open lists of the sidebar."""
-    texts = app.sidebar.locator('[class*="st-key-select_"] button').filter(visible=True).all_inner_texts()
-    return [text.split()[0] for text in texts]
+    return [text.split()[0] for text in app.ticker_buttons.all_inner_texts()]
 
 
 @pytest.mark.spec('WAT-01', 'WAT-12', 'WAT-13', 'WAT-14')
@@ -60,7 +59,7 @@ def test_select_a_ticker(tickers):
     expect(app.main.get_by_role('heading', level=1)).to_have_text('Acme Iberia, S.A.')  # no ticker is owned
     app.expand('Observation (3)')
     assert buttons(app) == ['ACME.MC', 'FLAT.MC', 'USCO']
-    app.sidebar.locator('.st-key-select_USCO button').filter(visible=True).click()
+    app.select_ticker('USCO')
     expect(app.main.get_by_role('heading', level=1)).to_have_text('Dollar Company')
 
 
@@ -94,7 +93,7 @@ def test_additions_that_change_nothing(tickers):
     add(app, '   ')
     expect(app.sidebar).to_contain_text('Observation (3)')
     add(app, 'NOSUCH')
-    expect(app.sidebar.get_by_test_id('stAlert')).to_contain_text('No data found for "NOSUCH"')
+    expect(app.side_alert).to_contain_text('No data found for "NOSUCH"')
     app.capture('ticker-not-found')
     expect(app.sidebar).to_contain_text('Observation (3)')
     add(app, 'usco')
@@ -118,9 +117,8 @@ def test_remove_a_ticker_without_transactions(tickers):
     app = tickers('investor')
     app.expand('My tickers (2)')
     app.expand('Observation (1)')
-    remove = app.sidebar.locator('[class*="st-key-remove_observation_"] button').filter(visible=True)
-    expect(remove).to_have_count(1)  # not for the owned ones
-    remove.click()
+    expect(app.remove_buttons).to_have_count(1)  # not for the owned ones
+    app.remove_buttons.click()
     expect(app.sidebar).to_contain_text('Observation (0)')
 
 
@@ -128,11 +126,10 @@ def test_remove_a_ticker_without_transactions(tickers):
 def test_removing_a_ticker_with_transactions_asks_first(tickers):
     app = tickers('soldout')
     app.expand('Observation (1)')
-    app.sidebar.get_by_test_id('stPopover').get_by_role('button').filter(visible=True).click()
-    popover = app.page.get_by_test_id('stPopoverBody')
-    expect(popover).to_contain_text('delete its 2 transactions?')
+    app.remove_buttons.click()
+    expect(app.removal).to_contain_text('delete its 2 transactions?')
     app.capture('ticker-removal')
-    popover.get_by_role('button', name='Delete FLAT.MC').click()
+    app.removal.get_by_role('button', name='Delete FLAT.MC').click()
     expect(app.sidebar).to_contain_text('Observation (0)')
 
     app.go_to('My portfolio')

@@ -7,12 +7,23 @@ from uuid import uuid4
 import pytest
 from playwright.sync_api import expect
 
-from tests.ui.app_page import VIEWPORT, AppPage
+from tests.ui.app_page import VIEWPORT
 from tests.ui.identity_provider import CLIENT_ID, IdentityProvider
-from tests.ui.server import PROJECT, AppServer
+from tests.ui.server import PROJECT, StreamlitServer
+from tests.ui.streamlit_page import StreamlitPage
 
 SCREENSHOTS = PROJECT / 'tests' / 'ui' / 'screenshots'
+UIS = {'streamlit': (StreamlitServer, StreamlitPage)}
 RULE = re.compile(r'\*\*([A-Z]+-\d+)\*\*')
+
+
+def pytest_addoption(parser):
+    parser.addoption('--ui', choices=list(UIS), default='streamlit', help='the UI to test')
+
+
+@pytest.fixture(scope='session')
+def ui(request):
+    return request.config.getoption('--ui')
 
 
 @pytest.fixture(scope='session')
@@ -23,13 +34,14 @@ def identity_provider():
 
 
 @pytest.fixture(scope='session')
-def start_app(identity_provider, tmp_path_factory):
-    """Starts a Streamlit script; it is stopped at the end of the session."""
+def start_app(ui, identity_provider, tmp_path_factory):
+    """Starts the app, over in-memory data unless told otherwise; it is stopped at the end of the session."""
+    server_class, _ = UIS[ui]
     servers = []
 
-    def start(script, client_id=CLIENT_ID, **environment):
-        server = AppServer(script, tmp_path_factory.mktemp('app'), client_id, identity_provider.metadata_url,
-                           **environment)
+    def start(client_id=CLIENT_ID, in_memory=True, **environment):
+        server = server_class(tmp_path_factory.mktemp('app'), client_id, identity_provider.metadata_url, in_memory,
+                              **environment)
         servers.append(server)
         return server
 
@@ -40,12 +52,12 @@ def start_app(identity_provider, tmp_path_factory):
 
 @pytest.fixture(scope='session')
 def in_memory_app(start_app):
-    return start_app('tests/ui/in_memory_app.py')
+    return start_app()
 
 
 @pytest.fixture(scope='session')
 def browser_context_args(browser_context_args):
-    return {**browser_context_args, 'viewport': VIEWPORT, 'color_scheme': 'light', 'locale': 'en-GB'}
+    return {**browser_context_args, 'viewport': VIEWPORT, 'color_scheme': 'light', 'locale': 'en-GB', 'timezone_id': 'UTC'}
 
 
 @pytest.fixture(autouse=True)
@@ -55,12 +67,14 @@ def local_requests_only(context):
 
 
 @pytest.fixture
-def visit(page):
+def visit(ui, page):
     """Opens a server's app without signing in."""
-    SCREENSHOTS.mkdir(parents=True, exist_ok=True)
+    _, page_class = UIS[ui]
+    screenshots = SCREENSHOTS / ui
+    screenshots.mkdir(parents=True, exist_ok=True)
 
     def open_app(server):
-        app = AppPage(page, server.url, SCREENSHOTS)
+        app = page_class(page, server.url, screenshots)
         app.open()
         return app
     return open_app
@@ -83,11 +97,11 @@ def sign_in(visit, in_memory_app, identity_provider):
 
 
 @pytest.fixture(autouse=True)
-def no_unexpected_errors(request, page):
+def no_unexpected_errors(ui, page):
     """No page may end up showing a Python traceback."""
     yield
     if not page.is_closed():
-        expect(page.get_by_test_id('stException')).to_have_count(0)
+        expect(UIS[ui][1](page, '', None).traceback).to_have_count(0)
 
 
 # ---------------------------------------------------------------------------

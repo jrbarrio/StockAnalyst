@@ -58,14 +58,7 @@ def test_figures(sign_in):
 def test_figures_in_the_sidebar_are_not_cut(sign_in):
     app = sign_in('investor')
     expect(app.side_metric('Annualized gain on invested')).to_be_visible()
-    assert app.sidebar.evaluate('''sidebar => {
-        const amounts = document.createTreeWalker(sidebar, NodeFilter.SHOW_TEXT, node =>
-            node.parentElement.closest('[data-testid="stMetricValue"]') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP);
-        while (amounts.nextNode()) amounts.currentNode.textContent = '+1,234,567.89 EUR';  // larger than the scenario's
-        return [...sidebar.querySelectorAll('[data-testid="stMetricLabel"] *, [data-testid="stMetricValue"] *')]
-            .filter(e => getComputedStyle(e).overflow === 'hidden' && !e.closest('svg') && e.scrollWidth > e.clientWidth)
-            .map(e => e.innerText);
-    }''') == []
+    assert app.cut_figures_with_large_amounts() == []
     app.capture('portfolio-large-amounts')
 
 
@@ -126,7 +119,7 @@ def test_a_holding_opens_its_ticker(sign_in):
     app = sign_in('investor')
     app.main.get_by_role('button', name='Open').nth(1).click()
     expect(app.main.get_by_role('heading', name='Dollar Company')).to_be_visible()
-    expect(app.page).to_have_url(f'{app.url}/stock')
+    expect(app.page).to_have_url(app.ticker_url('USCO'))
 
 
 @pytest.mark.spec('VAL-05')
@@ -170,11 +163,10 @@ def test_map_of_the_holdings(sign_in):
 @pytest.mark.spec('VAL-11')
 def test_the_map_is_coloured_by_the_chosen_return(sign_in):
     app = sign_in('investor')
-    scale = app.panel.get_by_test_id('stHtml').filter(visible=True)
     for option, limit, returns in [('Day', 2, ['+10.00%', '-2.00%']), ('Period', 30, ['+15.00%', '+10.25%']),
                                    ('Gain', 60, ['+37.50%', '+22.50%'])]:
         app.choose(option, control='Colour by')
-        expect(scale).to_have_text(f'-{limit}%+{limit}%')
+        expect(app.map_scale).to_have_text(f'-{limit}%+{limit}%')
         for tile, text in zip(tiles(app).all(), returns):
             expect(tile).to_contain_text(text)
             assert background(tile) == return_color(float(text.rstrip('%')) / 100, limit / 100)
@@ -188,7 +180,7 @@ def test_a_tile_opens_its_ticker(sign_in, act):
     tile = tiles(app).nth(1)
     tile.click() if act == 'click' else tile.press(act)
     expect(app.main.get_by_role('heading', level=1)).to_have_text('Dollar Company')
-    expect(app.page).to_have_url(f'{app.url}/stock')
+    expect(app.page).to_have_url(app.ticker_url('USCO'))
 
 
 @pytest.mark.spec('VAL-10')

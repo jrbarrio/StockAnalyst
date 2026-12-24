@@ -67,7 +67,7 @@ def test_scrip_shares_are_free(sign_in):
 def test_change_how_a_dividend_was_received(dividends):
     app = dividends()
     suggested = (f'{trading_day(515)}', 'DIVI.MC')
-    app.choose_in_last_column(row=0, option=CASH)
+    app.receive_as(CASH, row=0)
     expect(app.metric('Dividends collected')).to_have_text('152.00 EUR')
     assert received(app)[suggested] == CASH
 
@@ -80,8 +80,7 @@ def test_change_how_a_dividend_was_received(dividends):
 @pytest.mark.spec('DIV-07')
 def test_a_recorded_scrip_dividend_cannot_be_changed_to_cash(dividends):
     app = dividends()
-    app.choose_in_last_column(row=3, option=CASH)
-    expect(app.alert).to_contain_text('delete the Scrip dividend transaction')
+    assert 'delete the Scrip dividend transaction' in app.why_not_receive_in_cash(row=3)
     expect(app.metric('Dividends collected')).to_have_text('102.00 EUR')
     app.capture('dividend-recorded-as-scrip')
 

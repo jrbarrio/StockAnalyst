@@ -1,5 +1,4 @@
-"""Streamlit entry point for the UI tests: the real UI and services over in-memory data (see market.py)."""
-from stockanalyst.adapters import streamlit_app
+"""The real services over in-memory data (see market.py), for the UI tests."""
 from stockanalyst.application.customers import CustomerService
 from stockanalyst.application.loader import TickerLoader
 from stockanalyst.application.portfolio import PortfolioService
@@ -24,7 +23,7 @@ class ScenarioCustomerRepository(FakeCustomerRepository):
         return customer
 
 
-def build_services():
+def in_memory_services():
     repository = FakeRepository()
     for snapshot in stored_tickers():
         repository.save(snapshot)
@@ -32,7 +31,3 @@ def build_services():
     loader = TickerLoader(repository, FakeProvider(downloadable_tickers()))
     customers = CustomerService(ScenarioCustomerRepository(), tickers, loader)
     return Services(tickers, customers, PortfolioService(customers, tickers), loader)
-
-
-streamlit_app.build_services = build_services
-streamlit_app.main()

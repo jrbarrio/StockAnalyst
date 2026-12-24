@@ -8,13 +8,13 @@ MIN_TAP = 24  # pixels, the minimum of WCAG 2.2
 
 @pytest.mark.spec('ARC-09')
 @pytest.mark.parametrize('scenario, path, content', [
-    ('investor', '/', '.holdings-map button'), ('investor', '/stock', '.st-key-at_a_glance'),
+    ('investor', '/', '.holdings-map button'), ('investor', '/stock', None),
     ('screener', '/alerts', '.alerts-grid .ticker')])
 def test_on_a_phone_only_tables_scroll_sideways(sign_in, scenario, path, content):
     app = sign_in(scenario, path=path)
     app.page.set_viewport_size(PHONE)
     app.open(path)
-    items = app.main.locator(content)
+    items = app.main.locator(content) if content else app.glance_panel
     expect(items.first).to_be_visible()
     app.settle()
     assert app.main.evaluate('main => main.scrollWidth <= main.clientWidth')

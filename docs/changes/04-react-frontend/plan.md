@@ -113,12 +113,12 @@ splitting the gain line into its red and green areas.
 
 ## Step 2: UI tests that don't depend on Streamlit
 
-- [ ] Move to `tests/ui/app_page.py` the 34 lines of the tests that look for elements by Streamlit's internal names or
+- [x] Move to `tests/ui/app_page.py` the 34 lines of the tests that look for elements by Streamlit's internal names or
       CSS.
-- [ ] Split `AppPage` into what every UI shares and a `StreamlitPage`. Charts can be read the same way in both, as both
+- [x] Split `AppPage` into what every UI shares and a `StreamlitPage`. Charts can be read the same way in both, as both
       use Plotly.
-- [ ] Move the in-memory services out of `in_memory_app.py`, so that the API can use them too.
-- [ ] `--ui streamlit|react`, with Streamlit as the default. `make test-ui` runs both from step 3. A test whose page isn't
+- [x] Move the in-memory services out of `in_memory_app.py`, so that the API can use them too.
+- [x] `--ui streamlit|react`, with Streamlit as the default. `make test-ui` runs both from step 3. A test whose page isn't
       in React yet is skipped there with the step that will bring it.
 
 Check: the same tests pass and the same 143 rules are checked.

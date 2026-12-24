@@ -20,7 +20,7 @@ def test_ranking(sign_in):
     ]  # UNKNOWN.MC has no data
     for label, value in {'All criteria met': '1', 'Entry signal': '2', 'Tickers checked': '4'}.items():
         expect(app.side_metric(label)).to_have_text(value)
-    assert [is_framed(row) for row in rows(app).all()] == [True, True, False, False]
+    assert [is_framed(row) for row in app.ranking.all()] == [True, True, False, False]
     expect(app.main).to_contain_text('not investment advice')
     app.capture('alerts')
 
@@ -60,10 +60,10 @@ def test_select_a_ticker_in_the_grid(sign_in, act):
 @pytest.mark.spec('ALR-13')
 def test_select_a_ticker_in_the_ranking(sign_in):
     app = sign_in('screener', path='/alerts')
-    rows(app).nth(2).get_by_role('button', name='PEND.MC').click()
+    app.ranking.nth(2).get_by_role('button', name='PEND.MC').click()
     expect(criteria(app)).to_have_text('PEND.MC, Pending Iberia')
     expect(in_grid(app, 'PEND.MC')).to_have_attribute('aria-pressed', 'true')
-    expect(rows(app).get_by_role('button').filter(has_text='selected')).to_have_text(['PEND.MC · selected'])
+    expect(app.ranking.get_by_role('button').filter(has_text='selected')).to_have_text(['PEND.MC · selected'])
 
 
 @pytest.mark.spec('ALR-12')
@@ -86,18 +86,9 @@ def test_open_a_ticker(sign_in):
     expect(app.main.get_by_role('heading', level=1)).to_have_text('Pending Iberia')
 
 
-def rows(app):
-    """The tickers of the ranking, in order."""
-    return app.main.locator('[class*="st-key-alert_"]')
-
-
 def ranking(app):
-    expect(rows(app).first).to_be_visible()
-    found = []
-    for row in rows(app).all():
-        verdict, counts = row.get_by_test_id('stMarkdown').filter(has_text='timing,').inner_text().split('\n')
-        found.append((row.get_by_role('button').first.inner_text(), verdict, counts))
-    return found
+    expect(app.ranking.first).to_be_visible()
+    return [(row.get_by_role('button').first.inner_text(), *app.ranking_text(row)) for row in app.ranking.all()]
 
 
 def in_grid(app, symbol=None):

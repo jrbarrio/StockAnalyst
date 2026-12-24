@@ -1,4 +1,4 @@
-"""docs/spec/system/architecture.md: the real app.py, with no database to connect to."""
+"""docs/spec/system/architecture.md: the real entry point, with no database to connect to."""
 import time
 
 import pytest
@@ -16,7 +16,7 @@ PASSWORD = 'topsecret'
 ], ids=['stopped', 'malformed url'])
 def test_without_a_database_the_page_says_so(start_app, visit, identity_provider, database_url):
     identity_provider.user = {'sub': 'someone', 'email': 'someone@example.com', 'name': 'Someone'}
-    app = visit(start_app('app.py', DATABASE_URL=database_url))
+    app = visit(start_app(in_memory=False, DATABASE_URL=database_url))
     started = time.monotonic()
     app.page.get_by_role('button', name='Sign in with Google').click()
 

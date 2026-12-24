@@ -22,7 +22,7 @@ def test_every_page_asks_visitors_to_sign_in(visit, in_memory_app, path):
 
 @pytest.mark.spec('ACC-03')
 def test_sign_in_page_explains_how_to_configure_google(visit, start_app):
-    app = visit(start_app('tests/ui/in_memory_app.py', client_id='REPLACE_WITH_CLIENT_ID'))
+    app = visit(start_app(client_id='REPLACE_WITH_CLIENT_ID'))
 
     expect(app.alert).to_contain_text('Google sign-in is not configured yet')
     expect(app.alert).to_contain_text('.streamlit/secrets.toml')

@@ -24,9 +24,7 @@ def details(sign_in):
     def opened(scenario, symbol, tab=None):
         app = sign_in(scenario, path='/stock')
         app.expand('Observation')
-        key = f'st-key-select_{symbol.replace(".", "-")}'
-        app.sidebar.locator(f'.{key} button').filter(visible=True).click()
-        app.settle()
+        app.select_ticker(symbol)
         if tab:
             app.open_tab(tab)
         return app
@@ -55,23 +53,17 @@ NOTHING_KNOWN = {'At a glance': '–', 'Timing signals': '–', 'Fundamentals': 
                  '12-month technical target': '–', 'Next dividend': '–', 'Ex-dividend date': '–'}
 
 
-def glance(app):
-    """{label: value} of the At a glance panel."""
-    paragraphs = app.main.locator('.st-key-at_a_glance [data-testid="stMarkdown"] p').all_inner_texts()
-    return dict(text.split('\n', 1) for text in paragraphs if '\n' in text)  # not the note below them
-
-
 @pytest.mark.spec('TKD-21', 'FUT-10', 'ALR-05')
 def test_at_a_glance_for_an_observed_ticker(acme):
     app = acme('Chart')
-    facts = glance(app)
+    facts = app.glance()
     target = facts.pop('12-month technical target')
     assert target.split()[1] == 'EUR' and target.endswith('%)')
     assert facts == {
         'At a glance': 'All criteria met', 'Timing signals': '2 of 4', 'Fundamentals': '4 of 4', 'Trend': 'Mixed',
         'RSI (14)': facts['RSI (14)'], 'Next dividend': '0.2200 EUR',
         'Ex-dividend date': f'{TODAY + timedelta(days=20):%d %b %Y}', 'You hold': 'No shares'}
-    expect(app.main.locator('.st-key-at_a_glance')).to_contain_text('not investment advice')
+    expect(app.glance_panel).to_contain_text('not investment advice')
 
     app.open_tab('Technical')  # the same readings
     expect(app.metric('Trend')).to_have_text(facts['Trend'])
@@ -82,14 +74,13 @@ def test_at_a_glance_for_an_observed_ticker(acme):
 @pytest.mark.spec('TKD-21', 'FUT-11', 'WAT-12')
 def test_at_a_glance_for_owned_tickers(sign_in):
     app = sign_in('investor', path='/stock')
-    facts = glance(app)
+    facts = app.glance()
     assert facts['You hold'] == '100 shares, 1,100.00 EUR'
     assert facts['Next dividend (estimated)'] == '0.5000 EUR'
 
     app.expand('My tickers')
-    app.sidebar.locator('.st-key-select_USCO button').filter(visible=True).click()
-    app.settle()
-    facts = glance(app)
+    app.select_ticker('USCO')
+    facts = app.glance()
     assert facts['You hold'] == '10 shares, 490.00 USD'  # in the ticker's currency
     assert (facts['Next dividend'], facts['Ex-dividend date']) == ('–', '–')  # it pays none
 
@@ -280,7 +271,7 @@ def test_sections_without_data_show_a_message(sign_in):
     app = sign_in('sparse', path='/stock')
     expect(app.main.get_by_role('heading', level=1)).to_have_text('Sparse Iberia')
     expect(app.side_metric('Price')).to_have_text('–')
-    assert glance(app) == {**NOTHING_KNOWN, 'You hold': 'No shares'}
+    assert app.glance() == {**NOTHING_KNOWN, 'You hold': 'No shares'}
     for tab, message in SECTION_MESSAGES.items():
         app.open_tab(tab)
         expect(app.panel).to_contain_text(message)

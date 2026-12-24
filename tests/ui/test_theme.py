@@ -16,7 +16,7 @@ def test_one_dark_theme_with_the_apps_own_font(visit, in_memory_app, page, color
     page.on('requestfailed', lambda request: outside.append(request.url))  # local_requests_only aborts them
     app = visit(in_memory_app)
 
-    assert hex_color(app.page.get_by_test_id('stApp'), 'backgroundColor') == THEME['backgroundColor']
+    assert hex_color(app.root, 'backgroundColor') == THEME['backgroundColor']
     app.page.wait_for_function("document.fonts.check('16px \"Red Hat Text\"')")
     assert app.page.evaluate("[...document.fonts].some(f => f.family.includes('Red Hat Text') && f.status === 'loaded')")
     assert not [url for url in outside if 'font' in url]
@@ -36,11 +36,11 @@ def test_text_on_the_tags_is_dark(sign_in):
 
 
 @pytest.mark.spec('ARC-10')
-@pytest.mark.parametrize('scenario, path, selector', [
-    ('newcomer', '/', '[data-testid="stAlert"] p'), ('newcomer', '/stock', '[data-testid="stSidebar"] code')])
-def test_messages_and_commands_can_be_read(sign_in, scenario, path, selector):
-    text = sign_in(scenario, path=path).page.locator(selector).filter(visible=True).first
-    assert text.evaluate(CONTRAST) >= 4.5
+def test_messages_and_commands_can_be_read(sign_in):
+    app = sign_in('newcomer')
+    assert app.alert.locator('p').first.evaluate(CONTRAST) >= 4.5
+    app.go_to('My tickers')
+    assert app.command.first.evaluate(CONTRAST) >= 4.5
 
 
 # Of a text with the backgrounds behind it, as WCAG defines it. Both the text and the backgrounds may be translucent.

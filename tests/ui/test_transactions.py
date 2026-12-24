@@ -25,7 +25,7 @@ def history(app):
 @pytest.mark.spec('TX-01', 'TX-06', 'TX-12')
 def test_record_a_purchase(transactions):
     app = transactions('newcomer')
-    expect(app.panel.get_by_test_id('stDateInput')).to_contain_text(re.compile(rf'{TODAY:%Y}\D*{TODAY:%m}\D*{TODAY:%d}'))
+    assert app.shown_date() == (f'{TODAY:%Y}', f'{TODAY:%m}', f'{TODAY:%d}')
     app.record('flat.mc', 'Buy', 12.5, 9.5)
 
     expect(app.alert).to_contain_text(f'Bought 12.5 FLAT.MC on {TODAY} at 9.5000')
@@ -159,14 +159,7 @@ def test_splits(transactions):
     assert rows[split_day, 'SPLT.MC'] == ['Split', '+14', '–', '–', '']
     assert rows[split_day, 'MERGE.MC'] == ['Split', '-8', '–', '–', '']
     app.capture('transactions-with-splits')
-    labels = app.panel.get_by_text('Split', exact=True).filter(visible=True)
-    ratios = []
-    for label in labels.all()[:2]:
-        label.locator('xpath=ancestor::*[@data-testid="stColumn"]').get_by_test_id('stTooltipIcon').hover()
-        ratios.append(app.page.get_by_test_id('stTooltipContent').last.inner_text())
-        app.page.mouse.move(0, 0)
-        expect(app.page.get_by_test_id('stTooltipContent')).to_have_count(0)
-    assert sorted(re.findall(r'\d+:\d+', ' '.join(ratios))) == ['1:4', '3:1']
+    assert sorted(re.findall(r'\d+:\d+', ' '.join(app.split_help()))) == ['1:4', '3:1']
 
     app.open_tab('Value')
     holdings = {row[0].split()[0]: row[1:6] for row in app.list_rows('Ticker')[1:]}
