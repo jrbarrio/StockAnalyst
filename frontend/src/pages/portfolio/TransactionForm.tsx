@@ -23,14 +23,16 @@ export function TransactionForm() {
     onChange: (event: {target: {value: string}}) => setForm({...form, [name]: event.target.value}),
   });
 
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (record.isPending) return;
     record.reset();
     const symbol = form.symbol.trim().toUpperCase();
-    const missing = !symbol ? 'Enter a ticker.' : !form.date ? 'Enter the date.' : null;
-    setProblem(missing);
-    if (missing) return;
+    const wrong = unreadable(event.currentTarget);
+    const rejected = wrong.length ? `Check these values: ${wrong.join(', ')}.`
+      : !symbol ? 'Enter a ticker.' : !form.date ? 'Enter the date.' : null;
+    setProblem(rejected);
+    if (rejected) return;
     const recorded = await record.mutateAsync({...form, symbol, shares: amount(form.shares), price: amount(form.price)})
       .catch(() => null);  // shown below; the form stays as it is, to correct it
     if (recorded) setForm(emptyForm());
@@ -67,6 +69,12 @@ export function TransactionForm() {
       {record.isSuccess && !problem && <Message kind="success">{confirmation(record.data)}</Message>}
     </>
   );
+}
+
+/** The labels of the fields whose text isn't a number or a date. Their value is empty, as if nothing had been entered. */
+function unreadable(form: HTMLFormElement) {
+  return [...form.querySelectorAll('input')].filter(input => input.validity.badInput)
+    .map(input => input.labels?.[0]?.textContent?.toLowerCase());
 }
 
 function amount(text: string) {

@@ -175,7 +175,7 @@ export interface paths {
         post?: never;
         /**
          * Unfollow
-         * @description Deletes its transactions too.
+         * @description Deletes its transactions too: `transactions` is how many the customer was told.
          */
         delete: operations["unfollow"];
         options?: never;
@@ -523,7 +523,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "not_signed_in" | "forbidden_origin" | "not_found" | "ticker_not_found" | "oversold" | "exchange_rate_not_loaded" | "invalid_input" | "storage_unavailable" | "internal";
+            code: "not_signed_in" | "forbidden_origin" | "not_found" | "ticker_not_found" | "oversold" | "transactions_changed" | "exchange_rate_not_loaded" | "invalid_input" | "storage_unavailable" | "internal";
             /** Message */
             message: string;
         };
@@ -1591,7 +1591,9 @@ export interface operations {
     };
     unfollow: {
         parameters: {
-            query?: never;
+            query: {
+                transactions: number;
+            };
             header?: never;
             path: {
                 symbol: string;

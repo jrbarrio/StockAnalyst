@@ -11,7 +11,7 @@
 - **ACC-05** The first sign-in registers the customer; there is no separate registration step. Later sign-ins update the
   email, name and last sign-in time.
 - **ACC-06** A sign-in without a subject or an email is rejected. React says so and offers to sign in with another account;
-  it also says when the sign-in with Google didn't finish. Streamlit doesn't: see [GAP-12](../known-gaps.md).
+  it also says when the sign-in didn't finish, whatever the reason. Streamlit doesn't: see [GAP-12](../known-gaps.md).
 - **ACC-07** The customer is registered, or their data updated, when signing in. Streamlit does it once per browser session.
   React looks the customer up in each request; if they no longer exist, they have to sign in again.
 - **ACC-08** The sidebar shows "Signed in as" the customer's name (or email, if there is no name) and a Log out button.

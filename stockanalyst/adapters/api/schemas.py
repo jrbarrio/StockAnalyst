@@ -12,7 +12,7 @@ class Model(BaseModel):
 
 class Error(Model):
     code: Literal['not_signed_in', 'forbidden_origin', 'not_found', 'ticker_not_found', 'oversold',
-                  'exchange_rate_not_loaded', 'invalid_input', 'storage_unavailable', 'internal']
+                  'transactions_changed', 'exchange_rate_not_loaded', 'invalid_input', 'storage_unavailable', 'internal']
     message: str
 
 

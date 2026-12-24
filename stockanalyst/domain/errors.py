@@ -2,6 +2,13 @@ class InvalidInput(ValueError):
     """What the customer entered can't be accepted. The message is written for them."""
 
 
+class TransactionsChanged(Exception):
+    """A ticker has other transactions than those the customer agreed to delete with it."""
+
+    def __init__(self, symbol, count):
+        super().__init__(f'{symbol} now has {count} recorded transaction{"" if count == 1 else "s"}')
+
+
 class TickerNotFound(Exception):
     """The market data provider has no prices for this symbol."""
 

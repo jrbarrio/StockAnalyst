@@ -133,17 +133,24 @@ def test_a_rejected_sign_in_goes_back_to_the_page(app):
     assert browser(app).get('/oauth2callback').headers['location'] == '/?sign_in=failed'
 
 
+def test_claims_of_another_shape_are_rejected(app):
+    app.state.google = Google(claims='not claims')
+    assert browser(app).get('/oauth2callback').headers['location'] == '/?sign_in=failed'
+
+
 def test_a_sign_in_that_was_not_started_here_is_rejected(app):  # with the real library
     assert browser(app).get('/oauth2callback?code=1&state=2').headers['location'] == '/?sign_in=failed'
 
 
-def test_a_sign_in_without_a_database_starts_no_session(app, services, monkeypatch):
+@pytest.mark.parametrize('error, result', [
+    (StorageUnavailable('connection refused'), 'no_database'), (RuntimeError('unexpected'), 'failed')])
+def test_a_sign_in_that_cannot_be_stored_starts_no_session(app, services, monkeypatch, error, result):
     def unavailable(identity):
-        raise StorageUnavailable('connection refused')
+        raise error
     monkeypatch.setattr(services.customers, 'sign_in', unavailable)
     app.state.google = Google(ANA)
     client = browser(app)
-    assert client.get('/oauth2callback').headers['location'] == '/?sign_in=no_database'
+    assert client.get('/oauth2callback').headers['location'] == f'/?sign_in={result}'
     assert client.get('/api/session').json()['customer'] is None
 
 
@@ -253,7 +260,7 @@ def test_follow_and_stop_following(sign_in):
     assert client.get('/api/watchlist').json() == [
         {'symbol': 'SAN.MC', 'name': 'SAN.MC Inc.', 'owned': False, 'change': None, 'transactions': 0},
         {'symbol': 'TEF.MC', 'name': 'TEF.MC Inc.', 'owned': False, 'change': None, 'transactions': 0}]
-    assert client.delete('/api/watchlist/TEF.MC').status_code == 204
+    assert client.delete('/api/watchlist/TEF.MC?transactions=0').status_code == 204
     assert [ticker['symbol'] for ticker in client.get('/api/watchlist').json()] == ['SAN.MC']
 
 
@@ -360,6 +367,17 @@ def test_rejected_transactions_store_nothing(sign_in, changes, expected, message
     assert client.get('/api/transactions').json() == []
 
 
+def test_a_ticker_with_transactions_the_customer_was_not_told_about_is_not_removed(sign_in):
+    client = sign_in()
+    record(client)
+    response = client.delete('/api/watchlist/TEF.MC?transactions=0')
+    assert code(response) == (409, 'transactions_changed') and 'now has 1 recorded transaction.' in response.json()['message']
+    assert code(client.delete('/api/watchlist/TEF.MC')) == (422, 'invalid_input')
+    assert len(client.get('/api/transactions').json()) == 1
+    assert client.delete('/api/watchlist/TEF.MC?transactions=1').status_code == 204
+    assert client.get('/api/transactions').json() == []
+
+
 def test_a_purchase_that_a_sale_needs_cannot_be_deleted(sign_in):
     client = sign_in()
     record(client)
@@ -381,7 +399,7 @@ def test_customers_cannot_change_each_others_data(services, sign_in):
     assert kept[1]['payments'][0]['amount'] == 5
 
     luis.delete(f'/api/transactions/{kept[0][0]["id"]}')
-    luis.delete('/api/watchlist/TEF.MC')
+    luis.delete('/api/watchlist/TEF.MC?transactions=0')
     change = {'kind': 'scrip'}
     assert code(luis.put('/api/dividends/TEF.MC/2026-03-02', json=change)) == (422, 'invalid_input')
     record(luis)
@@ -403,7 +421,7 @@ def test_a_missing_exchange_rate(services, sign_in):
 
 
 @pytest.mark.parametrize('method, path', [
-    ('delete', 'transactions/99999999999999999999'), ('delete', 'transactions/0'), ('delete', 'watchlist/%00'),
+    ('delete', 'transactions/99999999999999999999'), ('delete', 'transactions/0'), ('delete', 'watchlist/%00?transactions=0'),
     ('put', 'dividends/%00/2026-03-02'), ('put', 'dividends/TEF.MC/yesterday')])
 def test_addresses_the_database_cannot_hold(sign_in, method, path):
     body = {'json': {'kind': 'cash'}} if method == 'put' else {}

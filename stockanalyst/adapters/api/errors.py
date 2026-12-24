@@ -6,6 +6,7 @@ from starlette.exceptions import HTTPException
 from stockanalyst.adapters.api.schemas import Error
 from stockanalyst.domain.errors import (
     ExchangeRateNotLoaded, InvalidInput, StorageUnavailable, TickerNotFound, TickerNotLoaded,
+    TransactionsChanged,
 )
 from stockanalyst.domain.portfolio import OversoldError
 
@@ -48,6 +49,10 @@ def cannot_delete(request, error):
     return error_response(409, 'oversold', f"Can't delete it: a later sale needs these shares ({error}).")
 
 
+def transactions_changed(request, error):
+    return error_response(409, 'transactions_changed', f'Nothing was deleted: {error}. Check them and try again.')
+
+
 def exchange_rate_not_loaded(request, error):
     return error_response(409, 'exchange_rate_not_loaded',
                           f"Your portfolio can't be valued because the exchange rate {error.symbol} is missing. "
@@ -83,6 +88,7 @@ HANDLERS = {
     TickerNotLoaded: ticker_not_loaded,
     OversoldError: oversold,
     CannotDelete: cannot_delete,
+    TransactionsChanged: transactions_changed,
     ExchangeRateNotLoaded: exchange_rate_not_loaded,
     InvalidInput: invalid_input,
     RequestValidationError: invalid_request,

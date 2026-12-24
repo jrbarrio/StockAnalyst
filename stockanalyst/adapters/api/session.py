@@ -47,9 +47,9 @@ async def callback(request: Request, services: Services):
     try:
         token = await request.app.state.google.authorize_access_token(request)
         claims = token['userinfo']
+        identity = VerifiedIdentity(PROVIDER, claims.get('sub'), claims.get('email'), claims.get('name'))
     except Exception:  # cancelled, forged, expired or already used, or Google can't be reached
         return sign_in_failed()
-    identity = VerifiedIdentity(PROVIDER, claims.get('sub'), claims.get('email'), claims.get('name'))
     request.session.clear()
     try:
         await run_in_threadpool(services.customers.sign_in, identity)
@@ -58,6 +58,8 @@ async def callback(request: Request, services: Services):
     except StorageUnavailable as error:
         log.warning('sign-in without a database: %s', error)
         return RedirectResponse('/?sign_in=no_database', 303)
+    except Exception:
+        return sign_in_failed()
     request.session.update(provider=identity.provider, subject=identity.subject)
     return RedirectResponse('/', 303)
 

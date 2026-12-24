@@ -29,7 +29,8 @@ Recording a transaction for a ticker that isn't followed also adds it.
 - **WAT-09** Only Observation tickers can be removed from the page. To remove an owned ticker, its shares must first be
   sold or its transactions deleted.
 - **WAT-10** Removing a ticker also deletes the customer's transactions and dividend choices for it. If it has recorded
-  transactions, the app says how many and asks for confirmation; otherwise it is removed at once.
+  transactions, the app says how many and asks for confirmation; otherwise it is removed at once. In React, if that number
+  has changed since the page was loaded, nothing is deleted: a message says how many there are now.
 - **WAT-11** The stored market data stays, as other customers may use it.
 
 ## My tickers page

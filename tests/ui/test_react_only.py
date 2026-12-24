@@ -2,6 +2,8 @@
 import pytest
 from playwright.sync_api import expect
 
+from tests.ui.market import TODAY
+
 
 @pytest.fixture(autouse=True)
 def only_react(ui):
@@ -109,3 +111,61 @@ def test_names_with_html_are_text_in_charts(sign_in):
     chart.hover(position={'x': 400, 'y': 200})
     hover = chart.locator('.hoverlayer')
     expect(hover).to_contain_text('<b>Bold</b> & *Sons* [A] $1$')
+
+
+@pytest.mark.spec('TX-14')
+def test_text_that_is_not_a_number_is_not_taken_as_an_empty_price(sign_in):
+    app = sign_in('newcomer')
+    app.open_tab('Transactions')
+    app.panel.get_by_label('Ticker', exact=True).fill('FLAT.MC')
+    app.panel.get_by_label('Shares', exact=True).fill('5')
+    price = app.panel.get_by_label('Price per share', exact=True)
+    price.press_sequentially('8e')
+    app.panel.get_by_role('button', name='Record', exact=True).click()
+    expect(app.alert.first).to_contain_text('Check these values: price per share.')
+    expect(app.panel).to_contain_text('No transactions yet')
+
+    price.press_sequentially('0')
+    app.panel.get_by_role('button', name='Record', exact=True).click()
+    expect(app.alert).to_contain_text('at 8.0000')
+
+
+@pytest.mark.spec('TX-12')
+def test_huge_amounts_can_be_seen_and_deleted(sign_in):
+    app = sign_in('newcomer')
+    app.open_tab('Transactions')
+    app.record('FLAT.MC', 'Buy', 10**12, 10**10)
+    expect(app.panel).to_contain_text('10,000,000,000,000,000,000,000.00')
+    app.page.reload()
+    expect(app.side_metric('Net invested')).to_have_text('10,000,000,000,000,000,000,000.00 EUR')
+    app.open_tab('Transactions')
+    app.panel.get_by_role('button', name='Delete').click()
+    expect(app.panel).to_contain_text('No transactions yet')
+
+
+@pytest.mark.spec('WAT-10')
+def test_a_ticker_with_transactions_the_page_does_not_know_is_not_removed(sign_in):
+    app = sign_in('watcher', path='/stock?symbol=USCO')
+    app.expand('Observation (3)')
+    for side in ('buy', 'sell'):  # in another tab
+        response = app.page.request.post(f'{app.url}/api/transactions', headers={'Origin': app.url}, data={
+            'symbol': 'USCO', 'type': side, 'date': f'{TODAY}', 'shares': 1, 'price': 50})
+        assert response.status == 201
+    remove = app.sidebar.get_by_role('button', name='Stop following USCO')
+    remove.click()
+    expect(app.side_alert).to_contain_text('USCO now has 2 recorded transactions')
+    remove.click()
+    expect(app.removal).to_contain_text('delete its 2 transactions?')
+    app.removal.get_by_role('button', name='Delete USCO').click()
+    expect(app.sidebar).to_contain_text('Observation (2)')
+
+
+@pytest.mark.spec('ALR-14')
+def test_the_address_keeps_the_selected_alert(sign_in):
+    app = sign_in('screener', path='/alerts')
+    ticker = app.main.locator('.ticker[aria-pressed="false"]').first
+    symbol = ticker.inner_text()
+    ticker.click()
+    expect(app.page).to_have_url(f'{app.url}/alerts?symbol={symbol}')
+    app.page.reload()
+    expect(app.main.locator('.ticker[aria-pressed="true"]')).to_have_text(symbol)

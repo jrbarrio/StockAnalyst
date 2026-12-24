@@ -5,7 +5,7 @@ from stockanalyst.application.loader import TickerLoader
 from stockanalyst.application.ports import CustomerRepository
 from stockanalyst.application.service import TickerService
 from stockanalyst.domain import portfolio, screening
-from stockanalyst.domain.errors import InvalidInput, TickerNotLoaded
+from stockanalyst.domain.errors import InvalidInput, TickerNotLoaded, TransactionsChanged
 from stockanalyst.domain.customers import Customer, VerifiedIdentity, WatchlistItem, normalize_symbol
 from stockanalyst.domain.portfolio import Transaction
 
@@ -82,9 +82,15 @@ class CustomerService:
         self.repository.add_to_watchlist(customer.id, symbol)
         return symbol
 
-    def unwatch(self, customer: Customer, symbol) -> None:
-        """Stop following a ticker. Its transactions are deleted too."""
-        self.repository.remove_from_watchlist(customer.id, normalize_symbol(symbol))
+    def unwatch(self, customer: Customer, symbol, agreed=None) -> None:
+        """Stop following a ticker. Its transactions are deleted too: `agreed` is how many the customer was told, and
+        with any other number it raises TransactionsChanged. None skips the check."""
+        symbol = normalize_symbol(symbol)
+        if agreed is not None:
+            recorded = sum(t.symbol == symbol for t in self.repository.transactions(customer.id))
+            if recorded != agreed:
+                raise TransactionsChanged(symbol, recorded)
+        self.repository.remove_from_watchlist(customer.id, symbol)
 
     # --- Transactions --------------------------------------------------------
 

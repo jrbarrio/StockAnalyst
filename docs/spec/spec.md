@@ -1,6 +1,7 @@
 # StockAnalyst specifications
 
-StockAnalyst is a Streamlit web app for private investors who follow stocks and own some of them. Each customer signs
+StockAnalyst is a web app for private investors who follow stocks and own some of them. It has two versions while
+[React replaces Streamlit](../changes/04-react-frontend/plan.md); a rule that differs between them says so. Each customer signs
 in with Google, keeps a list of tickers, records purchases and sales, and sees what the portfolio is worth, what it
 has earned and which stocks match a set of dividend-value criteria.
 

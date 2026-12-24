@@ -20,7 +20,7 @@ Transactions are the only source of a customer's holdings. Shares, cost, gains a
 - **TX-04** The price can't be negative. If left empty, the close of that day is used, or the last one before it, as
   quoted then (not adjusted for later splits). If there is no earlier price, the customer has to enter one.
 - **TX-14** A transaction with shares, a date or a price out of range is rejected with a message, never recorded with
-  another value.
+  another value. In React, so is one with text that isn't a number.
 - **TX-05** A sale of more shares than held on its date is rejected. Adding a sale in the past is also rejected if it
   leaves a later sale without enough shares.
 - **TX-06** A ticker that isn't followed yet is added first, and downloaded if needed.

@@ -6,7 +6,7 @@ type Value = number | null | undefined;
 
 /** Like Python's f'{value:,.{digits}f}': exact halves go to the even digit. */
 function fixed(value: number, digits: number, thousands = ',') {
-  const exact = Math.abs(value).toFixed(100);  // every decimal a number can have, or more than enough of them
+  const exact = decimals(Math.abs(value));
   const cut = exact.indexOf('.') + 1 + digits;
   const kept = BigInt(exact.slice(0, cut).replace('.', ''));
   const rest = exact.slice(cut), half = '5'.padEnd(rest.length, '0');
@@ -14,6 +14,12 @@ function fixed(value: number, digits: number, thousands = ',') {
   const text = rounded.toString().padStart(digits + 1, '0');
   const whole = text.slice(0, text.length - digits).replace(/\B(?=(\d{3})+$)/g, thousands);
   return (isNegative(value) ? '-' : '') + whole + (digits ? `.${text.slice(-digits)}` : '');
+}
+
+/** Every decimal a number can have, or more than enough of them. From 1e21 on toFixed gives an exponent instead, but those
+ * numbers are whole. */
+function decimals(value: number) {
+  return value < 1e21 ? value.toFixed(100) : `${BigInt(value)}.${'0'.repeat(100)}`;
 }
 
 function isNegative(value: number) {

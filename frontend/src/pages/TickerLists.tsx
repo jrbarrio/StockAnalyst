@@ -15,7 +15,7 @@ interface Props {
   tickers: Ticker[];
   selected: string | undefined;
   onSelect: (symbol: string) => void;
-  onRemove: (symbol: string) => Promise<void>;
+  onRemove: (ticker: Ticker) => Promise<void>;
   problem: string | undefined;
 }
 
@@ -49,14 +49,15 @@ export function TickerLists({tickers, selected, onSelect, onRemove, problem}: Pr
   );
 }
 
-function Remove({ticker: {symbol, transactions}, onRemove}: {ticker: Ticker; onRemove: Props['onRemove']}) {
+function Remove({ticker, onRemove}: {ticker: Ticker; onRemove: Props['onRemove']}) {
+  const {symbol, transactions} = ticker;
   const dialog = useRef<HTMLDialogElement>(null);
   const [removing, setRemoving] = useState(false);
 
   async function remove() {
     setRemoving(true);
     dialog.current?.close();
-    await onRemove(symbol).catch(() => setRemoving(false));  // the list says why
+    await onRemove(ticker).catch(() => setRemoving(false));  // the list says why
   }
 
   return (

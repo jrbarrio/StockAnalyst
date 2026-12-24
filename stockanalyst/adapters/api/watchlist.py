@@ -25,6 +25,6 @@ def follow(ticker: NewTicker, customer: SignedInCustomer, services: Services) ->
 
 
 @router.delete('/{symbol}', status_code=204)
-def unfollow(symbol: Symbol, customer: SignedInCustomer, services: Services) -> None:
-    """Deletes its transactions too."""
-    services.customers.unwatch(customer, symbol)
+def unfollow(symbol: Symbol, transactions: int, customer: SignedInCustomer, services: Services) -> None:
+    """Deletes its transactions too: `transactions` is how many the customer was told."""
+    services.customers.unwatch(customer, symbol, agreed=transactions)

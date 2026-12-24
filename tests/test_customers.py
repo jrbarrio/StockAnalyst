@@ -7,7 +7,7 @@ from stockanalyst.application.loader import TickerLoader
 from stockanalyst.application.service import TickerService
 from stockanalyst.domain.customers import VerifiedIdentity
 from stockanalyst.domain.portfolio import BUY, SELL, OversoldError
-from stockanalyst.domain.errors import InvalidInput, TickerNotFound, TickerNotLoaded
+from stockanalyst.domain.errors import InvalidInput, TickerNotFound, TickerNotLoaded, TransactionsChanged
 from tests.fakes import FakeCustomerRepository, FakeProvider, FakeRepository, snapshot
 
 ANA = VerifiedIdentity('google', 'sub-ana', 'ana@example.com', 'Ana')
@@ -188,6 +188,17 @@ def test_unwatch_deletes_the_tickers_transactions(setup):
     buy(customers, ana, 'TEF.MC', 10)
     customers.unwatch(ana, 'TEF.MC')
     assert customers.transactions(ana) == []
+
+
+def test_unwatch_deletes_only_as_many_transactions_as_agreed(setup):
+    customers, _ = setup
+    ana = customers.sign_in(ANA)
+    buy(customers, ana, 'TEF.MC', 10)
+    with pytest.raises(TransactionsChanged, match='TEF.MC now has 1 recorded transaction$'):
+        customers.unwatch(ana, 'tef.mc', agreed=0)
+    assert len(customers.transactions(ana)) == 1
+    customers.unwatch(ana, 'tef.mc', agreed=1)
+    assert customers.watchlist(ana) == []
 
 
 def test_watching_an_owned_ticker_keeps_it_in_the_portfolio(setup):

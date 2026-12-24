@@ -414,7 +414,7 @@
     "/api/watchlist/{symbol}": {
       "delete": {
         "summary": "Unfollow",
-        "description": "Deletes its transactions too.",
+        "description": "Deletes its transactions too: `transactions` is how many the customer was told.",
         "operationId": "unfollow",
         "parameters": [
           {
@@ -426,6 +426,15 @@
               "maxLength": 30,
               "pattern": "^[!-~]*$",
               "title": "Symbol"
+            }
+          },
+          {
+            "name": "transactions",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Transactions"
             }
           }
         ],
@@ -1413,6 +1422,7 @@
               "not_found",
               "ticker_not_found",
               "oversold",
+              "transactions_changed",
               "exchange_rate_not_loaded",
               "invalid_input",
               "storage_unavailable",

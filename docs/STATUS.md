@@ -30,3 +30,4 @@ What each change altered in the [diagrams](architecture/README.md):
 | 01 | Web app and loader components | Connection pool shared by both repositories |
 | 02 | Context, containers, deployment | Backup scripts, backup folder and daily timer; the database accepts only local connections |
 | 03 | Web app components, containers, deployment | Map and grid components in JavaScript, the theme, and the font served by the app |
+| 04 | Web app components, containers, deployment | The HTTP API and the React client, beside Streamlit until step 9 |
