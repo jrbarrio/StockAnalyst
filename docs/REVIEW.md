@@ -12,6 +12,10 @@ Make a separate pass over every change for each of these:
 - **Described by the spec:** every piece of behavior in the change has a home in its area's file in `docs/spec/`, or in `docs/spec/spec.md` if it belongs to the whole product. Flag any code that the spec doesn't describe, including each setting or environment variable it reads, even one only the tests set, and what other tabs and states see. Flag any spec file the change affects but leaves out of date, and any area file missing from the index in `docs/spec/spec.md`.
 - **Matches STANDARDS.md:** the code follows `docs/STANDARDS.md`, the repo's coding guidelines.
 
+## Before reporting
+
+Try each finding against something that behaves like the real thing: a stand-in that accepts what the server refuses proves nothing. Look in the plan for what a real request has already settled. Say which findings come only from reading the code or the documentation, and what would confirm them; one of these isn't Important until it is confirmed.
+
 ## Important
 
 An Important finding must be fixed before the change merges. A finding is Important if the change breaks behavior that should work, leaks data or breaks a rule in CLAUDE.md or AGENTS.md.

@@ -185,6 +185,65 @@ def test_without_a_provider_the_model_may_be_the_problem(model, no_provider, cap
     assert KEY not in caplog.text
 
 
+# Every name in https://openrouter.ai/docs/api-reference/errors and /limits on 2026-12-24, but those of images, which are
+# never sent: its status, its metadata and what the app does.
+DOCUMENTED = [
+    (400, {'error_type': 'context_length_exceeded'}, 'too_long'),
+    (400, {'error_type': 'max_tokens_exceeded'}, 'too_long'),
+    (400, {'error_type': 'token_limit_exceeded'}, 'too_long'),
+    (400, {'error_type': 'string_too_long'}, 'too_long'),
+    (400, {'error_type': 'invalid_request'}, 'model'),
+    (400, {'error_type': 'invalid_prompt'}, 'refused'),
+    (401, {'error_type': 'authentication'}, CopilotNotConfigured),
+    (402, {'error_type': 'payment_required'}, 'spent'),
+    (402, {'limit_source': 'openrouter_credits'}, 'spent'),
+    (402, {'limit_source': 'openrouter_key_limit'}, 'spent'),
+    (402, {'limit_source': 'openrouter_credits', 'reason': 'weight_exceeds_budget'}, 'too_expensive'),
+    (
+        402,
+        {'limit_source': 'openrouter_in_flight_budget', 'reason': 'in_flight_budget_exhausted'},
+        CopilotUnavailable,
+    ),
+    (403, {'error_type': 'permission_denied'}, 'not_allowed'),
+    (403, {'error_type': 'permission_denied', 'patterns': ['ignore']}, 'refused'),
+    (403, {'reasons': ['violence'], 'flagged_input': 'x'}, 'refused'),
+    (403, {'error_type': 'content_policy_violation'}, 'refused'),
+    (403, {'error_type': 'refusal'}, 'refused'),
+    (403, {'limit_source': 'openrouter_key_limit'}, 'spent'),
+    (403, {'limit_source': 'openrouter_workspace_budget'}, 'spent'),
+    (403, {'limit_source': 'openrouter_guardrail_budget'}, 'spent'),
+    (404, {'error_type': 'not_found'}, 'model'),
+    (408, {}, CopilotUnavailable),
+    (412, {'error_type': 'precondition_failed'}, CopilotUnavailable),
+    (413, {'error_type': 'payload_too_large'}, 'too_long'),
+    (422, {'error_type': 'unprocessable'}, 'model'),
+    (429, {'error_type': 'rate_limit_exceeded'}, CopilotUnavailable),  # of a provider: those of the key say more
+    (429, {'limit_source': 'openrouter_guardrail_rate_limit'}, 'requests'),
+    (429, {'limit_source': 'openrouter_new_account', 'headers': {'X-RateLimit-Reset': RESET}}, 'requests'),
+    (500, {'error_type': 'server'}, CopilotUnavailable),
+    (500, {'error_type': 'unmapped'}, CopilotUnavailable),
+    (502, {'error_type': 'provider_unavailable'}, CopilotUnavailable),
+    (503, {'error_type': 'provider_overloaded'}, CopilotUnavailable),
+    (503, {}, CopilotUnavailable),
+    (504, {'error_type': 'timeout'}, CopilotUnavailable),
+]
+
+
+@pytest.mark.parametrize('inside_an_answer', [False, True])
+@pytest.mark.parametrize('status, metadata, expected', DOCUMENTED)
+def test_every_documented_error_is_told_apart(status, metadata, expected, inside_an_answer):
+    content = {'error': {'code': status, 'message': KEY, 'metadata': metadata}}
+    with pytest.raises((CopilotNotConfigured, CopilotLimitReached, CopilotRejected, CopilotUnavailable)) as raised:
+        answering(200 if inside_an_answer else status, content).reply([QUESTION], [TOOL])
+    error = raised.value
+    if isinstance(error, CopilotRejected):
+        assert error.reason == expected
+    elif isinstance(error, CopilotLimitReached):
+        assert ('spent' if error.spent else 'requests') == expected
+    else:
+        assert type(error) is expected
+
+
 @pytest.mark.parametrize('reset, until', [(RESET, datetime(2026, 12, 23, 4, 26, 40, tzinfo=UTC)), ('soon', None)])
 def test_a_limit_says_when_it_ends_if_openrouter_does(reset, until):
     with pytest.raises(CopilotLimitReached) as raised:

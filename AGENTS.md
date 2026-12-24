@@ -10,10 +10,18 @@ When code calls an outside service, read its current documentation before writin
 summary, and list in the change's plan every way that a request can go wrong: the errors, and also the answers that look
 successful but aren't, such as one refused, empty or cut off halfway. Say what solves each one: waiting, paying, changing
 the request or correcting a setting. The message says that, and Try again is offered only if repeating the same request
-can work. What only the owner can solve says so in the log. Test every entry of the list. When a fix adds an entry, check
-the others again.
+can work: name the errors where it can, so that any other has no button. What only the owner can solve says so in the log.
+Copy every name of the documentation into the cases of one test, with what the app does for each, as `DOCUMENTED` in
+`tests/test_copilot.py`; the list in the plan explains them. When a fix adds an entry, check the others again. When a real
+request settles what the documentation doesn't, write the result in the plan.
 
 For anything that takes time or can fail, test past the error: press the button that it offers, and check what is left on
-the page. Test also an answer that arrives after Stop, and a change made elsewhere on the page meanwhile.
+the page. Test also what else the customer can do then, such as asking something new instead, and that nothing already done
+is forgotten. For each thing that can be waiting, a request or a question to the customer, test Stop, an answer that
+arrives late, and a change made elsewhere on the page that makes it out of date. A fix that adds a request adds its
+failures too.
+
+A language model reads figures only by their names and the instructions. When one that it gets isn't what its name
+suggests, such as a percentage without `_pct` or a rate that is an amount, say so in its schema and in the instructions.
 
 At Deploy, after the review fixes and before the merge, follow `docs/IMPROVE.md`.
