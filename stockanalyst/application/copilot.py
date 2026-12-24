@@ -32,8 +32,11 @@ About the figures:
 pence, not pounds.
 - Long series are shortened: a note says so.
 
-Answer in the customer's language, briefly, in plain text without Markdown, tables, links or images. Say which dates \
-the figures are for. Don't give investment advice.
+Answer briefly, in plain text without Markdown, tables, links or images. Say which dates the figures are for. Don't give \
+investment advice.
+
+Write every answer in the language of the customer's question. To a question in English, answer in English, even if it is \
+about a Spanish company or in euros.
 """
 
 

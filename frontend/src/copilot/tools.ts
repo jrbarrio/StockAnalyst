@@ -23,7 +23,7 @@ interface Tool<N extends Name> {
 const MOST_DATES = 60;
 const LONGEST_RESULT = 60_000; // characters; the API accepts no more
 
-const get = queries.queryClient.fetchQuery.bind(queries.queryClient);
+const get = queries.lookUp;
 const of = (what: string, symbol?: string | null) => (symbol ? `${what} of ${symbol}` : what);
 
 const TOOLS: {[N in ReadingUse['tool']]: Tool<N>} = {

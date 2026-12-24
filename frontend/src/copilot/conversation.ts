@@ -1,8 +1,8 @@
 /** A conversation with the Copilot. It asks the API for each step, uses the tools that the step wants and sends their
  * results, until there is an answer. */
 import {ApiError, request, type Schemas, stopsThePage} from '../api/client';
-import {discardKeptData, noticeError} from '../api/queries';
-import {prepare, type Proposal} from './changes';
+import {noticeError} from '../api/queries';
+import {nameOf, prepare, type Proposal} from './changes';
 import {changesData, type ChangingUse, labelOf, read, type ReadingUse} from './tools';
 
 type Message = Schemas['Conversation']['messages'][number];
@@ -30,7 +30,8 @@ export interface State {
 
 const MOST_STEPS = 8; // requests to the model for a question
 const LONGEST_PAST = 60_000; // characters of earlier questions and answers
-const LONGEST_PENDING = 230_000; // both, with room to spare in what the API accepts
+const LONGEST_PENDING = 230_000; // the last question and what was looked up for it
+const LONGEST_CONVERSATION = 300_000; // what the API accepts
 
 export class Conversation {
   private state: State = {entries: [], busy: false, canRetry: false};
@@ -106,6 +107,9 @@ export class Conversation {
 
   private async answer(signal: AbortSignal) {
     while (this.steps < MOST_STEPS) {
+      if (lengthOf([...this.past, ...this.pending]) > LONGEST_CONVERSATION) {
+        return this.end({kind: 'problem', text: 'This needs too much data. Ask for something simpler, or in parts.'});
+      }
       const {text, calls} = await this.nextStep(signal);
       if (signal.aborted) return;
       this.steps += 1;
@@ -164,10 +168,14 @@ export class Conversation {
     try {
       proposal = await prepare(use);
     } catch (error) {
+      if (!signal.aborted) this.add({kind: 'tool', label: nameOf(use), state: 'failed'});
       return refusal(error);
     }
-    if (typeof proposal === 'string') return proposal;
     if (signal.aborted) return '';
+    if (typeof proposal === 'string') {
+      this.add({kind: 'tool', label: nameOf(use), state: 'failed'});
+      return proposal;
+    }
     const id = this.add({kind: 'proposal', proposal, state: 'waiting'});
     if (!(await this.decision(id))) return 'The customer declined: nothing was changed.';
     try {
@@ -178,7 +186,6 @@ export class Conversation {
       const problem = mayHaveBeenMade(error) ? UNKNOWN_RESULT : (error as Error).message;
       this.change(id, {state: 'failed', problem});
       if (!mayHaveBeenMade(error)) return refusal(error);
-      void discardKeptData();
       throw new ApiError('internal', 'The conversation has stopped because of the change above.');
     }
   }

@@ -1,5 +1,13 @@
 /** What the pages ask for, and for how long each answer is good. */
-import {MutationCache, QueryCache, QueryClient, queryOptions, useMutation} from '@tanstack/react-query';
+import {
+  CancelledError,
+  type FetchQueryOptions,
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  queryOptions,
+  useMutation,
+} from '@tanstack/react-query';
 import type {PERIODS, PeriodLabel} from '../components/periods';
 import {ApiError, request, type Schemas, setShownCustomer, stopsThePage} from './client';
 import {setOutage} from './outage';
@@ -130,6 +138,19 @@ export const newsQuery = (symbol: string) =>
     ...DETAILS,
   });
 
+/** What a query gives, outside a component. A change discards what is being asked for too: then it is asked for again. */
+export async function lookUp<Data, Kept, Key extends readonly unknown[]>(
+  query: FetchQueryOptions<Data, Error, Kept, Key>,
+): Promise<Kept> {
+  for (;;) {
+    try {
+      return await queryClient.fetchQuery(query);
+    } catch (error) {
+      if (!(error instanceof CancelledError)) throw error;
+    }
+  }
+}
+
 /** A change to the customer's data. Whatever the pages keep may be wrong after it. */
 export function useChange<Input, Output>(change: (input: Input) => Promise<Output>) {
   return useMutation({mutationFn: change, onSuccess: discardKeptData});
@@ -138,12 +159,12 @@ export function useChange<Input, Output>(change: (input: Input) => Promise<Outpu
 /** The same outside a component. */
 export async function makeChange<Output>(change: () => Promise<Output>) {
   try {
-    const result = await change();
-    void discardKeptData();
-    return result;
+    return await change();
   } catch (error) {
     noticeError(error as Error);
     throw error;
+  } finally {
+    void discardKeptData(); // also if it failed: it may have been made, or its ticker followed (GAP-05)
   }
 }
 

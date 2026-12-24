@@ -1,7 +1,7 @@
 import {screen, waitFor, within} from '@testing-library/react';
 import {expect, test, vi} from 'vitest';
 import {type Schemas} from '../api/client';
-import {queryClient} from '../api/queries';
+import {discardKeptData, queryClient} from '../api/queries';
 import {Failure, openApp} from '../testing/app';
 import {customer, news, prices, session, watchlist} from '../testing/data';
 import {thinned} from './tools';
@@ -342,12 +342,24 @@ test('the model is told why a change was rejected', async () => {
   expect(results(asked()[1]!)).toEqual(['It failed: You only have 100 shares.']);
 });
 
-test('a change without a clear answer stops the conversation', async () => {
-  const {ask, asked, user, log} = await openCopilot([step(BUY)], {'POST /api/transactions': new Failure(500, null)});
+test.each([
+  ['the app fails', () => Promise.resolve(Response.json(null, {status: 500}))],
+  ['there is no answer', () => Promise.reject(new TypeError('Failed to fetch'))],
+  [
+    'the database is out',
+    () => Promise.resolve(Response.json({code: 'storage_unavailable', message: 'No database.'}, {status: 503})),
+  ],
+])('a change without a clear answer stops the conversation: %s', async (_, reply) => {
+  const {ask, asked, user, log} = await openCopilot([step(BUY)]);
+  const api = globalThis.fetch;
+  vi.stubGlobal('fetch', (address: string, options: RequestInit) =>
+    address === '/api/transactions' && options.method?.toUpperCase() === 'POST' ? reply() : api(address, options),
+  );
   await ask('Buy');
   await user.click(within(await card()).getByRole('button', {name: 'Confirm'}));
   expect(await within(log).findByText(/may or may not have been made. Check the page/)).toBeVisible();
-  expect(screen.queryByRole('button', {name: /Try again|Stop/})).toBeNull();
+  const panel = within(screen.getByRole('region', {name: 'Copilot'}));
+  expect(panel.queryByRole('button', {name: /Try again|Stop/})).toBeNull();
   expect(asked()).toHaveLength(1);
 });
 
@@ -403,4 +415,39 @@ test('a change being prepared when it was stopped is not asked for later', async
   await within(log).findByText('Second.');
   await waitFor(() => expect(queryClient.isFetching()).toBe(0));
   expect(screen.queryByRole('group')).toBeNull();
+});
+
+test('a change made on the page meanwhile does not end what is being looked up', async () => {
+  const {ask, asked, log} = await openCopilot([step({tool: 'get_portfolio', period: '1mo'}), answer('Fine.')]);
+  const api = globalThis.fetch;
+  const waiting: (() => void)[] = [];
+  vi.stubGlobal('fetch', async (address: string, options: RequestInit) => {
+    if (address.startsWith('/api/portfolio') && !waiting.length) {
+      await new Promise<void>(resolve => waiting.push(resolve));
+    }
+    return api(address, options);
+  });
+  await ask('How is it going?');
+  await waitFor(() => expect(waiting).toHaveLength(1));
+  await discardKeptData(); // what any change on a page does
+  waiting[0]!();
+  expect(await within(log).findByText('Fine.')).toBeVisible();
+  expect(results(asked()[1]!)[0]).toContain('"period_gain":150');
+});
+
+test('a model that writes too much ends the question, without a Try again that would fail', async () => {
+  const wordy = () => ({...step({tool: 'list_followed_tickers'}), text: 'a'.repeat(160_000)});
+  const {ask, asked, log} = await openCopilot([wordy(), wordy()]);
+  await ask('Everything');
+  expect(await within(log).findByText(/needs too much data/)).toBeVisible();
+  expect(asked()).toHaveLength(2);
+  expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
+});
+
+test('a change that is not asked for is shown as failed', async () => {
+  const followed = step({tool: 'follow_ticker', symbol: watchlist[0]!.symbol});
+  const {ask, log} = await openCopilot([followed, answer('You already do.')]);
+  await ask('Follow it');
+  await within(log).findByText('You already do.');
+  expect(log).toHaveTextContent(`Follow ${watchlist[0]!.symbol} (failed)`);
 });

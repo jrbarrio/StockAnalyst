@@ -46,12 +46,13 @@ confirm it, with the same requests as the pages.
 
 - **COP-17** Before a change, a card shows what will be done, and only its Confirm button sends it, once. Until it is
   answered, no other question can be sent. Cancel and Stop change nothing. Several changes are asked for one by one.
-  After a change, the pages show it at once.
+  After a change, the pages show it at once. A change made on a page doesn't interrupt the Copilot: what it was looking
+  up is asked for again.
 - **COP-18** The app makes the card from the checked arguments, never from the text of the model. A transaction shows its
   type, ticker, shares with every decimal, price or "That day's close", and date. The card says if a ticker will also be
   followed, and that it may be downloaded. The Confirm button doesn't have the focus at first.
 - **COP-20** There is no card for a dividend that wasn't received or is recorded as a transaction (DIV-07), nor to follow
-  a ticker already followed: the model is told why.
+  a ticker already followed: the panel shows the change as failed, and the model is told why.
 - **COP-21** If a change is rejected, the card and the model say why. If it isn't clear whether it was made, because there
   was no answer or the app failed, the conversation stops and the card says to check the page before trying again. While a
   change is being sent, Stop is disabled.
@@ -72,10 +73,10 @@ confirm it, with the same requests as the pages.
 ## Limits and errors
 
 - **COP-08** A question has up to 4,000 characters, the result of a tool 60,000 and a conversation 300,000. An answer is
-  cut at 20,000 characters, and a step uses at most 10 tools. A
-  question makes at most 8 requests to the model; if that isn't enough, the Copilot asks for something simpler.
+  cut at 20,000 characters, and a step uses at most 10 tools. A question makes at most 8 requests to the model. If
+  that, or the length of the conversation, isn't enough, the Copilot asks for something simpler.
 - **COP-09** If there is no key, or OpenRouter rejects it, the Copilot says how to configure it. If a limit of the key is
-  reached, it says so, and when to try again if OpenRouter does. If the models are busy, take more than 60 seconds or
+  reached, of requests or of spending, it says so, and when to try again if OpenRouter does. If the models are busy, take more than 60 seconds or
   give an answer that is empty or makes no sense, it says so. These messages never quote OpenRouter or the key, and
   the page goes on working. Try again repeats only the last request to the model, not the tools already used or
   the changes made.

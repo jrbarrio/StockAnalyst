@@ -123,6 +123,10 @@ def limit(**extra):
     return {'error': {'code': 429, 'message': f'Rate limit exceeded for {KEY}', **extra}}
 
 
+def spent(source, **extra):
+    return {'error': {'code': 403, 'message': KEY, 'metadata': {'limit_source': source, **extra}}}
+
+
 @pytest.mark.parametrize(
     'model, error',
     [
@@ -131,6 +135,9 @@ def limit(**extra):
         (answering(429, limit(), {'X-RateLimit-Reset': RESET}), CopilotLimitReached),
         (answering(429, limit(metadata={'headers': {'X-RateLimit-Reset': RESET}})), CopilotLimitReached),
         (answering(200, limit(metadata={'headers': {'X-RateLimit-Reset': RESET}})), CopilotLimitReached),
+        (answering(403, spent('openrouter_key_limit')), CopilotLimitReached),
+        (answering(403, {'error': {'code': 403, 'message': KEY}}), CopilotUnavailable),
+        (answering(402, spent('openrouter_in_flight_budget')), CopilotUnavailable),
         (answering(429, limit()), CopilotUnavailable),
         (answering(429, limit(metadata={'headers': 'none'})), CopilotUnavailable),
         (answering(502, text='<html>Bad gateway</html>'), CopilotUnavailable),
@@ -155,6 +162,16 @@ def test_errors(model, error, caplog):
 def test_a_limit_says_when_it_ends_if_openrouter_does(reset, until):
     with pytest.raises(CopilotLimitReached) as raised:
         answering(429, limit(), {'X-RateLimit-Reset': reset}).reply([QUESTION], [TOOL])
+    assert raised.value.until == until
+
+
+@pytest.mark.parametrize(
+    'reset, until',
+    [('2026-12-28T00:00:00.000Z', datetime(2026, 12, 28, tzinfo=UTC)), (None, None), ('soon', None), (5, None)],
+)
+def test_a_spent_key_says_when_it_can_be_used_again_if_openrouter_does(reset, until):
+    with pytest.raises(CopilotLimitReached) as raised:
+        answering(403, spent('openrouter_key_limit', resets_at=reset)).reply([QUESTION], [TOOL])
     assert raised.value.until == until
 
 

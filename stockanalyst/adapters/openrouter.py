@@ -17,6 +17,8 @@ log = logging.getLogger(__name__)
 URL = 'https://openrouter.ai/api/v1/chat/completions'
 SECONDS = 60  # for the whole answer
 LARGEST_ANSWER = 1_000_000  # bytes
+IN_FLIGHT = 'openrouter_in_flight_budget'  # what the requests being answered may cost: it passes in a moment
+SPENT = ('openrouter_key_limit', 'openrouter_workspace_budget', 'openrouter_guardrail_budget')
 RESET = 'x-ratelimit-reset'  # when a limit of the key ends; a provider that is busy doesn't send it
 
 
@@ -140,8 +142,11 @@ def failure(code, headers, metadata):
     code = str(code)
     if code == '401':
         return CopilotNotConfigured('key rejected')
-    if code == '402':  # no credit left, which stops the free models too
+    source = metadata.get('limit_source')
+    if code == '402' and source != IN_FLIGHT:  # no credit left, which stops the free models too
         return CopilotLimitReached()
+    if code == '403' and source in SPENT:  # other 403 are refusals of a request
+        return CopilotLimitReached(instant(metadata.get('resets_at')))
     reset = headers.get(RESET) or reset_in(metadata)
     if code == '429' and reset is not None:
         return CopilotLimitReached(moment(reset))
@@ -160,4 +165,11 @@ def moment(milliseconds):
     try:
         return datetime.fromtimestamp(int(milliseconds) / 1000, UTC)
     except TypeError, ValueError, OverflowError, OSError:
+        return None
+
+
+def instant(text):
+    try:
+        return datetime.fromisoformat(text).astimezone(UTC)
+    except TypeError, ValueError, OverflowError:
         return None

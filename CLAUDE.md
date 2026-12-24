@@ -14,7 +14,7 @@ uv run lefthook install          # once: format and check before each commit (le
 make db-up                       # start Postgres (Docker); needed by the app and the loader
 make app                         # http://localhost:8501; needs Node, and secrets.toml (see the .example)
 make frontend-dev                # http://localhost:5173, updated as you edit the client; needs app
-make api-types                   # after changing the API's schemas or routes
+make api-types                   # after changing the API's schemas or routes, or the Copilot's tools
 make load                        # refresh every followed ticker and the exchange rates they need
 make load TICKERS="TEF.MC"       # only these, without exchange rates
 make db-schema                   # apply db/init/*.sql to the existing database (keeps data)

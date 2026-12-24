@@ -202,7 +202,7 @@ Check: success criteria 3 and 5, with the fake model.
 
 ## Step 5: try it for real and finish
 
-- [ ] With the real model, over the in-memory data and never the owner's: the questions of the intent, each change,
+- [x] With the real model, over the in-memory data and never the owner's: the questions of the intent, each change,
       something without a tool, and the headline. Repeat each at least 5 times, as the model changes each time, and note
       here how many were right, the requests used and the time taken. This takes about a day's free requests or more.
       **Partly done** on 2026-12-24, in a browser with `openrouter/free`: the key's free requests for the day ran out
@@ -220,12 +220,24 @@ Check: success criteria 3 and 5, with the fake model.
       | The headline | 2 of 2 | Quoted it, without a card |
 
       Nothing changed without Confirm. A question took 2 or 3 requests, and a request 2 to 4 s as the median, 40 s or
-      more at worst. Some answers have Markdown marks in spite of the instructions. **Still to do:** the 5 repeats, with
-      the corrected instructions, on another day or with a key with a higher limit.
+      more at worst. Some answers have Markdown marks in spite of the instructions.
+      **Repeated** the same day with the model the owner chose, `openai/gpt-6-luna`, which isn't free: 5 runs of each of
+      the 8 cases, 40 of 40 right. A question took 1 to 3 requests, 2 on average, and 2 to 7 s; the slowest request, 4 s.
+      The 81 requests cost 0.005 dollars. Nothing changed without Confirm, and the headline never made a card appear.
+      Six answers to questions in English were in Spanish; with the instruction about the language
+      corrected, and after the fixes of the review, 45 of 45 were right and in the language of the question, which was
+      Spanish in 5 of them.
+
 - [x] Correct the instructions and the descriptions of the tools with what is learnt.
-- [ ] A security review, and a review against `docs/REVIEW.md`. Only the author has gone over the change so far.
-- [ ] The owner tries it with their own data and accepts it.
-- [ ] `docs/IMPROVE.md`, and the status in `docs/STATUS.md`.
+- [x] A security review, and a review against `docs/REVIEW.md`, by an agent that didn't write the change, only reading
+      the code. Security: nothing found. One Important finding, fixed: a change made on a page while the Copilot was
+      looking something up ended the conversation. Also fixed: numbers of more than 15 digits were stored rounded,
+      unlike in the card; a change without a card left no trace in the panel; a conversation that was too long offered
+      a Try again that couldn't work; and, from OpenRouter's documentation, a key that has spent its limit (403) and a
+      passing limit (402) were confused with other errors. That a rejected transaction can leave its ticker followed is
+      GAP-05, from before; the pages now show it at once if the Copilot asked for it.
+- [x] The owner tries it with their own data and accepts it. Accepted on 2026-12-24.
+- [x] `docs/IMPROVE.md`, and the status in `docs/STATUS.md`.
 
 Check: the six success criteria.
 

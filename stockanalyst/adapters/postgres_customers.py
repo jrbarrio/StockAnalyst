@@ -1,5 +1,7 @@
 """Driven adapter: CustomerRepository backed by the customers tables in db/init/03_customers.sql."""
 
+from decimal import Decimal
+
 from stockanalyst.adapters.postgres import PostgresAdapter
 from stockanalyst.domain.customers import Customer, WatchlistEntry
 from stockanalyst.domain.portfolio import Transaction
@@ -75,8 +77,8 @@ class PostgresCustomerRepository(PostgresAdapter):
                 transaction.symbol,
                 transaction.trade_date,
                 transaction.side,
-                transaction.shares,
-                transaction.price,
+                exact(transaction.shares),
+                exact(transaction.price),
                 transaction.company_equity,
                 transaction.scrip_dividend,
             ),
@@ -107,3 +109,8 @@ class PostgresCustomerRepository(PostgresAdapter):
 
     def watched_symbols(self):
         return [r[0] for r in self._query('SELECT DISTINCT ticker FROM customer_watchlist')]
+
+
+def exact(number):
+    """Postgres keeps only 15 digits of a float, but every one of a Decimal."""
+    return Decimal(str(number))
