@@ -44,7 +44,7 @@ def record(new: schemas.NewTransaction, customer: SignedInCustomer, services: Se
 
 
 @router.delete('/{transaction_id}', status_code=204)
-def delete(transaction_id: int, customer: SignedInCustomer, services: Services) -> None:
+def delete(transaction_id: schemas.TransactionId, customer: SignedInCustomer, services: Services) -> None:
     """Does nothing if the customer has no such transaction."""
     try:
         services.customers.delete_transaction(customer, transaction_id)

@@ -47,7 +47,7 @@ def totals(symbol, payments):
 
 
 @router.put('/{symbol}/{ex_date}', status_code=204)
-def receive_as(symbol: str, ex_date: date, received: schemas.ReceivedAs, customer: SignedInCustomer,
+def receive_as(symbol: schemas.Symbol, ex_date: date, received: schemas.ReceivedAs, customer: SignedInCustomer,
                services: Services) -> None:
     services.customers.set_dividend_kind(customer, symbol, ex_date, received.kind)
 

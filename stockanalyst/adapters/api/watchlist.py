@@ -4,7 +4,7 @@ from collections import Counter
 from fastapi import APIRouter
 
 from stockanalyst.adapters.api.dependencies import Services, SignedInCustomer
-from stockanalyst.adapters.api.schemas import AddedTicker, FollowedTicker, NewTicker
+from stockanalyst.adapters.api.schemas import AddedTicker, FollowedTicker, NewTicker, Symbol
 
 router = APIRouter(prefix='/api/watchlist')
 
@@ -25,6 +25,6 @@ def follow(ticker: NewTicker, customer: SignedInCustomer, services: Services) ->
 
 
 @router.delete('/{symbol}', status_code=204)
-def unfollow(symbol: str, customer: SignedInCustomer, services: Services) -> None:
+def unfollow(symbol: Symbol, customer: SignedInCustomer, services: Services) -> None:
     """Deletes its transactions too."""
     services.customers.unwatch(customer, symbol)

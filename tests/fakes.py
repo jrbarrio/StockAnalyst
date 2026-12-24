@@ -79,7 +79,8 @@ class FakeRepository:
         return snap.info if snap else None
 
     def statement(self, symbol, statement, frequency):
-        return self.saved[symbol].statements.get((statement, frequency), pd.DataFrame())
+        without_data = pd.DataFrame(columns=['line_item', 'period_end', 'value'])  # as in Postgres
+        return self.saved[symbol].statements.get((statement, frequency), without_data)
 
     def recommendations(self, symbol):
         return self.saved[symbol].recommendations

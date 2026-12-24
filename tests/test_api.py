@@ -400,3 +400,11 @@ def test_a_missing_exchange_rate(services, sign_in):
     assert code(response) == (409, 'exchange_rate_not_loaded')
     assert 'make load TICKERS="USDEUR=X"' in response.json()['message']
     assert len(client.get('/api/transactions').json()) == 1
+
+
+@pytest.mark.parametrize('method, path', [
+    ('delete', 'transactions/99999999999999999999'), ('delete', 'transactions/0'), ('delete', 'watchlist/%00'),
+    ('put', 'dividends/%00/2026-03-02'), ('put', 'dividends/TEF.MC/yesterday')])
+def test_addresses_the_database_cannot_hold(sign_in, method, path):
+    body = {'json': {'kind': 'cash'}} if method == 'put' else {}
+    assert code(getattr(sign_in(), method)(f'/api/{path}', **body)) == (422, 'invalid_input')

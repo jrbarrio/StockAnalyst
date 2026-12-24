@@ -445,6 +445,7 @@ def rounded_as_stored(value: float):
 
 
 Quantity = Annotated[float, Field(allow_inf_nan=False, ge=-1e12, le=1e12), AfterValidator(rounded_as_stored)]
+TransactionId = Annotated[int, Field(ge=1, le=2**63 - 1)]  # those of a BIGINT
 RecordedType = Literal['buy', 'company_equity', 'scrip', 'sell']
 
 

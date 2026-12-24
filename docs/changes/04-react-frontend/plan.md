@@ -191,11 +191,26 @@ Check: the transactions and dividends tests pass on React. No test is skipped th
 
 ## Step 8: compare both UIs
 
-- [ ] Compare the figures on [real data](#comparing-figures).
-- [ ] Compare the screenshots of every page and tab with Streamlit's.
-- [ ] At 390 px wide and with the keyboard only, as in change 03.
-- [ ] Measure the times of change 03 and the service calls of change 01. None may be noticeably slower.
-- [ ] `/security-review` of the branch, and a review against `docs/REVIEW.md`.
+- [x] Compare the figures on [real data](#comparing-figures). No differences in figures. It found that a statement without data
+      failed in React; fixed. Streamlit's long tables can't be read whole from the page, so their rows further down were
+      compared between the API's answers and the services.
+- [x] Compare the screenshots of every page and tab with Streamlit's.
+- [x] At 390 px wide and with the keyboard only, as in change 03.
+- [x] Measure the times of change 03 and the service calls of change 01. None may be noticeably slower. On a copy of the
+      real data, going back to a page already seen (React keeps its data in the browser):
+
+      | Action | Streamlit | React |
+      |---|---|---|
+      | Open My portfolio | 1.00 s | 0.13 s |
+      | Open My tickers | 1.01 s | 0.07 s |
+      | Open Alerts | 1.30 s | 0.04 s |
+      | Select an alert | 0.13 s | 0.05 s |
+      | Change the map's colours | 0.04 s | 0.02 s |
+
+      Working out the answers the first time takes 0.4 s for the portfolio, 0.4 s for its dividends, 0.5 s for the
+      projection and 0.7 s for the alerts.
+
+- [x] Security review of the branch, by hand because `/security-review` needs `origin/HEAD`, and a review against `docs/REVIEW.md`.
 - [ ] The owner uses React for their normal tasks and accepts it. **Step 9 doesn't start without this.**
 
 ## Step 9: remove Streamlit

@@ -127,7 +127,7 @@ def indicators(symbol: FollowedSymbol, services: Services, period: schemas.Perio
 def financial_statement(symbol: FollowedSymbol, statement: Statement, frequency: Frequency,
                         services: Services) -> schemas.FinancialStatement:
     table = services.tickers.statement(symbol, statement, frequency)
-    if table is None:
+    if table.empty:
         return schemas.FinancialStatement(periods=[], lines=[])
     return schemas.FinancialStatement(
         periods=list(table.columns),
