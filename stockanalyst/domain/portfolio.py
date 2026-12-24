@@ -18,7 +18,7 @@ from datetime import date
 
 import pandas as pd
 
-from stockanalyst.domain.prices import WEEKLY_PERIODS, slice_period
+from stockanalyst.domain.prices import WEEKLY_PERIODS
 
 BUY, SELL = 'buy', 'sell'
 # How a dividend was received: in cash, or as new shares (scrip dividend). Cash dividends count as dividends
@@ -419,12 +419,14 @@ def up_to(transactions, as_of):
     return [replace(t, trade_date=as_of) if t.trade_date > as_of else t for t in transactions]
 
 
-def history_for_period(values, period, today):
-    """Slice a value history to a chart period; long periods are reduced to weekly points (week's last value)."""
-    values = slice_period(values, period, today)
-    if period in WEEKLY_PERIODS:
-        values = values.resample('W-MON', label='left', closed='left').last().dropna()
-    return values
+def chart_dates(dates, period):
+    """The dates of a value history to draw: all of them or, for long periods, one a week counting back from the last.
+
+    Only for charts: figures need every date, as the first and last ones decide what falls in the period."""
+    if period not in WEEKLY_PERIODS or dates.empty:
+        return dates
+    weeks_before_last = (dates[-1] - dates).days // 7
+    return dates[~weeks_before_last.duplicated(keep='last')]
 
 
 # ---------------------------------------------------------------------------
@@ -601,7 +603,7 @@ class Holding:
 class PortfolioHistory:
     base_currency: str
     holdings: list[Holding]   # current positions (shares > 0), largest first
-    values: pd.DataFrame      # dates x symbols, value in the base currency over the chosen period
+    values: pd.DataFrame      # dates x symbols, daily value in the base currency over the chosen period
     flows: pd.DataFrame       # dates x symbols, money in (+) / out (-) in the base currency, all time
     dividends: pd.DataFrame = field(default_factory=pd.DataFrame)  # ex-dates x symbols, cash dividends, all time
     payments: list[DividendPayment] = field(default_factory=list)  # every dividend earned, cash and scrip

@@ -54,7 +54,8 @@ The Value tab of My portfolio. All totals are in the base currency (EUR).
 ## Charts
 
 - **VAL-04** Periods are those of the [ticker chart](../tickers/ticker-details.md#chart), counted back from the valuation
-  date. 10Y and Max use weekly points.
+  date. With 10Y and Max the chart draws one point a week, counting back from the valuation date, each with the value of
+  its own date. The figures always use daily values.
 - **VAL-05** Views:
 
 | View | Shows |

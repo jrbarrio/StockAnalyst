@@ -32,6 +32,7 @@ Python 3.14 or later with `uv`, Docker with Compose, and a Google OAuth client.
 | `make app` | Starts the app on <http://localhost:8501> |
 | `make load` | Refreshes the market data |
 | `make test` | Runs the unit tests; needs neither database nor network |
+| `make test-ui` | Tests the pages against these specs in a browser; needs neither database nor network |
 | `make db-up`, `db-down`, `db-restart` | Start, stop or restart Postgres; the data is kept |
 | `make db-status`, `db-logs`, `db-psql` | Inspect the database |
 | `make db-schema` | Applies `db/init/*.sql` to the running database |

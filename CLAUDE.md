@@ -19,6 +19,8 @@ make db-psql                     # SQL shell
 
 make test                        # all tests; needs neither database nor network
 uv run pytest tests/test_portfolio.py::test_overselling_is_an_error   # a single test
+uv run playwright install --only-shell chromium   # once, for the next one
+make test-ui                     # the pages in a browser, against docs/spec; not part of make test
 ```
 
 `make db-reset` deletes all data. Market data can be downloaded again; customers' transactions and dividend choices can't.
@@ -39,7 +41,8 @@ Hexagonal: `domain/` (pure logic) ← `application/` (use cases and `ports.py` P
 - `PortfolioService` builds on `CustomerService` and `TickerService`; the calculations are in `domain/portfolio.py`.
 - The UI (`adapters/streamlit_app.py`) talks only to the services. Ticker queries go through `load('<TickerService method>', symbol, ...)`, cached for 15 minutes, so anything that changes data must clear that cache. The loader is a separate process and can't clear it.
 - `TickerRepository.prices()` reads the full history with every column, which is slow in a loop over tickers. Use `daily_closes()` or `splits()` of `TickerService` when they are enough.
-- Services take a `clock`, so tests can fix "today". Tests use the in-memory adapters in `tests/fakes.py`: a change to a port may need the fakes updated too. The UI, Postgres and yfinance adapters have almost no automated tests.
+- Services take a `clock`, so tests can fix "today". Tests use the in-memory adapters in `tests/fakes.py`: a change to a port may need the fakes updated too. The Postgres and yfinance adapters have almost no automated tests.
+- `tests/ui/` runs the real UI in a browser over those in-memory adapters, with a local stand-in for Google. Each test names the rules it checks with `@pytest.mark.spec('TX-03')`; the run ends with the rules that fail or aren't checked. Tests of a known defect are `xfail` with its `GAP-xx`: remove the mark when fixing it. Screenshots go to `tests/ui/screenshots/`: look at them after changing a page.
 
 ### Portfolio accounting
 

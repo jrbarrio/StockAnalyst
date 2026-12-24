@@ -51,5 +51,5 @@ Loader CLI ───┘            │                      └─ yfinance prov
 - **ARC-05** Each repository call takes a connection from a pool shared by all repositories, committing on success and
   rolling back on error.
 - **ARC-06** Services take "today" from a clock that tests can replace. By default it is in UTC.
-- **ARC-07** The core is tested with in-memory adapters (`tests/fakes.py`). The UI and the Postgres and yfinance
-  adapters have almost no automated tests.
+- **ARC-07** The core is tested with in-memory adapters (`tests/fakes.py`). The UI is tested in a real browser
+  over those adapters (`tests/ui/`). The Postgres and yfinance adapters have almost no automated tests.

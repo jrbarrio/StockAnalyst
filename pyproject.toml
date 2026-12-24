@@ -17,8 +17,11 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=9.1.1",
+    "pytest-playwright>=0.10.0",
+    "pytest-xdist>=3.9.0",
 ]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+norecursedirs = ["ui"]  # needs a browser: make test-ui

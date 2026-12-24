@@ -1,5 +1,6 @@
 """In-memory adapters for the application's ports, so the core can be tested without Postgres or Yahoo."""
 from datetime import datetime, timezone
+from itertools import count
 
 import pandas as pd
 
@@ -77,9 +78,29 @@ class FakeRepository:
         snap = self.saved.get(symbol)
         return snap.info if snap else None
 
+    def statement(self, symbol, statement, frequency):
+        return self.saved[symbol].statements.get((statement, frequency), pd.DataFrame())
+
+    def recommendations(self, symbol):
+        return self.saved[symbol].recommendations
+
+    def price_targets(self, symbol):
+        return self.saved[symbol].price_targets
+
+    def major_holders(self, symbol):
+        return self.saved[symbol].major_holders
+
+    def institutional_holders(self, symbol):
+        return self.saved[symbol].institutional_holders
+
+    def news(self, symbol, limit):
+        return self.saved[symbol].news[:limit]
+
 
 class FakeCustomerRepository:
-    def __init__(self):
+    def __init__(self, clock=lambda: datetime.now(timezone.utc)):
+        self.clock = clock
+        self.transaction_ids = count(1)
         self.customers = {}  # (provider, subject) -> Customer
         self.watchlists = {}  # customer id -> [symbols]
         self.trades = {}  # customer id -> [Transaction]
@@ -88,7 +109,9 @@ class FakeCustomerRepository:
     def sign_in(self, identity):
         key = (identity.provider, identity.subject)
         existing = self.customers.get(key)
-        customer = Customer(existing.id if existing else len(self.customers) + 1, identity.email, identity.name)
+        now = self.clock()
+        customer = Customer(existing.id if existing else len(self.customers) + 1, identity.email, identity.name,
+                            created_at=existing.created_at if existing else now, last_login_at=now)
         self.customers[key] = customer
         return customer
 
@@ -106,13 +129,14 @@ class FakeCustomerRepository:
         if symbol in self.watchlists.get(customer_id, []):
             self.watchlists[customer_id].remove(symbol)
             self.trades[customer_id] = [t for t in self.trades.get(customer_id, []) if t.symbol != symbol]
+            self.kinds[customer_id] = {k: v for k, v in self.kinds.get(customer_id, {}).items() if k[0] != symbol}
 
     def transactions(self, customer_id):
         return sorted(self.trades.get(customer_id, []), key=lambda t: (t.trade_date, t.id))
 
     def add_transaction(self, customer_id, transaction):
         assert transaction.symbol in self.watchlists.get(customer_id, [])  # like the database foreign key
-        transaction_id = sum(len(v) for v in self.trades.values()) + 1
+        transaction_id = next(self.transaction_ids)
         self.trades.setdefault(customer_id, []).append(replace(transaction, id=transaction_id))
         return transaction_id
 

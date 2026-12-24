@@ -13,7 +13,7 @@ from stockanalyst.domain.models import CompanyInfo, Identity, MarketData
 from stockanalyst.domain.portfolio import Holding, Position
 from stockanalyst.domain.portfolio import (
     BUY, SELL, OversoldError, PortfolioHistory, Transaction, cash_flows, dividends_collected, growth_rates,
-    history_for_period, money_weighted_return, position, rate_on, shares_held, split_factor, unadjust, value_history,
+    chart_dates, money_weighted_return, position, rate_on, shares_held, split_factor, unadjust, value_history,
     xirr,
 )
 from tests.fakes import FakeCustomerRepository, FakeRepository, daily_prices, snapshot
@@ -109,11 +109,12 @@ def test_period_gain_excludes_money_added_during_the_period():
     assert history.gain_over_time.tolist() == [0, 10, 20]
 
 
-def test_long_periods_are_weekly():
-    values = pd.DataFrame({'A': range(400)}, index=pd.date_range(end='2026-09-27', periods=400, freq='D'),
-                          dtype=float)
-    assert len(history_for_period(values, 'max', date(2026, 9, 27))) < 60
-    assert len(history_for_period(values, '1mo', date(2026, 9, 27))) == 32  # 27 Aug to 27 Sep
+def test_charts_of_long_periods_have_a_point_a_week_up_to_the_last_date():
+    dates = pd.bdate_range('2026-09-01', '2026-09-24').drop('2026-09-10')  # a Thursday without trading
+    assert list(chart_dates(dates, 'max')) == list(pd.to_datetime(['2026-09-03', '2026-09-09', '2026-09-17',
+                                                                   '2026-09-24']))
+    assert list(chart_dates(dates, '1y')) == list(dates)
+    assert chart_dates(dates[:0], 'max').empty
 
 
 # --- Dividends and splits ---------------------------------------------------------
@@ -284,6 +285,14 @@ def test_history_values_everything_in_the_base_currency(services):
     assert history.values.index[0] == pd.Timestamp('2026-09-01')  # starts at the first purchase
     assert history.growth.annualized == pytest.approx(0, abs=1e-9)  # prices unchanged: no growth
     assert history.growth.last_12_months is None                     # less than a year of history
+
+
+@pytest.mark.parametrize('period', ['1y', '10y', 'max'])
+def test_period_gain_counts_a_midweek_first_purchase_once(services, period):
+    customers, portfolio = services
+    ana = customers.sign_in(VerifiedIdentity('google', 'sub-ana', 'ana@example.com'))
+    customers.record(ana, 'TEF.MC', BUY, 100, date(2026, 9, 2), 4)  # a Wednesday; still worth 4
+    assert portfolio.history(ana, period).period_gain() == (0, 0)
 
 
 def test_history_does_not_read_full_prices(services, monkeypatch):

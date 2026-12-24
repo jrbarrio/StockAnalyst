@@ -10,6 +10,7 @@ from stockanalyst.domain import portfolio as accounting
 from stockanalyst.domain.customers import Customer
 from stockanalyst.domain.errors import ExchangeRateNotLoaded
 from stockanalyst.domain.portfolio import MINOR_UNITS, Holding, PortfolioHistory
+from stockanalyst.domain.prices import slice_period
 
 log = logging.getLogger(__name__)
 
@@ -112,7 +113,7 @@ class PortfolioService:
         values = accounting.value_history(valued, closes, fx, as_of)
         flows = accounting.cash_flows(valued, fx)
         growth = accounting.growth_rates(values.sum(axis=1), flows, dividends)  # whole history, not the period
-        values = accounting.history_for_period(values, period, as_of)
+        values = slice_period(values, period, as_of)
 
         base_positions = accounting.positions(accounting.in_base_currency(transactions, fx))
         holdings = []

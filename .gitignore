@@ -10,3 +10,7 @@ __pycache__/
 .vscode/
 
 .env
+
+# UI tests
+tests/ui/screenshots/
+test-results/

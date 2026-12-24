@@ -1,12 +1,13 @@
 POSTGRES_USER ?= stockanalyst
 POSTGRES_DB   ?= stockanalyst
 
-.PHONY: help app load test db-up db-down db-restart db-status db-logs db-psql db-schema db-reset
+.PHONY: help app load test test-ui db-up db-down db-restart db-status db-logs db-psql db-schema db-reset
 
 help:
 	@echo "  app         Start the single-ticker Streamlit app (needs db-up)"
 	@echo "  load        Download fresh data from Yahoo Finance into the database (TICKERS=\"TEF.MC SAN.MC\" for just those)"
 	@echo "  test        Run the unit tests"
+	@echo "  test-ui     Test the pages in a browser (first: uv run playwright install --only-shell chromium)"
 	@echo "Database targets:"
 	@echo "  db-up       Start the Postgres container"
 	@echo "  db-down     Stop the container (data is kept)"
@@ -25,6 +26,9 @@ load:
 
 test:
 	uv run pytest
+
+test-ui:
+	uv run pytest tests/ui -n 6
 
 db-up:
 	docker compose up -d db

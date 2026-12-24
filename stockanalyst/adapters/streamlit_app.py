@@ -14,7 +14,7 @@ from stockanalyst.domain.customers import VerifiedIdentity
 from stockanalyst.domain.dividends import ESTIMATED
 from stockanalyst.domain.screening import ALL_MET, FUNDAMENTAL, MIN_TIMING, NOT_MET, TIMING, TIMING_PENDING
 from stockanalyst.domain.portfolio import (
-    BUY, CASH, EARLIEST_TRADE_DATE, SCRIP, SELL, OversoldError, group_projection, projection_end,
+    BUY, CASH, SCRIP, SELL, OversoldError, chart_dates, group_projection, projection_end,
 )
 from stockanalyst.domain.errors import (
     ExchangeRateNotLoaded, StorageUnavailable, TickerNotFound, TickerNotLoaded,
@@ -704,7 +704,8 @@ def render_current_value(history, period_label, colors, names):
                 st.info(f'Your portfolio starts on {history.values.index[0]:%d %b %Y} (your first recorded purchase), '
                         'so there is almost no history to plot yet. If you bought earlier, record your real purchase '
                         'dates and prices in the Transactions tab.')
-            st.plotly_chart(portfolio_figure(history, values, view or 'Total value', by_value, colors, names),
+            st.plotly_chart(portfolio_figure(history, values, PERIODS[period_label], view or 'Total value', by_value,
+                                             colors, names),
                             width='stretch')
     with right:
         held = [h for h in history.holdings if h.base_value]
@@ -787,16 +788,18 @@ def render_dividend_figures(history):
                    help='Worth of the scrip dividends, received as new shares. Not counted as dividends collected.')
 
 
-def portfolio_figure(history, values, view, by_value, colors, names):
+def portfolio_figure(history, values, period, view, by_value, colors, names):
     currency = history.base_currency
+    dates = chart_dates(values.index, period)
+    values, total = values.loc[dates], history.total[dates]
     hover = lambda label: f'{label}: %{{y:,.2f}} {currency}<extra></extra>'
-    invested = go.Scatter(x=values.index, y=history.invested_over_time, name='Net invested', mode='lines',
+    invested = go.Scatter(x=values.index, y=history.invested_over_time[dates], name='Net invested', mode='lines',
                           line={'width': 1.5, 'color': '#c9a227', 'dash': 'dash', 'shape': 'hv'},
                           hovertemplate=hover('Net invested'))
-    dividends = go.Scatter(x=values.index, y=history.dividends_over_time, name='Dividends collected', mode='lines',
-                           line={'width': 1.5, 'color': '#57ab5a', 'shape': 'hv'},
+    dividends = go.Scatter(x=values.index, y=history.dividends_over_time[dates], name='Dividends collected',
+                           mode='lines', line={'width': 1.5, 'color': '#57ab5a', 'shape': 'hv'},
                            hovertemplate=hover('Dividends collected'))
-    with_dividends = go.Scatter(x=values.index, y=history.value_with_dividends, name='Value + dividends',
+    with_dividends = go.Scatter(x=values.index, y=history.value_with_dividends[dates], name='Value + dividends',
                                 mode='lines', line={'width': 2, 'color': '#a47fd1'},
                                 hovertemplate=hover('Value + dividends'))
     if view == 'By stock':
@@ -805,12 +808,12 @@ def portfolio_figure(history, values, view, by_value, colors, names):
                        line={'width': 0.5, 'color': colors[symbol]}, hovertemplate=hover(names.get(symbol, symbol)))
             for symbol in reversed(by_value)  # largest holding on top
         ]
-        traces += [go.Scatter(x=values.index, y=history.total, name='Total', mode='lines',
+        traces += [go.Scatter(x=values.index, y=total, name='Total', mode='lines',
                               line={'width': 1.5, 'color': 'gray', 'dash': 'dot'}, hovertemplate=hover('Total')),
                    with_dividends, invested, dividends]
         title = f'Value by stock ({currency})'
     elif view == 'Gain':
-        gain = history.gain_over_time
+        gain = history.gain_over_time[dates]
         traces = [
             go.Scatter(x=gain.index, y=gain.clip(lower=0), fill='tozeroy', mode='none',
                        fillcolor='rgba(87,171,90,0.35)', showlegend=False, hoverinfo='skip'),
@@ -821,7 +824,7 @@ def portfolio_figure(history, values, view, by_value, colors, names):
         ]
         title = f'Gain: value + dividends - net invested ({currency})'
     else:
-        traces = [go.Scatter(x=values.index, y=history.total, name='Value of your stocks', mode='lines',
+        traces = [go.Scatter(x=values.index, y=total, name='Value of your stocks', mode='lines',
                              fill='tozeroy', line={'width': 2, 'color': '#2f7ed8'},
                              fillcolor='rgba(47,126,216,0.2)', hovertemplate=hover('Value')),
                   with_dividends, invested, dividends]
@@ -1242,11 +1245,12 @@ def render_transaction_form(customer):
                                help='Company equity: shares bought through a company equity plan (e.g. an employee stock '
                                     'purchase plan). Scrip dividend: new shares received instead of a cash dividend; '
                                     'they cost nothing.')
-        day = c[2].date_input('Date', value=date.today(), min_value=EARLIEST_TRADE_DATE,
-                              max_value=date.today(), key='tx_date', format='YYYY-MM-DD')
-        shares = c[3].number_input('Shares', min_value=0.0, value=None, step=1.0, format='%.8g', key='tx_shares',
+        # No limits on the fields: beyond them the browser sends the previous value instead. The service checks them.
+        day = c[2].date_input('Date', value=date.today(), min_value=date.min, max_value=date.max, key='tx_date',
+                              format='YYYY-MM-DD')
+        shares = c[3].number_input('Shares', value=None, step=1.0, format='%.8g', key='tx_shares',
                                    placeholder='e.g. 100')
-        price = c[4].number_input('Price per share', min_value=0.0, value=None, format='%.4f', key='tx_price',
+        price = c[4].number_input('Price per share', value=None, format='%.4f', key='tx_price',
                                   placeholder="Day's close",
                                   help="In the ticker's currency. Leave empty to use that day's closing price. For a "
                                        'scrip dividend, what each share received was worth.')

@@ -1,6 +1,6 @@
 # Known gaps
 
-Where the implementation is limited, or differs from what the app says. Found by reading the code on 2026-12-24;
+Where the implementation is limited, or differs from what the app says. Found by reading the code, and by the UI tests, on 2026-12-24;
 "Checked" means the behaviour was also reproduced or observed.
 
 ## Wrong figures
@@ -16,6 +16,8 @@ Where the implementation is limited, or differs from what the app says. Found by
 |---|---|---|
 | GAP-04 | The transaction form uses the local date, but the service compares it with today's date in UTC. | East of UTC, just after midnight, today's date is rejected as being in the future. |
 | GAP-05 | A transaction's ticker is followed before the oversold and missing-price checks. | A rejected transaction can leave a new ticker in Observation. |
+| GAP-11 | A ticker's Dividends tab shows the next dividend only if the stock has paid one before. | The announced first dividend of a company isn't shown. |
+| GAP-12 | A sign-in rejected for lack of an email shows a Python traceback, without a Log out button. | The visitor sees internal file paths and can't try another account until the cookie expires or is deleted. |
 
 ## Security
 

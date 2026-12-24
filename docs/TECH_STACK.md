@@ -45,6 +45,8 @@ PostgreSQL runs them when it creates the database, and `make db-schema` applies 
 | Docker Compose | Not pinned | Running PostgreSQL locally |
 | Make | Not pinned | Shortcuts for common tasks, listed by `make help` |
 | pytest | 9.1.1 | Unit tests, run with `make test` |
+| pytest-playwright | 0.10.0 | UI tests in headless Chromium, run with `make test-ui` |
+| pytest-xdist | 3.9.0 | Runs the UI tests in parallel |
 | Jupyter | 1.1.1 | Exploration notebooks: `explore.ipynb` and `stocks/` |
 | Matplotlib | 3.11.2 | Charts in the notebooks only |
 | PlantUML | Not pinned | Architecture diagrams, using its bundled C4 library |
