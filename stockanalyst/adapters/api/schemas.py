@@ -22,6 +22,9 @@ class Error(Model):
         'transactions_changed',
         'exchange_rate_not_loaded',
         'invalid_input',
+        'copilot_not_configured',
+        'copilot_limit',
+        'copilot_unavailable',
         'storage_unavailable',
         'internal',
     ]
@@ -44,6 +47,7 @@ class Account(Model):
 
 class SessionState(Model):
     sign_in_configured: bool
+    copilot_configured: bool
     customer: Account | None  # None: nobody is signed in
 
 

@@ -30,9 +30,10 @@ def google_client(settings):
 
 
 @router.get('/api/session')
-def session(request: Request, customer: VisitingCustomer) -> SessionState:
+def session(request: Request, customer: VisitingCustomer, services: Services) -> SessionState:
     return SessionState(
         sign_in_configured=request.app.state.settings.sign_in_configured,
+        copilot_configured=services.copilot.configured,
         customer=Account.model_validate(customer) if customer else None,
     )
 

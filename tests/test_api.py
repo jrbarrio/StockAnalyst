@@ -90,7 +90,11 @@ def code(response):
 
 
 def test_the_session_says_who_is_signed_in(app, sign_in):
-    assert browser(app).get('/api/session').json() == {'sign_in_configured': True, 'customer': None}
+    assert browser(app).get('/api/session').json() == {
+        'sign_in_configured': True,
+        'copilot_configured': True,
+        'customer': None,
+    }
     assert sign_in().get('/api/session').json()['customer'] == {
         'id': 1,
         'display_name': 'Ana',

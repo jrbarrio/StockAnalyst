@@ -1232,6 +1232,62 @@
           }
         }
       }
+    },
+    "/api/copilot": {
+      "post": {
+        "summary": "Ask Copilot",
+        "operationId": "ask_copilot",
+        "parameters": [
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Conversation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Step"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1416,6 +1472,49 @@
         "required": ["consensus", "opinions", "targets", "trends"],
         "title": "Analysts"
       },
+      "Answer": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "const": "assistant",
+            "title": "Role"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/AskedCall"
+            },
+            "type": "array",
+            "title": "Calls"
+          }
+        },
+        "type": "object",
+        "required": ["role", "text"],
+        "title": "Answer"
+      },
+      "AskedCall": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Name"
+          },
+          "arguments": {
+            "type": "string",
+            "title": "Arguments"
+          }
+        },
+        "type": "object",
+        "required": ["id", "name", "arguments"],
+        "title": "AskedCall"
+      },
       "AtAGlance": {
         "properties": {
           "screen": {
@@ -1523,6 +1622,178 @@
         ],
         "title": "AtAGlance",
         "description": "Each part is null if it couldn't be worked out."
+      },
+      "CheckedCall": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "arguments": {
+            "type": "string",
+            "title": "Arguments"
+          },
+          "use": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/GetPortfolio"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ListTransactions"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GetDividends"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GetExpectedDividends"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GetAlerts"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ListFollowedTickers"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GetTicker"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GetPrices"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GetTechnicalAnalysis"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GetIndicators"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GetStatement"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GetTickerDividends"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GetAnalysts"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GetHolders"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GetNews"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RecordTransaction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FollowTicker"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SetDividendKind"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "tool",
+                  "mapping": {
+                    "follow_ticker": "#/components/schemas/FollowTicker",
+                    "get_alerts": "#/components/schemas/GetAlerts",
+                    "get_analysts": "#/components/schemas/GetAnalysts",
+                    "get_dividends": "#/components/schemas/GetDividends",
+                    "get_expected_dividends": "#/components/schemas/GetExpectedDividends",
+                    "get_holders": "#/components/schemas/GetHolders",
+                    "get_indicators": "#/components/schemas/GetIndicators",
+                    "get_news": "#/components/schemas/GetNews",
+                    "get_portfolio": "#/components/schemas/GetPortfolio",
+                    "get_prices": "#/components/schemas/GetPrices",
+                    "get_statement": "#/components/schemas/GetStatement",
+                    "get_technical_analysis": "#/components/schemas/GetTechnicalAnalysis",
+                    "get_ticker": "#/components/schemas/GetTicker",
+                    "get_ticker_dividends": "#/components/schemas/GetTickerDividends",
+                    "list_followed_tickers": "#/components/schemas/ListFollowedTickers",
+                    "list_transactions": "#/components/schemas/ListTransactions",
+                    "record_transaction": "#/components/schemas/RecordTransaction",
+                    "set_dividend_kind": "#/components/schemas/SetDividendKind"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "type": "object",
+        "required": ["id", "name", "arguments", "use", "problem"],
+        "title": "CheckedCall",
+        "description": "A tool that the language model wants to use: with `use`, or with the `problem` it has."
+      },
+      "Conversation": {
+        "properties": {
+          "messages": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Question"
+                },
+                {
+                  "$ref": "#/components/schemas/Answer"
+                },
+                {
+                  "$ref": "#/components/schemas/ToolResult"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "role",
+                "mapping": {
+                  "assistant": "#/components/schemas/Answer",
+                  "tool": "#/components/schemas/ToolResult",
+                  "user": "#/components/schemas/Question"
+                }
+              }
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Messages"
+          },
+          "page": {
+            "type": "string",
+            "enum": ["portfolio", "tickers", "alerts", "profile"],
+            "title": "Page"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30,
+                "pattern": "^[A-Za-z0-9.=^&-]*[A-Za-z0-9][A-Za-z0-9.=^&-]*$",
+                "description": "Yahoo Finance symbol, such as AAPL or TEF.MC"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          }
+        },
+        "type": "object",
+        "required": ["messages", "page"],
+        "title": "Conversation"
       },
       "Criterion": {
         "properties": {
@@ -1687,6 +1958,9 @@
               "transactions_changed",
               "exchange_rate_not_loaded",
               "invalid_input",
+              "copilot_not_configured",
+              "copilot_limit",
+              "copilot_unavailable",
               "storage_unavailable",
               "internal"
             ],
@@ -1751,6 +2025,28 @@
         "required": ["periods", "lines"],
         "title": "FinancialStatement"
       },
+      "FollowTicker": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "const": "follow_ticker",
+            "title": "Tool",
+            "default": "follow_ticker"
+          },
+          "symbol": {
+            "type": "string",
+            "maxLength": 30,
+            "pattern": "^[A-Za-z0-9.=^&-]*[A-Za-z0-9][A-Za-z0-9.=^&-]*$",
+            "title": "Symbol",
+            "description": "Yahoo Finance symbol, such as AAPL or TEF.MC"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["symbol"],
+        "title": "FollowTicker",
+        "description": "Follow a ticker, to see its details. The app asks the customer to confirm it."
+      },
       "FollowedTicker": {
         "properties": {
           "symbol": {
@@ -1796,6 +2092,321 @@
         "type": "string",
         "enum": ["annual", "quarterly"],
         "title": "Frequency"
+      },
+      "GetAlerts": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "const": "get_alerts",
+            "title": "Tool",
+            "default": "get_alerts"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30,
+                "pattern": "^[A-Za-z0-9.=^&-]*[A-Za-z0-9][A-Za-z0-9.=^&-]*$",
+                "description": "Yahoo Finance symbol, such as AAPL or TEF.MC"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol",
+            "description": "Only this ticker. Leave it out for all of them"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "GetAlerts",
+        "description": "How well the followed tickers meet the criteria for undervalued stocks with continuous dividends, best first."
+      },
+      "GetAnalysts": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "const": "get_analysts",
+            "title": "Tool",
+            "default": "get_analysts"
+          },
+          "symbol": {
+            "type": "string",
+            "maxLength": 30,
+            "pattern": "^[A-Za-z0-9.=^&-]*[A-Za-z0-9][A-Za-z0-9.=^&-]*$",
+            "title": "Symbol",
+            "description": "Yahoo Finance symbol, such as AAPL or TEF.MC"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["symbol"],
+        "title": "GetAnalysts",
+        "description": "What analysts recommend for a followed ticker, and their target prices."
+      },
+      "GetDividends": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "const": "get_dividends",
+            "title": "Tool",
+            "default": "get_dividends"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30,
+                "pattern": "^[A-Za-z0-9.=^&-]*[A-Za-z0-9][A-Za-z0-9.=^&-]*$",
+                "description": "Yahoo Finance symbol, such as AAPL or TEF.MC"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol",
+            "description": "Only this ticker. Leave it out for all of them"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "GetDividends",
+        "description": "The dividends the customer has received: totals, by year, and each payment with its ex-dividend date and whether\nit was received in cash or as shares (scrip)."
+      },
+      "GetExpectedDividends": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "const": "get_expected_dividends",
+            "title": "Tool",
+            "default": "get_expected_dividends"
+          },
+          "group_by": {
+            "type": "string",
+            "enum": ["month", "year"],
+            "title": "Group By",
+            "default": "month"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "GetExpectedDividends",
+        "description": "The dividends the customer's stocks are expected to pay until December of next year."
+      },
+      "GetHolders": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "const": "get_holders",
+            "title": "Tool",
+            "default": "get_holders"
+          },
+          "symbol": {
+            "type": "string",
+            "maxLength": 30,
+            "pattern": "^[A-Za-z0-9.=^&-]*[A-Za-z0-9][A-Za-z0-9.=^&-]*$",
+            "title": "Symbol",
+            "description": "Yahoo Finance symbol, such as AAPL or TEF.MC"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["symbol"],
+        "title": "GetHolders",
+        "description": "The major and institutional shareholders of a followed ticker."
+      },
+      "GetIndicators": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "const": "get_indicators",
+            "title": "Tool",
+            "default": "get_indicators"
+          },
+          "symbol": {
+            "type": "string",
+            "maxLength": 30,
+            "pattern": "^[A-Za-z0-9.=^&-]*[A-Za-z0-9][A-Za-z0-9.=^&-]*$",
+            "title": "Symbol",
+            "description": "Yahoo Finance symbol, such as AAPL or TEF.MC"
+          },
+          "period": {
+            "type": "string",
+            "enum": ["1mo", "3mo", "6mo", "ytd", "1y", "2y", "5y", "10y", "max"],
+            "title": "Period",
+            "description": "How far back: 1mo is the last month, ytd since 1 January"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["symbol", "period"],
+        "title": "GetIndicators",
+        "description": "Past values of the technical indicators of a followed ticker: averages, Bollinger bands, RSI and ADX."
+      },
+      "GetNews": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "const": "get_news",
+            "title": "Tool",
+            "default": "get_news"
+          },
+          "symbol": {
+            "type": "string",
+            "maxLength": 30,
+            "pattern": "^[A-Za-z0-9.=^&-]*[A-Za-z0-9][A-Za-z0-9.=^&-]*$",
+            "title": "Symbol",
+            "description": "Yahoo Finance symbol, such as AAPL or TEF.MC"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["symbol"],
+        "title": "GetNews",
+        "description": "The latest headlines about a followed ticker."
+      },
+      "GetPortfolio": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "const": "get_portfolio",
+            "title": "Tool",
+            "default": "get_portfolio"
+          },
+          "period": {
+            "type": "string",
+            "enum": ["1mo", "3mo", "6mo", "ytd", "1y", "2y", "5y", "10y", "max"],
+            "title": "Period",
+            "description": "How far back: 1mo is the last month, ytd since 1 January"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["period"],
+        "title": "GetPortfolio",
+        "description": "The customer's portfolio: value, gains, returns and dividends in the period and in all, each holding, and how the\nvalue has evolved."
+      },
+      "GetPrices": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "const": "get_prices",
+            "title": "Tool",
+            "default": "get_prices"
+          },
+          "symbol": {
+            "type": "string",
+            "maxLength": 30,
+            "pattern": "^[A-Za-z0-9.=^&-]*[A-Za-z0-9][A-Za-z0-9.=^&-]*$",
+            "title": "Symbol",
+            "description": "Yahoo Finance symbol, such as AAPL or TEF.MC"
+          },
+          "period": {
+            "type": "string",
+            "enum": ["1mo", "3mo", "6mo", "ytd", "1y", "2y", "5y", "10y", "max"],
+            "title": "Period",
+            "description": "How far back: 1mo is the last month, ytd since 1 January"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["symbol", "period"],
+        "title": "GetPrices",
+        "description": "Past prices of a followed ticker, and its change, high and low in the period."
+      },
+      "GetStatement": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "const": "get_statement",
+            "title": "Tool",
+            "default": "get_statement"
+          },
+          "symbol": {
+            "type": "string",
+            "maxLength": 30,
+            "pattern": "^[A-Za-z0-9.=^&-]*[A-Za-z0-9][A-Za-z0-9.=^&-]*$",
+            "title": "Symbol",
+            "description": "Yahoo Finance symbol, such as AAPL or TEF.MC"
+          },
+          "statement": {
+            "$ref": "#/components/schemas/Statement"
+          },
+          "frequency": {
+            "$ref": "#/components/schemas/Frequency"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["symbol", "statement", "frequency"],
+        "title": "GetStatement",
+        "description": "A financial statement of a followed ticker, with its latest periods."
+      },
+      "GetTechnicalAnalysis": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "const": "get_technical_analysis",
+            "title": "Tool",
+            "default": "get_technical_analysis"
+          },
+          "symbol": {
+            "type": "string",
+            "maxLength": 30,
+            "pattern": "^[A-Za-z0-9.=^&-]*[A-Za-z0-9][A-Za-z0-9.=^&-]*$",
+            "title": "Symbol",
+            "description": "Yahoo Finance symbol, such as AAPL or TEF.MC"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["symbol"],
+        "title": "GetTechnicalAnalysis",
+        "description": "Technical analysis of a followed ticker: trend, signals, 12-month target, and risk figures such as volatility."
+      },
+      "GetTicker": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "const": "get_ticker",
+            "title": "Tool",
+            "default": "get_ticker"
+          },
+          "symbol": {
+            "type": "string",
+            "maxLength": 30,
+            "pattern": "^[A-Za-z0-9.=^&-]*[A-Za-z0-9][A-Za-z0-9.=^&-]*$",
+            "title": "Symbol",
+            "description": "Yahoo Finance symbol, such as AAPL or TEF.MC"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["symbol"],
+        "title": "GetTicker",
+        "description": "A followed ticker at a glance: company, price, ratios, statistics, trend, next dividend and shares owned."
+      },
+      "GetTickerDividends": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "const": "get_ticker_dividends",
+            "title": "Tool",
+            "default": "get_ticker_dividends"
+          },
+          "symbol": {
+            "type": "string",
+            "maxLength": 30,
+            "pattern": "^[A-Za-z0-9.=^&-]*[A-Za-z0-9][A-Za-z0-9.=^&-]*$",
+            "title": "Symbol",
+            "description": "Yahoo Finance symbol, such as AAPL or TEF.MC"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["symbol"],
+        "title": "GetTickerDividends",
+        "description": "The dividends per share a followed ticker has paid, its next one, payout ratio, average yield and splits. For\nwhat the customer has received, use get_dividends."
       },
       "Growth": {
         "properties": {
@@ -2428,6 +3039,49 @@
           "beta"
         ],
         "title": "KeyFigures"
+      },
+      "ListFollowedTickers": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "const": "list_followed_tickers",
+            "title": "Tool",
+            "default": "list_followed_tickers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ListFollowedTickers",
+        "description": "The tickers the customer follows, with their names, and whether they own shares of each."
+      },
+      "ListTransactions": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "const": "list_transactions",
+            "title": "Tool",
+            "default": "list_transactions"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30,
+                "pattern": "^[A-Za-z0-9.=^&-]*[A-Za-z0-9][A-Za-z0-9.=^&-]*$",
+                "description": "Yahoo Finance symbol, such as AAPL or TEF.MC"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol",
+            "description": "Only this ticker. Leave it out for all of them"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ListTransactions",
+        "description": "The customer's recorded purchases, sales, scrip dividends and splits, oldest first."
       },
       "MajorHolder": {
         "properties": {
@@ -3260,6 +3914,24 @@
         ],
         "title": "ProjectedDividends"
       },
+      "Question": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "const": "user",
+            "title": "Role"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": ["role", "text"],
+        "title": "Question"
+      },
       "ReceivedAs": {
         "properties": {
           "kind": {
@@ -3306,6 +3978,60 @@
         "type": "object",
         "required": ["period", "months_ago", "strong_buy", "buy", "hold", "sell", "strong_sell"],
         "title": "RecommendationTrend"
+      },
+      "RecordTransaction": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "const": "record_transaction",
+            "title": "Tool",
+            "default": "record_transaction"
+          },
+          "symbol": {
+            "type": "string",
+            "maxLength": 30,
+            "pattern": "^[A-Za-z0-9.=^&-]*[A-Za-z0-9][A-Za-z0-9.=^&-]*$",
+            "title": "Symbol",
+            "description": "Yahoo Finance symbol, such as AAPL or TEF.MC"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["buy", "company_equity", "scrip", "sell"],
+            "title": "Type",
+            "description": "company_equity: bought through a company plan. scrip: shares received as a dividend"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date",
+            "description": "YYYY-MM-DD"
+          },
+          "shares": {
+            "type": "number",
+            "maximum": 1000000000000.0,
+            "minimum": 1e-8,
+            "title": "Shares"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price",
+            "description": "Per share, in the ticker's currency. Leave it out to use the closing price of that day"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["symbol", "type", "date", "shares"],
+        "title": "RecordTransaction",
+        "description": "Record a purchase, a sale or a scrip dividend of the customer. The app shows it to them and records it only if\nthey confirm. If you don't know the ticker or the number of shares, ask first."
       },
       "RecordedTransaction": {
         "properties": {
@@ -3454,6 +4180,10 @@
             "type": "boolean",
             "title": "Sign In Configured"
           },
+          "copilot_configured": {
+            "type": "boolean",
+            "title": "Copilot Configured"
+          },
           "customer": {
             "anyOf": [
               {
@@ -3466,8 +4196,41 @@
           }
         },
         "type": "object",
-        "required": ["sign_in_configured", "customer"],
+        "required": ["sign_in_configured", "copilot_configured", "customer"],
         "title": "SessionState"
+      },
+      "SetDividendKind": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "const": "set_dividend_kind",
+            "title": "Tool",
+            "default": "set_dividend_kind"
+          },
+          "symbol": {
+            "type": "string",
+            "maxLength": 30,
+            "pattern": "^[A-Za-z0-9.=^&-]*[A-Za-z0-9][A-Za-z0-9.=^&-]*$",
+            "title": "Symbol",
+            "description": "Yahoo Finance symbol, such as AAPL or TEF.MC"
+          },
+          "ex_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Ex Date",
+            "description": "YYYY-MM-DD"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["cash", "scrip"],
+            "title": "Kind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["symbol", "ex_date", "kind"],
+        "title": "SetDividendKind",
+        "description": "Set whether the customer received a dividend payment in cash or as shares (scrip). Get the ex-dividend date with\nget_dividends. The app asks the customer to confirm it."
       },
       "Signals": {
         "properties": {
@@ -3875,6 +4638,25 @@
         ],
         "title": "Statistics"
       },
+      "Step": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/CheckedCall"
+            },
+            "type": "array",
+            "title": "Calls"
+          }
+        },
+        "type": "object",
+        "required": ["text", "calls"],
+        "title": "Step",
+        "description": "With calls, the client has to use them and send their results. Without them, the text is the answer."
+      },
       "StockDividends": {
         "properties": {
           "symbol": {
@@ -4216,6 +4998,27 @@
           "splits"
         ],
         "title": "TickerDividends"
+      },
+      "ToolResult": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "const": "tool",
+            "title": "Role"
+          },
+          "call_id": {
+            "type": "string",
+            "title": "Call Id"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 60000,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": ["role", "call_id", "text"],
+        "title": "ToolResult"
       },
       "Transaction": {
         "properties": {

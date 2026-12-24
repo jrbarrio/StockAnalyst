@@ -161,13 +161,13 @@ Check: the tests pass without a key and without network.
 
 ## Step 2: the operation and the tools
 
-- [ ] `copilot_tools.py` and `copilot.py`, the three error codes and `copilot_configured`. Then `make api-types`.
-- [ ] `FakeChatModel` in `tests/fakes.py`, which answers what each test says. The services of `tests/test_api.py` and
+- [x] `copilot_tools.py` and `copilot.py`, the three error codes and `copilot_configured`. Then `make api-types`.
+- [x] `FakeChatModel` in `tests/fakes.py`, which answers what each test says. The services of `tests/test_api.py` and
       `tests/ui/services.py` use it, and the UI test server clears `OPENROUTER_API_KEY`.
-- [ ] API tests: no session, another `Origin`, another customer; instructions sent by the client; each limit; an unknown
+- [x] API tests: no session, another `Origin`, another customer; instructions sent by the client; each limit; an unknown
       tool; arguments that aren't JSON, with a wrong type, or out of range; symbols such as `..`, `../x` and `A/B`; and a
       model that raises an unexpected error.
-- [ ] A test that every tool has a valid description, and that those that change something are exactly the three.
+- [x] A test that every tool has a valid description, and that those that change something are exactly the three.
 
 Check: with the fake, a call goes to the model and back through the API, and no invalid argument reaches the client as good.
 
@@ -222,7 +222,7 @@ With the step that changes it:
       the loader: say so.
 - [x] Step 1: `system/architecture.md`: the new port and service, and **ARC-01** and `tests/test_architecture.py`, which
       forbid `httpx2` in the core.
-- [ ] Step 2: a new area, `docs/spec/copilot/copilot.md`, with **COP** rules, and its line in `spec.md`. Each step adds the
+- [x] Step 2: a new area, `docs/spec/copilot/copilot.md`, with **COP** rules, and its line in `spec.md`. Each step adds the
       rules it implements: what it can do and can't, confirmation, what is sent and what never is, untrusted text, limits
       and errors. **ARC-12**: the new codes.
 - [ ] Step 3: **ARC-09** (the bar and the panel on a phone).

@@ -78,7 +78,8 @@ React client ─► HTTP API ─┐                                  ┌─ Post
 - **ARC-12** An error is a status, a `code` and a `message` for the customer: `not_signed_in` (401), `forbidden_origin`
   (403), `not_found` and `ticker_not_found` (404), `oversold`, `transactions_changed`, `customer_changed` and
   `exchange_rate_not_loaded` (409), `invalid_input` (422),
-  `storage_unavailable` (503) and `internal` (500), whose details are only in the log.
+  `copilot_limit` (429), `copilot_unavailable` (502), `copilot_not_configured` and `storage_unavailable` (503), and
+  `internal` (500), whose details are only in the log.
 - **ARC-13** The API answers only at its own address (`APP_URL`), and accepts changes only from its own pages, as the
   browser says in `Origin`. Otherwise other sites, or other apps on this machine, could make changes for whoever is signed
   in. Its pages run no scripts from elsewhere and can't be shown inside other sites.

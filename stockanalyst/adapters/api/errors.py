@@ -1,6 +1,7 @@
 """How each error reaches the client: a status, a code that tells it apart and a message that is safe to show."""
 
 from collections.abc import Callable, Coroutine
+from datetime import timedelta
 from typing import Any
 
 from fastapi import Request, Response
@@ -10,6 +11,9 @@ from starlette.exceptions import HTTPException
 
 from stockanalyst.adapters.api.schemas import Error
 from stockanalyst.domain.errors import (
+    CopilotLimitReached,
+    CopilotNotConfigured,
+    CopilotUnavailable,
     ExchangeRateNotLoaded,
     InvalidInput,
     StorageUnavailable,
@@ -100,6 +104,29 @@ async def storage_unavailable(request, error):
     )
 
 
+async def copilot_not_configured(request, error):
+    return error_response(
+        503,
+        'copilot_not_configured',
+        "The Copilot isn't configured: it needs a valid key of OpenRouter. Put it in `.env` as `OPENROUTER_API_KEY` and "
+        'restart the app.',
+    )
+
+
+async def copilot_limit(request, error):
+    message = 'The Copilot has reached the limit of requests of its OpenRouter key.'
+    if error.until:
+        after = error.until + timedelta(minutes=1)  # only the minutes are shown
+        return error_response(429, 'copilot_limit', f'{message} Try again after {after:%H:%M} UTC on {after:%d %b %Y}.')
+    return error_response(429, 'copilot_limit', f'{message} Try again later.')
+
+
+async def copilot_unavailable(request, error):
+    return error_response(
+        502, 'copilot_unavailable', 'The AI models are busy or gave no useful answer. Try again in a moment.'
+    )
+
+
 async def http_error(request, error):
     code = 'not_found' if error.status_code == 404 else 'invalid_input'
     return error_response(error.status_code, code, f'{error.detail}.')
@@ -121,5 +148,8 @@ HANDLERS: dict[int | type[Exception], Callable[[Request, Any], Coroutine[Any, An
     InvalidInput: invalid_input,
     RequestValidationError: invalid_request,
     StorageUnavailable: storage_unavailable,
+    CopilotNotConfigured: copilot_not_configured,
+    CopilotLimitReached: copilot_limit,
+    CopilotUnavailable: copilot_unavailable,
     HTTPException: http_error,
 }

@@ -21,6 +21,7 @@ the spec states what it does and links to [known gaps](known-gaps.md).
 | Dividends | [Dividends received](dividends/dividends-received.md) | Dividends earned, cash or scrip, yearly totals |
 | | [Future dividends](dividends/future-dividends.md) | Portfolio projection and a stock's next dividend |
 | Alerts | [Dividend value criteria](alerts/dividend-value-criteria.md) | The screen, its verdicts, the grid and the ranking |
+| Copilot | [Copilot](copilot/copilot.md) | Questions in plain words: its tools, limits and what is sent to the language model |
 
 ## System
 

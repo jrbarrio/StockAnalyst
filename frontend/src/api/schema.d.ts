@@ -365,6 +365,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/copilot': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Ask Copilot */
+    post: operations['ask_copilot'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -426,6 +443,27 @@ export interface components {
       /** Trends */
       trends: components['schemas']['RecommendationTrend'][];
     };
+    /** Answer */
+    Answer: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      role: 'assistant';
+      /** Text */
+      text: string;
+      /** Calls */
+      calls?: components['schemas']['AskedCall'][];
+    };
+    /** AskedCall */
+    AskedCall: {
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /** Arguments */
+      arguments: string;
+    };
     /**
      * AtAGlance
      * @description Each part is null if it couldn't be worked out.
@@ -447,6 +485,57 @@ export interface components {
       shares: number;
       /** Value */
       value: number | null;
+    };
+    /**
+     * CheckedCall
+     * @description A tool that the language model wants to use: with `use`, or with the `problem` it has.
+     */
+    CheckedCall: {
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /** Arguments */
+      arguments: string;
+      /** Use */
+      use:
+        | (
+            | components['schemas']['GetPortfolio']
+            | components['schemas']['ListTransactions']
+            | components['schemas']['GetDividends']
+            | components['schemas']['GetExpectedDividends']
+            | components['schemas']['GetAlerts']
+            | components['schemas']['ListFollowedTickers']
+            | components['schemas']['GetTicker']
+            | components['schemas']['GetPrices']
+            | components['schemas']['GetTechnicalAnalysis']
+            | components['schemas']['GetIndicators']
+            | components['schemas']['GetStatement']
+            | components['schemas']['GetTickerDividends']
+            | components['schemas']['GetAnalysts']
+            | components['schemas']['GetHolders']
+            | components['schemas']['GetNews']
+            | components['schemas']['RecordTransaction']
+            | components['schemas']['FollowTicker']
+            | components['schemas']['SetDividendKind']
+          )
+        | null;
+      /** Problem */
+      problem: string | null;
+    };
+    /** Conversation */
+    Conversation: {
+      /** Messages */
+      messages: (
+        components['schemas']['Question'] | components['schemas']['Answer'] | components['schemas']['ToolResult']
+      )[];
+      /**
+       * Page
+       * @enum {string}
+       */
+      page: 'portfolio' | 'tickers' | 'alerts' | 'profile';
+      /** Symbol */
+      symbol?: string | null;
     };
     /** Criterion */
     Criterion: {
@@ -535,6 +624,9 @@ export interface components {
         | 'transactions_changed'
         | 'exchange_rate_not_loaded'
         | 'invalid_input'
+        | 'copilot_not_configured'
+        | 'copilot_limit'
+        | 'copilot_unavailable'
         | 'storage_unavailable'
         | 'internal';
       /** Message */
@@ -563,6 +655,22 @@ export interface components {
       /** Lines */
       lines: components['schemas']['StatementLine'][];
     };
+    /**
+     * FollowTicker
+     * @description Follow a ticker, to see its details. The app asks the customer to confirm it.
+     */
+    FollowTicker: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tool: 'follow_ticker';
+      /**
+       * Symbol
+       * @description Yahoo Finance symbol, such as AAPL or TEF.MC
+       */
+      symbol: string;
+    };
     /** FollowedTicker */
     FollowedTicker: {
       /** Symbol */
@@ -581,6 +689,233 @@ export interface components {
      * @enum {string}
      */
     Frequency: 'annual' | 'quarterly';
+    /**
+     * GetAlerts
+     * @description How well the followed tickers meet the criteria for undervalued stocks with continuous dividends, best first.
+     */
+    GetAlerts: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tool: 'get_alerts';
+      /**
+       * Symbol
+       * @description Only this ticker. Leave it out for all of them
+       */
+      symbol?: string | null;
+    };
+    /**
+     * GetAnalysts
+     * @description What analysts recommend for a followed ticker, and their target prices.
+     */
+    GetAnalysts: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tool: 'get_analysts';
+      /**
+       * Symbol
+       * @description Yahoo Finance symbol, such as AAPL or TEF.MC
+       */
+      symbol: string;
+    };
+    /**
+     * GetDividends
+     * @description The dividends the customer has received: totals, by year, and each payment with its ex-dividend date and whether
+     *     it was received in cash or as shares (scrip).
+     */
+    GetDividends: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tool: 'get_dividends';
+      /**
+       * Symbol
+       * @description Only this ticker. Leave it out for all of them
+       */
+      symbol?: string | null;
+    };
+    /**
+     * GetExpectedDividends
+     * @description The dividends the customer's stocks are expected to pay until December of next year.
+     */
+    GetExpectedDividends: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tool: 'get_expected_dividends';
+      /**
+       * Group By
+       * @default month
+       * @enum {string}
+       */
+      group_by: 'month' | 'year';
+    };
+    /**
+     * GetHolders
+     * @description The major and institutional shareholders of a followed ticker.
+     */
+    GetHolders: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tool: 'get_holders';
+      /**
+       * Symbol
+       * @description Yahoo Finance symbol, such as AAPL or TEF.MC
+       */
+      symbol: string;
+    };
+    /**
+     * GetIndicators
+     * @description Past values of the technical indicators of a followed ticker: averages, Bollinger bands, RSI and ADX.
+     */
+    GetIndicators: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tool: 'get_indicators';
+      /**
+       * Symbol
+       * @description Yahoo Finance symbol, such as AAPL or TEF.MC
+       */
+      symbol: string;
+      /**
+       * Period
+       * @description How far back: 1mo is the last month, ytd since 1 January
+       * @enum {string}
+       */
+      period: '1mo' | '3mo' | '6mo' | 'ytd' | '1y' | '2y' | '5y' | '10y' | 'max';
+    };
+    /**
+     * GetNews
+     * @description The latest headlines about a followed ticker.
+     */
+    GetNews: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tool: 'get_news';
+      /**
+       * Symbol
+       * @description Yahoo Finance symbol, such as AAPL or TEF.MC
+       */
+      symbol: string;
+    };
+    /**
+     * GetPortfolio
+     * @description The customer's portfolio: value, gains, returns and dividends in the period and in all, each holding, and how the
+     *     value has evolved.
+     */
+    GetPortfolio: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tool: 'get_portfolio';
+      /**
+       * Period
+       * @description How far back: 1mo is the last month, ytd since 1 January
+       * @enum {string}
+       */
+      period: '1mo' | '3mo' | '6mo' | 'ytd' | '1y' | '2y' | '5y' | '10y' | 'max';
+    };
+    /**
+     * GetPrices
+     * @description Past prices of a followed ticker, and its change, high and low in the period.
+     */
+    GetPrices: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tool: 'get_prices';
+      /**
+       * Symbol
+       * @description Yahoo Finance symbol, such as AAPL or TEF.MC
+       */
+      symbol: string;
+      /**
+       * Period
+       * @description How far back: 1mo is the last month, ytd since 1 January
+       * @enum {string}
+       */
+      period: '1mo' | '3mo' | '6mo' | 'ytd' | '1y' | '2y' | '5y' | '10y' | 'max';
+    };
+    /**
+     * GetStatement
+     * @description A financial statement of a followed ticker, with its latest periods.
+     */
+    GetStatement: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tool: 'get_statement';
+      /**
+       * Symbol
+       * @description Yahoo Finance symbol, such as AAPL or TEF.MC
+       */
+      symbol: string;
+      statement: components['schemas']['Statement'];
+      frequency: components['schemas']['Frequency'];
+    };
+    /**
+     * GetTechnicalAnalysis
+     * @description Technical analysis of a followed ticker: trend, signals, 12-month target, and risk figures such as volatility.
+     */
+    GetTechnicalAnalysis: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tool: 'get_technical_analysis';
+      /**
+       * Symbol
+       * @description Yahoo Finance symbol, such as AAPL or TEF.MC
+       */
+      symbol: string;
+    };
+    /**
+     * GetTicker
+     * @description A followed ticker at a glance: company, price, ratios, statistics, trend, next dividend and shares owned.
+     */
+    GetTicker: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tool: 'get_ticker';
+      /**
+       * Symbol
+       * @description Yahoo Finance symbol, such as AAPL or TEF.MC
+       */
+      symbol: string;
+    };
+    /**
+     * GetTickerDividends
+     * @description The dividends per share a followed ticker has paid, its next one, payout ratio, average yield and splits. For
+     *     what the customer has received, use get_dividends.
+     */
+    GetTickerDividends: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tool: 'get_ticker_dividends';
+      /**
+       * Symbol
+       * @description Yahoo Finance symbol, such as AAPL or TEF.MC
+       */
+      symbol: string;
+    };
     /** Growth */
     Growth: {
       /** Last 12 Months */
@@ -715,6 +1050,33 @@ export interface components {
       price_to_book: number | null;
       /** Beta */
       beta: number | null;
+    };
+    /**
+     * ListFollowedTickers
+     * @description The tickers the customer follows, with their names, and whether they own shares of each.
+     */
+    ListFollowedTickers: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tool: 'list_followed_tickers';
+    };
+    /**
+     * ListTransactions
+     * @description The customer's recorded purchases, sales, scrip dividends and splits, oldest first.
+     */
+    ListTransactions: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tool: 'list_transactions';
+      /**
+       * Symbol
+       * @description Only this ticker. Leave it out for all of them
+       */
+      symbol?: string | null;
     };
     /** MajorHolder */
     MajorHolder: {
@@ -943,6 +1305,16 @@ export interface components {
       /** Per Period */
       per_period: number[];
     };
+    /** Question */
+    Question: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      role: 'user';
+      /** Text */
+      text: string;
+    };
     /** ReceivedAs */
     ReceivedAs: {
       /**
@@ -967,6 +1339,42 @@ export interface components {
       sell: number;
       /** Strong Sell */
       strong_sell: number;
+    };
+    /**
+     * RecordTransaction
+     * @description Record a purchase, a sale or a scrip dividend of the customer. The app shows it to them and records it only if
+     *     they confirm. If you don't know the ticker or the number of shares, ask first.
+     */
+    RecordTransaction: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tool: 'record_transaction';
+      /**
+       * Symbol
+       * @description Yahoo Finance symbol, such as AAPL or TEF.MC
+       */
+      symbol: string;
+      /**
+       * Type
+       * @description company_equity: bought through a company plan. scrip: shares received as a dividend
+       * @enum {string}
+       */
+      type: 'buy' | 'company_equity' | 'scrip' | 'sell';
+      /**
+       * Date
+       * Format: date
+       * @description YYYY-MM-DD
+       */
+      date: string;
+      /** Shares */
+      shares: number;
+      /**
+       * Price
+       * @description Per share, in the ticker's currency. Leave it out to use the closing price of that day
+       */
+      price?: number | null;
     };
     /** RecordedTransaction */
     RecordedTransaction: {
@@ -1026,7 +1434,37 @@ export interface components {
     SessionState: {
       /** Sign In Configured */
       sign_in_configured: boolean;
+      /** Copilot Configured */
+      copilot_configured: boolean;
       customer: components['schemas']['Account'] | null;
+    };
+    /**
+     * SetDividendKind
+     * @description Set whether the customer received a dividend payment in cash or as shares (scrip). Get the ex-dividend date with
+     *     get_dividends. The app asks the customer to confirm it.
+     */
+    SetDividendKind: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tool: 'set_dividend_kind';
+      /**
+       * Symbol
+       * @description Yahoo Finance symbol, such as AAPL or TEF.MC
+       */
+      symbol: string;
+      /**
+       * Ex Date
+       * Format: date
+       * @description YYYY-MM-DD
+       */
+      ex_date: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: 'cash' | 'scrip';
     };
     /** Signals */
     Signals: {
@@ -1116,6 +1554,16 @@ export interface components {
       current_ratio: number | null;
       /** Free Cashflow */
       free_cashflow: number | null;
+    };
+    /**
+     * Step
+     * @description With calls, the client has to use them and send their results. Without them, the text is the answer.
+     */
+    Step: {
+      /** Text */
+      text: string;
+      /** Calls */
+      calls: components['schemas']['CheckedCall'][];
     };
     /** StockDividends */
     StockDividends: {
@@ -1216,6 +1664,18 @@ export interface components {
       next_dividend: components['schemas']['NextDividend'] | null;
       /** Splits */
       splits: components['schemas']['DatedValue'][];
+    };
+    /** ToolResult */
+    ToolResult: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      role: 'tool';
+      /** Call Id */
+      call_id: string;
+      /** Text */
+      text: string;
     };
     /** Transaction */
     Transaction: {
@@ -1976,6 +2436,41 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Alerts'];
+        };
+      };
+      /** @description Default Response */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  ask_copilot: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-customer'?: number | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Conversation'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Step'];
         };
       };
       /** @description Default Response */

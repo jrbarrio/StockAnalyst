@@ -10,7 +10,7 @@ export const customer: Schemas['Account'] = {
   last_login_at: '2026-12-24T09:05:00Z',
 };
 
-export const session: Schemas['SessionState'] = {sign_in_configured: true, customer};
+export const session: Schemas['SessionState'] = {sign_in_configured: true, copilot_configured: true, customer};
 
 export const screen: Schemas['Screen'] = {
   verdict: 'fundamentals met, timing signals pending',
