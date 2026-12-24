@@ -4,6 +4,7 @@ It only talks to the application services."""
 import re
 from collections import Counter
 from datetime import date, datetime
+from itertools import batched
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -131,42 +132,107 @@ def fmt_pct(value, already_percent=False):
 # ---------------------------------------------------------------------------
 
 def render_header(symbol, info, price_date=None):
-    market, valuation = info.market_data, info.valuation
-    price, prev = market.price, market.last_close
-
     st.title(info.display_name(symbol))
     st.caption(' · '.join(filter(None, [
         symbol, info.identity.exchange_name, info.identity.currency, info.profile.sector, info.profile.industry,
         f'Prices as of {price_date:%d %b %Y}' if price_date else None,
     ])))
 
+
+def render_key_figures(info):
+    market, valuation = info.market_data, info.valuation
+    price, prev = market.price, market.last_close
     delta = None
     if price is not None and prev:
         change = price - prev
         delta = f'{change:+,.2f} ({change / prev:+.2%})'
 
-    cols = st.columns(6)
-    cols[0].metric('Price', fmt_num(price), delta)
-    cols[1].metric('Market cap', fmt_big(valuation.market_cap))
-    cols[2].metric('P/E (trailing)', fmt_num(valuation.trailing_pe))
-    cols[3].metric('P/E (forward)', fmt_num(valuation.forward_pe))
-    cols[4].metric('Dividend yield', fmt_pct(info.dividend_stats.dividend_yield, already_percent=True))
-    cols[5].metric('Beta', fmt_num(market.beta))
+    st.divider()
+    st.container(key='main_figure').metric('Price', fmt_num(price), delta)
+    metric_pairs({
+        '52-week low': fmt_num(market.fifty_two_week_low),
+        '52-week high': fmt_num(market.fifty_two_week_high),
+        'Volume': fmt_big(market.last_volume),
+        'Avg volume': fmt_big(market.average_volume),
+    })
+    st.divider()
+    metric_pairs({
+        'Market cap': fmt_big(valuation.market_cap),
+        'Dividend yield': fmt_pct(info.dividend_stats.dividend_yield, already_percent=True),
+        'P/E (trailing)': fmt_num(valuation.trailing_pe),
+        'P/E (forward)': fmt_num(valuation.forward_pe),
+        'EPS (trailing)': fmt_num(valuation.trailing_eps),
+        'Price / book': fmt_num(valuation.price_to_book),
+        'Beta': fmt_num(market.beta),
+    })
 
-    cols = st.columns(6)
-    cols[0].metric('52-week low', fmt_num(market.fifty_two_week_low))
-    cols[1].metric('52-week high', fmt_num(market.fifty_two_week_high))
-    cols[2].metric('Volume', fmt_big(market.last_volume))
-    cols[3].metric('Avg volume', fmt_big(market.average_volume))
-    cols[4].metric('EPS (trailing)', fmt_num(valuation.trailing_eps))
-    cols[5].metric('Price / book', fmt_num(valuation.price_to_book))
+
+def metric_pairs(figures):
+    """Figures two to a line, as they fit in the sidebar."""
+    for pair in batched(figures.items(), 2):
+        for col, (label, value) in zip(st.columns(2), pair):
+            col.metric(label, value)
+
+
+def render_at_a_glance(symbol, info, item):
+    """The answers looked for most often, beside the tabs. It uses only the cached ticker queries: valuing the
+    portfolio would slow the page down."""
+    currency = info.identity.currency or ''
+    screen = safe('dividend_screen', symbol)
+    analysis = safe('technical_analysis', symbol)
+    upcoming = safe('next_dividend', symbol)
+    signals = analysis.signals if analysis else None
+
+    with st.container(border=True, key='at_a_glance'):
+        st.markdown(f'**At a glance**  \n{verdict_text(screen.verdict) if screen else "–"}')
+        for label, group in [('Timing signals', TIMING), ('Fundamentals', FUNDAMENTAL)]:
+            fact(label, '{} of {}'.format(*criteria_met(screen, group)) if screen else '–')
+        st.divider()
+        fact('Trend', signals.trend.title() if signals else '–')
+        fact('RSI (14)', f'{signals.rsi:.1f}, {signals.rsi_zone}' if signals and signals.rsi is not None else '–')
+        fact('12-month technical target', target_text(signals, currency) if signals else '–')
+        st.divider()
+        fact('Next dividend' + (' (estimated)' if upcoming and upcoming.source == ESTIMATED else ''),
+             f'{upcoming.per_share:,.4f} {currency}' if upcoming and upcoming.per_share is not None else '–')
+        fact('Ex-dividend date', f'{upcoming.ex_date:%d %b %Y}' if upcoming and upcoming.ex_date else '–')
+        st.divider()
+        fact('You hold', holding_text(item))
+        st.caption('A mechanical check of your criteria and a reading of past prices, not investment advice.')
+
+
+def fact(label, value):
+    st.markdown(f':small[:gray[{label}]]  \n**{value}**')
+
+
+def target_text(signals, currency):
+    if signals.target is None:
+        return '–'
+    return f'{fmt_num(signals.target)} {currency}' + (f' ({signals.target / signals.price - 1:+.1%})'
+                                                      if signals.price else '')
+
+
+def holding_text(item):
+    if not item.owned:
+        return 'No shares'
+    return f'{item.shares:,.8g} shares' + (f', {item.value:,.2f} {item.currency or ""}' if item.value else '')
+
+
+def criteria_met(screen, group):
+    """(how many criteria of the group are met, how many there are)."""
+    criteria = screen.group(group)
+    return sum(bool(c.met) for c in criteria), len(criteria)
+
+
+def verdict_text(verdict):
+    color = {ALL_MET: 'green', TIMING_PENDING: 'orange', NOT_MET: 'red'}[verdict]
+    return f':{color}[**{verdict.capitalize()}**]'
 
 
 def render_chart(symbol):
-    c1, c2, c3 = st.columns([2, 1, 1])
-    period_label = c1.segmented_control('Period', list(PERIODS), default='1Y')
-    chart_type = c2.radio('Chart', ['Candles', 'Line'], horizontal=True)
-    overlays = c3.multiselect('Moving averages', ['SMA 20', 'SMA 50', 'SMA 200'], default=['SMA 50', 'SMA 200'])
+    period_label = st.segmented_control('Period', list(PERIODS), default='1Y')
+    left, right = st.columns(2)
+    chart_type = left.radio('Chart', ['Candles', 'Line'], horizontal=True)
+    overlays = right.multiselect('Moving averages', ['SMA 20', 'SMA 50', 'SMA 200'], default=['SMA 50', 'SMA 200'])
 
     visible = safe('price_history', symbol, PERIODS[period_label or '1Y'])
     if is_empty(visible):
@@ -225,7 +291,7 @@ def render_technical(symbol, currency):
     def since(days, what):
         return f'{what} {days} trading days ago' if days is not None else None
 
-    cols = st.columns(6)
+    cols = [*st.columns(3), *st.columns(3)]
     cols[0].metric('Trend', s.trend.title(), help=f'Price {price(s.price)} against SMA 50 {price(s.sma50)} and '
                    f'SMA 200 {price(s.sma200)}. Bullish: above both; bearish: below them; mixed: in between.')
     cols[1].metric('RSI (14)', fmt_num(s.rsi, 1), s.rsi_zone.title(), delta_color='off',
@@ -275,7 +341,7 @@ def render_technical(symbol, currency):
 
     if risk is not None:
         st.subheader('Risk (last 12 months)')
-        cols = st.columns(6)
+        cols = [*st.columns(3), *st.columns(3)]
         cols[0].metric('Return', f'{risk.annual_return:+.1%}')
         cols[1].metric('Volatility', f'{risk.volatility:.1%}', help='Annualized standard deviation of daily returns')
         cols[2].metric('Sharpe ratio', fmt_num(risk.sharpe), help='Return / volatility (risk-free rate 0)')
@@ -292,13 +358,11 @@ def render_screen(result):
     """Which of the criteria for undervalued stocks with continuous dividends the stock meets."""
     if result is None:
         return
-    verdict_colors = {ALL_MET: 'green', TIMING_PENDING: 'orange', NOT_MET: 'red'}
     fundamentals, timing = result.group(FUNDAMENTAL), result.group(TIMING)
-    counts = (f'{sum(bool(c.met) for c in fundamentals)}/{len(fundamentals)} fundamentals, '
-              f'{sum(bool(c.met) for c in timing)}/{len(timing)} timing signals')
+    counts = ('{}/{} fundamentals, '.format(*criteria_met(result, FUNDAMENTAL))
+              + '{}/{} timing signals'.format(*criteria_met(result, TIMING)))
     with st.container(border=True):
-        st.markdown(f'**Dividend value criteria:** :{verdict_colors[result.verdict]}[**{result.verdict.capitalize()}**]'
-                    f' ({counts})')
+        st.markdown(f'**Dividend value criteria:** {verdict_text(result.verdict)} ({counts})')
         left, right = st.columns(2)
         for col, title, criteria in [(left, 'Fundamentals (all needed)', fundamentals),
                                      (right, f'Timing (at least {MIN_TIMING})', timing)]:
@@ -1109,11 +1173,12 @@ def page_tickers():
                 show_ticker(added)
                 st.rerun()
 
+        figures = st.container()  # filled in once the ticker's data is known to exist
         st.divider()
         st.caption('Data from Yahoo Finance via yfinance, stored in Postgres. '
                    'Refresh it with `make load`.')
 
-    render_stock_details(symbol)
+    render_stock_details(next((item for item in items if item.symbol == symbol), None), figures)
 
 
 def ticker_button(container, item, selected):
@@ -1124,13 +1189,15 @@ def ticker_button(container, item, selected):
                      on_click=show_ticker, args=(item.symbol,))
 
 
-def render_stock_details(symbol):
-    if not symbol:
+def render_stock_details(item, figures):
+    """The details of the selected ticker, with its main figures in the `figures` container of the sidebar."""
+    if item is None:
         st.title('Welcome to StockAnalyst')
         st.info('You are not following any tickers yet. Add one to watch in the sidebar, or record the stocks you '
                 'own in the Transactions tab of My portfolio.')
         return
 
+    symbol = item.symbol
     try:
         updated_at = services().tickers.last_updated(symbol)
     except StorageUnavailable as e:
@@ -1150,24 +1217,29 @@ def render_stock_details(symbol):
         return
 
     render_header(symbol, info, price_date)
+    with figures:
+        render_key_figures(info)
+    details, glance = st.columns([3.4, 1], gap='medium')
+    with glance:
+        render_at_a_glance(symbol, info, item)
+    with details:
+        render_tabs(symbol, info)
 
-    tabs = st.tabs(['Chart', 'Technical', 'Profile', 'Financials', 'Dividends', 'Analysts', 'Holders', 'News'])
-    with tabs[0]:
-        render_chart(symbol)
-    with tabs[1]:
-        render_technical(symbol, info.identity.currency)
-    with tabs[2]:
-        render_profile(info)
-    with tabs[3]:
-        render_financials(symbol)
-    with tabs[4]:
-        render_dividends(symbol, info)
-    with tabs[5]:
-        render_analysts(symbol, info)
-    with tabs[6]:
-        render_holders(symbol)
-    with tabs[7]:
-        render_news(symbol)
+
+def render_tabs(symbol, info):
+    sections = {
+        'Chart': lambda: render_chart(symbol),
+        'Technical': lambda: render_technical(symbol, info.identity.currency),
+        'Profile': lambda: render_profile(info),
+        'Financials': lambda: render_financials(symbol),
+        'Dividends': lambda: render_dividends(symbol, info),
+        'Analysts': lambda: render_analysts(symbol, info),
+        'Holders': lambda: render_holders(symbol),
+        'News': lambda: render_news(symbol),
+    }
+    for tab, render in zip(st.tabs(list(sections)), sections.values()):
+        with tab:
+            render()
 
 
 def page_alerts():

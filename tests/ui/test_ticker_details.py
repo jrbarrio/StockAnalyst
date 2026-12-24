@@ -43,12 +43,55 @@ def test_header(acme):
     expect(app.main.get_by_role('heading', level=1)).to_have_text('Acme Iberia, S.A.')
     expect(app.main).to_contain_text(
         f'ACME.MC · Madrid · EUR · Industrials · Tools · Prices as of {trading_day(0):%d %b %Y}')
-    expect(app.delta('Price')).to_contain_text('+0.50 (+2.50%)')
+    expect(app.side_delta('Price')).to_contain_text('+0.50 (+2.50%)')
     figures = {'Price': '20.50', 'Market cap': '4.56B', 'P/E (trailing)': '12.34', 'P/E (forward)': '11.22',
                'Dividend yield': '4.35%', 'Beta': '0.85', '52-week low': '15.25', '52-week high': '22.75',
                'Volume': '1.50M', 'Avg volume': '2.50M', 'EPS (trailing)': '1.66', 'Price / book': '1.75'}
     for label, value in figures.items():
-        expect(app.metric(label)).to_have_text(value)
+        expect(app.side_metric(label)).to_have_text(value)
+
+
+NOTHING_KNOWN = {'At a glance': '–', 'Timing signals': '–', 'Fundamentals': '–', 'Trend': '–', 'RSI (14)': '–',
+                 '12-month technical target': '–', 'Next dividend': '–', 'Ex-dividend date': '–'}
+
+
+def glance(app):
+    """{label: value} of the At a glance panel."""
+    paragraphs = app.main.locator('.st-key-at_a_glance [data-testid="stMarkdown"] p').all_inner_texts()
+    return dict(text.split('\n', 1) for text in paragraphs if '\n' in text)  # not the note below them
+
+
+@pytest.mark.spec('TKD-21', 'FUT-10', 'ALR-05')
+def test_at_a_glance_for_an_observed_ticker(acme):
+    app = acme('Chart')
+    facts = glance(app)
+    target = facts.pop('12-month technical target')
+    assert target.split()[1] == 'EUR' and target.endswith('%)')
+    assert facts == {
+        'At a glance': 'All criteria met', 'Timing signals': '2 of 4', 'Fundamentals': '4 of 4', 'Trend': 'Mixed',
+        'RSI (14)': facts['RSI (14)'], 'Next dividend': '0.2200 EUR',
+        'Ex-dividend date': f'{TODAY + timedelta(days=20):%d %b %Y}', 'You hold': 'No shares'}
+    expect(app.main.locator('.st-key-at_a_glance')).to_contain_text('not investment advice')
+
+    app.open_tab('Technical')  # the same readings
+    expect(app.metric('Trend')).to_have_text(facts['Trend'])
+    expect(app.metric('Technical target (12M)')).to_have_text(target.split(' (')[0])
+    expect(app.metric('RSI (14)')).to_have_text(facts['RSI (14)'].split(',')[0])
+
+
+@pytest.mark.spec('TKD-21', 'FUT-11', 'WAT-12')
+def test_at_a_glance_for_owned_tickers(sign_in):
+    app = sign_in('investor', path='/stock')
+    facts = glance(app)
+    assert facts['You hold'] == '100 shares, 1,100.00 EUR'
+    assert facts['Next dividend (estimated)'] == '0.5000 EUR'
+
+    app.expand('My tickers')
+    app.sidebar.locator('.st-key-select_USCO button').filter(visible=True).click()
+    app.settle()
+    facts = glance(app)
+    assert facts['You hold'] == '10 shares, 490.00 USD'  # in the ticker's currency
+    assert (facts['Next dividend'], facts['Ex-dividend date']) == ('–', '–')  # it pays none
 
 
 @pytest.mark.spec('TKD-04', 'TKD-06', 'TKD-07', 'TKD-08')
@@ -236,7 +279,8 @@ SECTION_MESSAGES = {
 def test_sections_without_data_show_a_message(sign_in):
     app = sign_in('sparse', path='/stock')
     expect(app.main.get_by_role('heading', level=1)).to_have_text('Sparse Iberia')
-    expect(app.metric('Price')).to_have_text('–')
+    expect(app.side_metric('Price')).to_have_text('–')
+    assert glance(app) == {**NOTHING_KNOWN, 'You hold': 'No shares'}
     for tab, message in SECTION_MESSAGES.items():
         app.open_tab(tab)
         expect(app.panel).to_contain_text(message)

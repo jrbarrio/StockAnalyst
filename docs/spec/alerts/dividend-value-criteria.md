@@ -1,7 +1,8 @@
 # Dividend value criteria and alerts
 
 A mechanical check for undervalued stocks with continuous dividends. It states which rules a stock meets and is not
-investment advice; both pages that show it say so.
+investment advice; every place that shows a verdict says so: the ticker's At a glance panel and Technical tab, and the
+Alerts page.
 
 ## Fundamentals (all needed)
 

@@ -10,10 +10,23 @@ the whole page stops instead ([ARC-04](../system/architecture.md#behaviour-acros
 
 - **TKD-02** Title: long name, else short name, else symbol. Below it: symbol, exchange, currency, sector, industry and
   the date of the latest daily price.
-- **TKD-03** Figures: price with its change on the previous close, market cap, trailing and forward P/E, dividend yield,
+- **TKD-03** Figures, in the sidebar below the lists: price with its change on the previous close, market cap, trailing and forward P/E, dividend yield,
   beta, 52-week low and high, volume, average volume, trailing EPS and price/book.
 
 These are Yahoo's figures at the time of the last load, not live quotes.
+
+## At a glance
+
+- **TKD-21** A panel beside the tabs, below them in a narrow window, shows for the selected ticker:
+  - The verdict and how many timing signals and fundamentals are met
+    ([Dividend value criteria](../alerts/dividend-value-criteria.md))
+  - The trend, the RSI and the 12-month target with its difference from the price
+    ([Technical analysis](technical-analysis.md))
+  - The next dividend, marked if estimated, and its ex-dividend date
+    ([Future dividends](../dividends/future-dividends.md))
+  - The shares held and their value in the ticker's currency, or "No shares"
+
+  They are the same figures as in the tabs. It says that it isn't investment advice.
 
 ## Chart
 
