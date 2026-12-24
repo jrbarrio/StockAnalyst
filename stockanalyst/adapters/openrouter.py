@@ -20,7 +20,13 @@ LARGEST_ANSWER = 1_000_000  # bytes
 IN_FLIGHT = 'openrouter_in_flight_budget'  # what the requests being answered may cost: it passes in a moment
 SPENT = ('openrouter_key_limit', 'openrouter_workspace_budget', 'openrouter_guardrail_budget')
 CAPACITY = 'openrouter_guardrail_rate_limit'  # a limit of requests set by the owner of the key
-TOO_LONG = ('context_length_exceeded', 'token_limit_exceeded', 'string_too_long', 'payload_too_large')
+TOO_LONG = (
+    'context_length_exceeded',
+    'max_tokens_exceeded',  # the answer, which was cut off
+    'token_limit_exceeded',
+    'string_too_long',
+    'payload_too_large',
+)
 RESET = 'x-ratelimit-reset'  # when a limit of the key ends; a provider that is busy doesn't send it
 
 
@@ -66,6 +72,9 @@ class OpenRouter:
         self.seconds = seconds
 
     def reply(self, messages, tools):
+        if not (self.key.isascii() and self.key.isprintable()):  # it can't go in a header
+            log.error('The key of OpenRouter has characters that no key has: check OPENROUTER_API_KEY')
+            raise CopilotNotConfigured('malformed key')
         request = {
             'model': self.model,
             'messages': [written(message) for message in messages],
@@ -155,6 +164,8 @@ def failure(code, headers, metadata):
     should_retry = str(headers.get('x-should-retry')).lower()
     if code == '413' or metadata.get('error_type') in TOO_LONG or (code == '429' and should_retry == 'false'):
         return CopilotRejected('too_long')
+    if metadata.get('error_type') == 'invalid_prompt':
+        return CopilotRejected('refused')
     if code in ('400', '404', '422'):  # such as a model that doesn't exist or can't use tools
         log.error('OpenRouter rejects the requests for this model: check OPENROUTER_MODEL')
         return CopilotRejected('model')

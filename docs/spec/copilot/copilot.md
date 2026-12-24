@@ -75,13 +75,14 @@ confirm it, with the same requests as the pages.
 
 - **COP-08** A question has up to 4,000 characters, the result of a tool 60,000 and a conversation 300,000. An answer is
   cut at 20,000 characters, and a step uses at most 10 tools. A question makes at most 8 requests to the model. If
-  that, or the length of the conversation, isn't enough, the Copilot asks for something simpler.
-- **COP-09** If there is no key, or OpenRouter rejects it, the Copilot says how to configure it. If a limit of the key
+  that, or the length of the conversation, isn't enough, the Copilot asks for something simpler. When there is no room for more data the
+  model is told, but it always gets the result of a change.
+- **COP-09** If there is no key, it has characters that can't be sent, or OpenRouter rejects it, the Copilot says how to configure it. If a limit of the key
   is reached, it says whether it is of requests or of spending, and when to try again if OpenRouter does; without a
   date, a spending limit asks for more credit or a higher limit. If the request is too long for the model or the key, or
-  the model's answer was cut off, it asks for something simpler; if OpenRouter rejects the model, it says to check
-  `OPENROUTER_MODEL`; if the key lacks a permission or a guardrail of it blocks the question, it says to check the key
-  or ask in another way; and if the question is refused, by an error or by the model's own answer, it asks to put it in
+  the model's answer was cut off, it asks for something simpler; if OpenRouter rejects the model, or the request for a
+  reason not listed here, it says to check `OPENROUTER_MODEL`; if the key lacks a permission or a guardrail of it blocks the question, it says to check the key
+  or ask in another way; and if the question is refused or not valid, by an error or by the model's own answer, it asks to put it in
   another way. These four have no Try again, as the same request would fail again, and neither do a problem with the key
   or a spending limit without a date, which only the owner can solve. The log says what the owner has to solve: the key,
   its permissions, its credit or limits, or the model; without a key, when the app starts. If the models are busy, take

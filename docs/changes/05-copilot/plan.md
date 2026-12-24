@@ -81,6 +81,21 @@ New error codes, whose messages never quote OpenRouter's answer or the key:
 | `copilot_rejected` | 422 | The same request would fail again: it is too long or its answer was cut off, the model can't be used, the key isn't allowed to do it, or the question is refused. Added after the reviews |
 | `copilot_unavailable` | 502 | The models are busy, take more than 60 s, or give an answer that is empty or makes no sense |
 
+Every way that a request to OpenRouter can go wrong, from its
+[errors](https://openrouter.ai/docs/api-reference/errors) and [limits](https://openrouter.ai/docs/api-reference/limits)
+pages, added after the reviews. An error can also come inside an answer with status 200, whole or halfway:
+
+| What happens | Code | What solves it |
+|---|---|---|
+| No key, 401, or a key with characters that can't be sent | `copilot_not_configured` | The owner corrects the key |
+| 402, except the in-flight budget; 403 of a spending limit | `copilot_spent`, or `copilot_limit` with a date | Credit or a higher limit, or waiting until the date |
+| 429 with a reset time, or of a capacity limit | `copilot_limit` | Waiting |
+| 400 `context_length_exceeded`, `max_tokens_exceeded`, `token_limit_exceeded`, `string_too_long`; 413; 429 with `X-Should-Retry: false`; `finish_reason` `length` | `copilot_rejected` | Something simpler |
+| 400 `invalid_prompt`; 403 `content_policy_violation`, `refusal` or with `patterns`; `message.refusal`; `finish_reason` `content_filter` | `copilot_rejected` | Asking in another way |
+| 403 `permission_denied` | `copilot_rejected` | The owner checks the key's permissions and guardrails |
+| 404, and any other 400 or 422 | `copilot_rejected` | The owner checks the model |
+| 402 of the in-flight budget, any other 429, 408, 412, 5xx, no network, over 60 s, an answer that is empty, too large, failed halfway or of another shape | `copilot_unavailable` | Trying again in a moment |
+
 None of them stops the page. "Try again" repeats only the last request to the model, so a change already made isn't made
 twice.
 

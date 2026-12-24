@@ -301,6 +301,18 @@ test('a conversation never grows more than the API accepts', async () => {
   expect(results(asked()[2]!).at(-1)).toContain('no room for more data');
 });
 
+test('the model knows that a change was made even without room for more data', async () => {
+  const wordy = {...step({tool: 'list_followed_tickers'}, BUY), text: 'a'.repeat(231_000)};
+  const {ask, asked, user, log} = await openCopilot([wordy, answer('Recorded.')], {'POST /api/transactions': RECORDED});
+  await ask('Buy');
+  await user.click(within(await card()).getByRole('button', {name: 'Confirm'}));
+  await within(log).findByText('Recorded.');
+  expect(results(asked()[1]!)).toEqual([
+    expect.stringContaining('no room for more data'),
+    expect.stringContaining('the change is made'),
+  ]);
+});
+
 test('long series are thinned, keeping the first and the last date', () => {
   const dates = Array.from({length: 523}, (_, n) => `day ${n}`);
   const {note, ...series} = thinned({dates, close: dates.map((_, n) => n)});

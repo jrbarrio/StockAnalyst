@@ -126,7 +126,7 @@ export class Conversation {
       for (const call of calls) {
         const result = await this.use(call, signal);
         if (signal.aborted) return;
-        this.pending.push({role: 'tool', call_id: call.id, text: this.fitting(result)});
+        this.pending.push({role: 'tool', call_id: call.id, text: result});
       }
     }
     this.end({kind: 'problem', text: 'This needs too many steps. Ask for something simpler, or in parts.'});
@@ -159,7 +159,7 @@ export class Conversation {
     try {
       const result = await read(use);
       if (!signal.aborted) this.change(id, {state: 'done'});
-      return result;
+      return this.fitting(result);
     } catch (error) {
       this.change(id, {state: 'failed'});
       return refusal(error);
@@ -204,6 +204,7 @@ export class Conversation {
     });
   }
 
+  /** Only for what is looked up: the model always has to know what happened with a change. */
   private fitting(result: string) {
     const fits = lengthOf(this.pending) + result.length <= LONGEST_PENDING;
     return fits ? result : 'There is no room for more data. Answer with what you have.';

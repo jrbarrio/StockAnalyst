@@ -219,7 +219,21 @@ OVER_CAPACITY = limit(metadata={'limit_source': 'openrouter_guardrail_rate_limit
     [
         (answering(400, typed(400, 'context_length_exceeded')), 'too_long'),
         (answering(200, typed(400, 'context_length_exceeded')), 'too_long'),
+        (answering(400, typed(400, 'max_tokens_exceeded')), 'too_long'),
+        (answering(200, typed(400, 'max_tokens_exceeded')), 'too_long'),
+        (
+            answering(200, {'choices': [{'message': {'content': 'Hal'}, **typed(400, 'max_tokens_exceeded')}]}),
+            'too_long',
+        ),
+        (answering(400, typed(400, 'token_limit_exceeded')), 'too_long'),
+        (answering(400, typed(400, 'string_too_long')), 'too_long'),
+        (answering(413, typed(413, 'payload_too_large')), 'too_long'),
         (answering(413, text='<html>Too large</html>'), 'too_long'),
+        (answering(400, typed(400, 'invalid_prompt')), 'refused'),
+        (answering(200, typed(400, 'invalid_prompt')), 'refused'),
+        (answering(400, typed(400, 'invalid_request')), 'model'),
+        (answering(422, typed(422, 'unprocessable')), 'model'),
+        (answering(403, typed(403, 'refusal')), 'refused'),
         (answering(429, OVER_CAPACITY, {'X-Should-Retry': 'false'}), 'too_long'),
         (answering(400, {'error': {'code': 400, 'message': KEY}}), 'model'),
         (answering(404, typed(404, 'not_found')), 'model'),
@@ -257,6 +271,16 @@ def test_the_log_says_what_the_owner_has_to_solve(model, solution, caplog):
     [error] = [record.message for record in caplog.records if record.levelno == logging.ERROR]
     assert solution in error
     assert KEY not in caplog.text
+
+
+@pytest.mark.parametrize('key', ['sk-or-v1-abc…', 'sk-or\nv1'])
+def test_a_key_that_cannot_be_sent_is_a_problem_of_the_key(key, caplog):
+    def answer(request):
+        raise AssertionError('nothing should be sent')
+
+    with pytest.raises(CopilotNotConfigured):
+        OpenRouter(key, 'some/model', httpx2.MockTransport(answer)).reply([QUESTION], [TOOL])
+    assert 'OPENROUTER_API_KEY' in caplog.text and key not in caplog.text
 
 
 def test_a_model_that_cannot_be_reached():
