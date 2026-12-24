@@ -20,13 +20,13 @@ Transactions are the only source of a customer's holdings. Shares, cost, gains a
 - **TX-04** The price can't be negative. If left empty, the close of that day is used, or the last one before it, as
   quoted then (not adjusted for later splits). If there is no earlier price, the customer has to enter one.
 - **TX-14** A transaction with shares, a date or a price out of range is rejected with a message, never recorded with
-  another value. In React, so is one with text that isn't a number.
+  another value. So is one with text that isn't a number.
 - **TX-05** A sale of more shares than held on its date is rejected. Adding a sale in the past is also rejected if it
   leaves a later sale without enough shares.
 - **TX-06** A ticker that isn't followed yet is added first, and downloaded if needed.
 - **TX-07** Fees and taxes aren't recorded.
-- **TX-15** In React, Record is disabled while a transaction is being sent, so a double click records it once, and a rejected
-  one stays in the form to be corrected. Streamlit empties the form.
+- **TX-15** Record is disabled while a transaction is being sent, so a double click records it once, and a rejected
+  one stays in the form to be corrected.
 - **TX-08** On the same day, splits apply first, then purchases, then sales.
 
 ## Correcting

@@ -14,10 +14,17 @@ import pandas as pd
 import pytest
 from playwright.sync_api import expect
 
-from stockanalyst.adapters.theme import return_color
 from tests.ui.market import TODAY, trading_day, trading_days, wednesday
 
 AS_OF = trading_day(0)
+FALL, ZERO, RISE = '#b8432f', '#4c5172', '#14796a'  # the map's colours
+
+
+def return_color(rate, limit):
+    """From grey at 0 to full red or green at the limit and beyond (VAL-11)."""
+    strength = min(abs(rate) / limit, 1)
+    grey, full = (bytes.fromhex(color[1:]) for color in (ZERO, RISE if rate > 0 else FALL))
+    return '#' + ''.join(f'{round(a + (b - a) * strength):02x}' for a, b in zip(grey, full))
 
 
 def percent(rate):

@@ -5,11 +5,10 @@ title StockAnalyst - Local deployment
 
 Deployment_Node(machine, "Local machine", "Linux") {
   Deployment_Node(browser, "Web browser") {
-    Container(page, "StockAnalyst pages", "Streamlit frontend, JavaScript", "Includes the portfolio map and the alerts grid. The font comes from the web app, not from other sites")
+    Container(page, "React client", "JavaScript", "The pages. All its files come from the web app, not from other sites")
   }
   Deployment_Node(venv, "Python environment", "Python 3.14, uv") {
-    Container(web, "Web app", "Streamlit, port 8501", "make app")
-    Container(api, "HTTP API and React client", "FastAPI, uvicorn, port 8502", "make app-react. Accepts connections only from this machine")
+    Container(web, "Web app", "FastAPI, uvicorn, port 8501", "make app. Serves the API and the client's files. Accepts connections only from this machine")
     Container(loader, "Loader", "Python CLI", "make load, run on demand")
   }
   Deployment_Node(systemd, "systemd user timer", "stockanalyst-backup, optional: make db-backup-schedule") {
@@ -28,11 +27,7 @@ Deployment_Node(machine, "Local machine", "Linux") {
 System_Ext(google, "Google Identity", "OpenID Connect provider")
 System_Ext(yahoo, "Yahoo Finance", "Market data")
 
-Rel(page, web, "Uses", "HTTP, WebSocket, localhost:8501")
-Rel(browser, api, "Uses", "HTTP, localhost:8502")
-Rel(api, db, "Reads and writes", "SQL, localhost:5432")
-Rel(api, google, "Signs customers in", "OpenID Connect")
-Rel(api, yahoo, "Downloads a newly added ticker and its exchange rate", "HTTPS")
+Rel(page, web, "Asks and changes", "HTTP, localhost:8501")
 Rel(web, db, "Reads and writes", "SQL, localhost:5432")
 Rel(loader, db, "Reads and writes", "SQL, localhost:5432")
 Rel(backup, db, "Dumps and restores", "pg_dump, pg_restore through docker compose exec")

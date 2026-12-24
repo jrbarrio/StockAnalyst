@@ -3,12 +3,11 @@ export BACKUP_DIR
 
 SYSTEMD_USER_DIR = $(HOME)/.config/systemd/user
 
-.PHONY: help app app-react frontend-dev api-types load test test-ui db-up db-down db-restart db-status db-logs db-psql db-schema db-backup db-backup-schedule db-backup-unschedule db-restore db-reset
+.PHONY: help app frontend-dev api-types load test test-ui db-up db-down db-restart db-status db-logs db-psql db-schema db-backup db-backup-schedule db-backup-unschedule db-restore db-reset
 
 help:
-	@echo "  app         Start the single-ticker Streamlit app (needs db-up)"
-	@echo "  app-react   Start the new version, with a React client, on port 8502 (needs db-up; first add its address to Google)"
-	@echo "  frontend-dev  Serve the React client on port 5173, updated as you edit it (needs app-react)"
+	@echo "  app         Build the client if it changed, and start the app on port 8501 (needs db-up)"
+	@echo "  frontend-dev  Serve the client on port 5173, updated as you edit it (needs app)"
 	@echo "  api-types   Generate the client's types from the API, after changing it"
 	@echo "  load        Download fresh data from Yahoo Finance into the database (TICKERS=\"TEF.MC SAN.MC\" for just those)"
 	@echo "  test        Run the unit tests"
@@ -27,9 +26,6 @@ help:
 	@echo "  db-restore  Replace the data with a backup (FILE=path; asks for confirmation, and backs up first)"
 	@echo "  db-reset    Delete all data and recreate the database (asks for confirmation, and backs up first unless SKIP_BACKUP=1)"
 
-app:
-	uv run streamlit run app.py
-
 # npm ci installs exactly what package-lock.json says.
 frontend/node_modules/.package-lock.json: frontend/package-lock.json
 	cd frontend && npm ci --no-fund --no-audit
@@ -38,8 +34,8 @@ frontend/node_modules/.package-lock.json: frontend/package-lock.json
 frontend/dist/index.html: frontend/node_modules/.package-lock.json frontend/index.html frontend/vite.config.ts $(shell find frontend/src -type f)
 	cd frontend && npm run build
 
-app-react: frontend/dist/index.html
-	uv run python api.py
+app: frontend/dist/index.html
+	uv run python app.py
 
 frontend-dev: frontend/node_modules/.package-lock.json
 	cd frontend && npm run dev
@@ -56,8 +52,7 @@ test: frontend/node_modules/.package-lock.json
 	cd frontend && npm test
 
 test-ui: frontend/dist/index.html
-	uv run pytest tests/ui -n 6 --ui streamlit
-	uv run pytest tests/ui -n 6 --ui react
+	uv run pytest tests/ui -n 6
 
 db-up:
 	docker compose up -d db

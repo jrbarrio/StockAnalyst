@@ -25,7 +25,7 @@ def test_sign_in_page_explains_how_to_configure_google(visit, start_app):
     app = visit(start_app(client_id='REPLACE_WITH_CLIENT_ID'))
 
     expect(app.alert).to_contain_text('Google sign-in is not configured yet')
-    expect(app.alert).to_contain_text('.streamlit/secrets.toml')
+    expect(app.alert).to_contain_text('secrets.toml')
     expect(app.main.get_by_role('button')).to_have_count(0)
     app.capture('sign-in-not-configured')
 
@@ -77,7 +77,7 @@ def test_customers_do_not_see_each_others_data(sign_in):
 
 
 @pytest.mark.spec('ACC-06')
-def test_a_sign_in_without_an_email_is_rejected(visit, ui, in_memory_app, identity_provider):
+def test_a_sign_in_without_an_email_is_rejected(visit, in_memory_app, identity_provider):
     identity_provider.user = {'sub': f'newcomer:{uuid4().hex}', 'name': 'No Email'}
     app = visit(in_memory_app)
     app.page.get_by_role('button', name='Sign in with Google').click()
@@ -86,9 +86,6 @@ def test_a_sign_in_without_an_email_is_rejected(visit, ui, in_memory_app, identi
 
     expect(app.page.get_by_role('link', name='My portfolio')).to_have_count(0)
     app.capture('sign-in-without-email')
-    if ui == 'streamlit':
-        app.page.goto('about:blank')  # GAP-12: it shows a traceback, which no_unexpected_errors forbids
-        return
     expect(app.alert).to_contain_text("didn't share an email address")
     identity_provider.user = {'sub': f'newcomer:{uuid4().hex}', 'name': 'Has Email', 'email': 'has@example.com'}
     app.page.get_by_role('button', name='Sign in with another account').click()

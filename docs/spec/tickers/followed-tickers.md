@@ -29,7 +29,7 @@ Recording a transaction for a ticker that isn't followed also adds it.
 - **WAT-09** Only Observation tickers can be removed from the page. To remove an owned ticker, its shares must first be
   sold or its transactions deleted.
 - **WAT-10** Removing a ticker also deletes the customer's transactions and dividend choices for it. If it has recorded
-  transactions, the app says how many and asks for confirmation; otherwise it is removed at once. In React, if that number
+  transactions, the app says how many and asks for confirmation; otherwise it is removed at once. If that number
   has changed since the page was loaded, nothing is deleted: a message says how many there are now.
 - **WAT-11** The stored market data stays, as other customers may use it.
 
@@ -41,5 +41,5 @@ Recording a transaction for a ticker that isn't followed also adds it.
   tickers, else the first of Observation. With no tickers, a welcome message explains how to start.
 - **WAT-14** The sidebar shows when the selected ticker's data was loaded and the date of its latest price.
 
-Code: `application/customers.py` (`watch`, `unwatch`, `watchlist_items`), `adapters/streamlit_app.py` (`page_tickers`),
-`adapters/api/watchlist.py`, `frontend/src/pages/TickerLists.tsx`. Tests: `tests/test_customers.py`, `tests/test_api.py`.
+Code: `application/customers.py` (`watch`, `unwatch`, `watchlist_items`), `adapters/api/watchlist.py`,
+`frontend/src/pages/Tickers.tsx`, `frontend/src/pages/TickerLists.tsx`. Tests: `tests/test_customers.py`, `tests/test_api.py`.

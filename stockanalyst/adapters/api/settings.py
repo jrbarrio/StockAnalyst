@@ -27,11 +27,11 @@ class Settings:
 def load_settings():
     """From the environment (APP_URL, SECRETS_FILE) and the secrets file. A missing file means that Google isn't
     configured."""
-    secrets_file = Path(os.getenv('SECRETS_FILE', PROJECT / '.streamlit' / 'secrets.toml'))
+    secrets_file = Path(os.getenv('SECRETS_FILE', PROJECT / 'secrets.toml'))
     auth = tomllib.loads(secrets_file.read_text()).get('auth', {}) if secrets_file.exists() else {}
     google = auth.get('google', {})
     return Settings(
-        app_url=os.getenv('APP_URL', 'http://localhost:8502').rstrip('/'),
+        app_url=os.getenv('APP_URL', 'http://localhost:8501').rstrip('/'),
         client_id=google.get('client_id', ''),
         client_secret=google.get('client_secret', ''),
         cookie_secret=auth.get('cookie_secret', ''),

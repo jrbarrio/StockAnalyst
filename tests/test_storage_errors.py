@@ -6,7 +6,6 @@ import psycopg
 import pytest
 from psycopg_pool import PoolTimeout
 
-from stockanalyst.adapters import streamlit_app
 from stockanalyst.adapters.postgres import PostgresAdapter
 from stockanalyst.domain.errors import StorageUnavailable
 
@@ -50,16 +49,3 @@ def test_storage_unavailable_keeps_the_timeout_if_connecting_works(monkeypatch):
     monkeypatch.setattr(psycopg, 'connect', lambda conninfo, **kwargs: SimpleNamespace(close=lambda: None))
     with pytest.raises(StorageUnavailable, match='after 5.00 sec'):
         PostgresAdapter(TimedOutPool())._query('SELECT 1')
-
-
-def test_a_section_fails_alone_unless_the_database_is_down(monkeypatch):
-    def load_raising(error):
-        def load(*args):
-            raise error
-        monkeypatch.setattr(streamlit_app, 'load', load)
-
-    load_raising(KeyError('missing'))
-    assert streamlit_app.safe('news', 'TEF.MC') is None
-    load_raising(StorageUnavailable('down'))
-    with pytest.raises(StorageUnavailable):  # the page stops, instead of waiting 5 s per section
-        streamlit_app.safe('news', 'TEF.MC')

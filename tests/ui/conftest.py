@@ -7,24 +7,12 @@ from uuid import uuid4
 import pytest
 from playwright.sync_api import expect
 
-from tests.ui.app_page import VIEWPORT
+from tests.ui.app_page import VIEWPORT, AppPage
 from tests.ui.identity_provider import CLIENT_ID, IdentityProvider
-from tests.ui.react_page import ReactPage
-from tests.ui.server import PROJECT, ApiServer, StreamlitServer
-from tests.ui.streamlit_page import StreamlitPage
+from tests.ui.server import PROJECT, AppServer
 
 SCREENSHOTS = PROJECT / 'tests' / 'ui' / 'screenshots'
-UIS = {'streamlit': (StreamlitServer, StreamlitPage), 'react': (ApiServer, ReactPage)}
 RULE = re.compile(r'\*\*([A-Z]+-\d+)\*\*')
-
-
-def pytest_addoption(parser):
-    parser.addoption('--ui', choices=list(UIS), default='streamlit', help='the UI to test')
-
-
-@pytest.fixture(scope='session')
-def ui(request):
-    return request.config.getoption('--ui')
 
 
 @pytest.fixture(scope='session')
@@ -35,14 +23,13 @@ def identity_provider():
 
 
 @pytest.fixture(scope='session')
-def start_app(ui, identity_provider, tmp_path_factory):
+def start_app(identity_provider, tmp_path_factory):
     """Starts the app, over in-memory data unless told otherwise; it is stopped at the end of the session."""
-    server_class, _ = UIS[ui]
     servers = []
 
     def start(client_id=CLIENT_ID, in_memory=True, **environment):
-        server = server_class(tmp_path_factory.mktemp('app'), client_id, identity_provider.metadata_url, in_memory,
-                              **environment)
+        server = AppServer(tmp_path_factory.mktemp('app'), client_id, identity_provider.metadata_url, in_memory,
+                           **environment)
         servers.append(server)
         return server
 
@@ -68,14 +55,12 @@ def local_requests_only(context):
 
 
 @pytest.fixture
-def visit(ui, page):
+def visit(page):
     """Opens a server's app without signing in."""
-    _, page_class = UIS[ui]
-    screenshots = SCREENSHOTS / ui
-    screenshots.mkdir(parents=True, exist_ok=True)
+    SCREENSHOTS.mkdir(parents=True, exist_ok=True)
 
     def open_app(server):
-        app = page_class(page, server.url, screenshots)
+        app = AppPage(page, server.url, SCREENSHOTS)
         app.open()
         return app
     return open_app
@@ -98,11 +83,11 @@ def sign_in(visit, in_memory_app, identity_provider):
 
 
 @pytest.fixture(autouse=True)
-def no_unexpected_errors(ui, page):
-    """No page may end up showing a traceback, or that something went wrong."""
+def no_unexpected_errors(page):
+    """No page may end up showing that something went wrong."""
     yield
     if not page.is_closed():
-        expect(UIS[ui][1](page, '', None).traceback).to_have_count(0)
+        expect(AppPage(page, '', None).crash).to_have_count(0)
 
 
 # ---------------------------------------------------------------------------

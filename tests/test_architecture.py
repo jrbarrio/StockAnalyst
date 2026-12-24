@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 
 PACKAGE = Path(__file__).parent.parent / 'stockanalyst'
-FORBIDDEN = {'stockanalyst.adapters', 'stockanalyst.bootstrap', 'streamlit', 'fastapi', 'starlette', 'uvicorn', 'psycopg',
-             'yfinance', 'plotly'}
+FORBIDDEN = {'stockanalyst.adapters', 'stockanalyst.bootstrap', 'fastapi', 'starlette', 'uvicorn', 'psycopg',
+             'yfinance'}
 
 
 def imports(path):

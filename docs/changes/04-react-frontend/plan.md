@@ -4,7 +4,7 @@ Implements the [intent](intent.md). There are nine steps, each in its own commit
 side and are useful by themselves. Then each step delivers whole pages, API and client together. Streamlit goes last.
 Each step updates its specs first, and ends with `make test` and `make test-ui` passing on both UIs.
 
-Until step 9, make no other changes to the UI.
+Done on 2026-12-24.
 
 ## Before starting
 
@@ -212,18 +212,18 @@ Check: the transactions and dividends tests pass on React. No test is skipped th
       projection and 0.7 s for the alerts.
 
 - [x] Security review of the branch, by hand because `/security-review` needs `origin/HEAD`, and a review against `docs/REVIEW.md`.
-- [ ] The owner uses React for their normal tasks and accepts it. **Step 9 doesn't start without this.**
+- [x] The owner uses React for their normal tasks and accepts it. **Step 9 doesn't start without this.**
 
 ## Step 9: remove Streamlit
 
-- [ ] Delete `streamlit_app.py`, `adapters/components/`, `adapters/theme.py`, `.streamlit/config.toml`, `static/` (its font
+- [x] Delete `streamlit_app.py`, `adapters/components/`, `adapters/theme.py`, `.streamlit/config.toml`, `static/` (its font
       and licence are already in `frontend/`), `StreamlitPage` and `--ui`.
-- [ ] `app.py` starts the API, now on 8501, and `make app` builds and starts it. Remove `api.py` and `make app-react`. The
+- [x] `app.py` starts the API, now on 8501, and `make app` builds and starts it. Remove `api.py` and `make app-react`. The
       existing address in the Google client works again; the owner can delete the one with 8502.
-- [ ] The secrets move to `secrets.toml` in the project root, ignored by git, with its `.example`. The owner moves the
+- [x] The secrets move to `secrets.toml` in the project root, ignored by git, with its `.example`. The owner moves the
       file: it isn't in git.
-- [ ] `uv remove streamlit plotly`: no notebook uses them.
-- [ ] Set the status in the intent and `docs/STATUS.md`, with the times.
+- [x] `uv remove streamlit plotly`: no notebook uses them.
+- [x] Set the status in the intent and `docs/STATUS.md`, with the times.
 
 Check: from a clean clone, the documented setup leads to a working app. `grep -ri streamlit` finds it only in
 `docs/changes/` and the mockups.
@@ -237,7 +237,7 @@ With the step that changes it:
       **ACC-07**, and a new rule for what the cookie holds. Remove GAP-12 in step 9, as Streamlit has it until then.
 - [x] Step 5: **ARC-03**, and a new TKD rule for the ticker in the address.
 - [x] Step 7: a new DIV rule for the cash or scrip control.
-- [ ] Steps 3 and 9: `system/configuration-and-operations.md` (**OPS-02**, settings, commands), `docs/TECH_STACK.md`,
+- [x] Steps 3 and 9: `system/configuration-and-operations.md` (**OPS-02**, settings, commands), `docs/TECH_STACK.md`,
       `README.md`, `CLAUDE.md` and the architecture diagrams.
 
 While both UIs exist, a rule that differs between them says so.

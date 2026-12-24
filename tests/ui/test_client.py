@@ -1,14 +1,8 @@
-"""What only the React client does: docs/spec/tickers/ticker-details.md and system/architecture.md"""
+"""How the client handles addresses, failures, repeated clicks and text it doesn't expect, across docs/spec."""
 import pytest
 from playwright.sync_api import expect
 
 from tests.ui.market import TODAY
-
-
-@pytest.fixture(autouse=True)
-def only_react(ui):
-    if ui != 'react':
-        pytest.skip('only in React')
 
 
 def heading(app):

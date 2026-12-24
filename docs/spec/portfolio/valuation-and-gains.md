@@ -95,6 +95,7 @@ growth rates. Labels and amounts that don't fit in a line continue on the next o
 If there are no transactions, the page explains how to record the first one.
 
 Code: `application/portfolio.py` (`history`), `domain/portfolio.py` (`PortfolioHistory`, `Holding`).
-The map is `adapters/components/holdings_map.*` and its colours `adapters/theme.py`; in React, `components/HoldingsMap.tsx`
-and `theme.ts`, over `adapters/api/portfolio.py`.
-Tests: `tests/test_portfolio.py`, `tests/test_theme.py`, `tests/test_api.py`, `frontend/src/charts/treemap.test.ts`.
+The API is `adapters/api/portfolio.py`; in `frontend/src/`, the map is `components/HoldingsMap.tsx` and its colours
+`theme.ts`.
+Tests: `tests/test_portfolio.py`, `tests/test_api.py`, `frontend/src/theme.test.ts`,
+`frontend/src/charts/treemap.test.ts`.

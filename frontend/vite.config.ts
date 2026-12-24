@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react';
 import {defineConfig} from 'vitest/config';
 
-const app = process.env.APP_URL ?? 'http://localhost:8502';
+const app = process.env.APP_URL ?? 'http://localhost:8501';
 // The API only answers at its own address, and accepts changes only from it.
 const proxied = {target: app, changeOrigin: true, headers: {origin: app}};
 

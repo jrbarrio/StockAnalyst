@@ -16,7 +16,7 @@ from stockanalyst.domain.errors import StorageUnavailable
 from stockanalyst.domain.models import CompanyInfo, Identity
 from tests.fakes import FakeCustomerRepository, FakeProvider, FakeRepository, daily_prices, snapshot
 
-APP_URL = 'http://localhost:8502'
+APP_URL = 'http://localhost:8501'
 NOW = datetime(2026, 9, 27, 12, 0, tzinfo=timezone.utc)
 ANA = {'sub': 'sub-ana', 'email': 'ana@example.com', 'name': 'Ana'}
 LUIS = {'sub': 'sub-luis', 'email': 'luis@example.com', 'name': 'Luis'}

@@ -6,20 +6,20 @@ A web app for private investors: follow stocks, record purchases and sales, and 
 - **My tickers**: chart, technical analysis, financials, dividends, analysts, holders and news for each stock
 - **Alerts**: your tickers ranked by a set of dividend value criteria
 
-Built with Python, Streamlit and PostgreSQL. A React client over an HTTP API is [replacing Streamlit](docs/changes/04-react-frontend/plan.md): `make app-react`. Market data comes from Yahoo Finance.
+Built with Python, FastAPI, React and PostgreSQL. Market data comes from Yahoo Finance.
 
 ## Quick start
 
-You need [uv](https://docs.astral.sh/uv/), Docker with Compose 2.24 or later, and Make.
+You need [uv](https://docs.astral.sh/uv/), Node 22.22 or later, Docker with Compose 2.24 or later, and Make.
 
 ```bash
 uv sync
 make db-up
-cp .streamlit/secrets.toml.example .streamlit/secrets.toml   # then fill it in, see below
-make app                                                     # http://localhost:8501
+cp secrets.toml.example secrets.toml   # then fill it in, see below
+make app                               # http://localhost:8501
 ```
 
-Signing in requires a Google OAuth client: follow the steps at the top of `.streamlit/secrets.toml`. Then add a ticker, such as `TEF.MC`, and the app downloads its data.
+Signing in requires a Google OAuth client: follow the steps at the top of `secrets.toml`. Then add a ticker, such as `TEF.MC`, and the app downloads its data.
 
 If Docker's normal networking works on your machine, delete `docker-compose.override.yml`. It is a local workaround that puts Postgres on the host's network.
 

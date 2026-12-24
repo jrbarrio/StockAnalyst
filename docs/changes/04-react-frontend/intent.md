@@ -1,6 +1,6 @@
 # 04 React frontend: intent
 
-Status: planned, 2026-12-24. How to do it: [plan](plan.md).
+Status: implemented, 2026-12-24. How it was done, with the times compared: [plan](plan.md#step-8-compare-both-uis).
 
 Replace the Streamlit UI with a web client in React and TypeScript, built with Vite, over a new HTTP API in Python. The
 domain, services, loader and database stay.

@@ -30,8 +30,7 @@ Yahoo's dividend history.
 - **DIV-08** Only cash dividends count as dividends collected. Scrip dividends count as the shares received, so nothing is
   counted twice.
 
-- **DIV-16** In React, "Received as" is a menu in each row, disabled for the payments of rule 1 with an explanation beside it.
-  In Streamlit it is a cell to double-click, and changing one of those shows a message instead.
+- **DIV-16** "Received as" is a menu in each row, disabled for the payments of rule 1 with an explanation beside it.
 
 ## Shares received for scrip dividends
 

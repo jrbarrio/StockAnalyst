@@ -58,9 +58,9 @@ The ticker's Technical tab shows the verdict and the detail of each criterion.
   selected by pressing it in the grid or its symbol in the ranking, also with the keyboard. At first, or if the selected
   one is no longer checked, it is the first of the ranking. The ranking says which one is
   selected.
-- **ALR-14** In React, the address holds the selected ticker once one is chosen: `/alerts?symbol=TEF.MC`. Reloading or a
-  bookmark show the same one. Streamlit's address doesn't say which one is selected.
+- **ALR-14** The address holds the selected ticker once one is chosen: `/alerts?symbol=TEF.MC`. Reloading or a
+  bookmark show the same one.
 
-Code: `domain/screening.py`, `application/customers.py` (`alerts`), `adapters/components/alerts_grid.*`,
-`adapters/api/alerts.py`, `frontend/src/pages/Alerts.tsx`, `frontend/src/components/AlertsGrid.tsx`.
+Code: `domain/screening.py`, `application/customers.py` (`alerts`), `adapters/api/alerts.py`,
+`frontend/src/pages/Alerts.tsx`, `frontend/src/components/AlertsGrid.tsx`.
 Tests: `tests/test_screening.py`, `tests/test_api.py`.

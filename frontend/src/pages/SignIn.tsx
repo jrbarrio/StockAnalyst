@@ -21,7 +21,7 @@ export function SignIn({configured}: {configured: boolean}) {
         {!configured && (
           <Message kind="warning">
             {'Google sign-in is not configured yet. Fill in the client id and secret, and the cookie secret, in '
-              + '`.streamlit/secrets.toml` (see `.streamlit/secrets.toml.example`) and restart the app.'}
+              + '`secrets.toml` (see `secrets.toml.example`) and restart the app.'}
           </Message>
         )}
         {configured && <div><SignInButton chooseAccount={result === 'no_email'} /></div>}

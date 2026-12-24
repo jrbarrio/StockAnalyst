@@ -82,14 +82,13 @@ class CustomerService:
         self.repository.add_to_watchlist(customer.id, symbol)
         return symbol
 
-    def unwatch(self, customer: Customer, symbol, agreed=None) -> None:
+    def unwatch(self, customer: Customer, symbol, agreed) -> None:
         """Stop following a ticker. Its transactions are deleted too: `agreed` is how many the customer was told, and
-        with any other number it raises TransactionsChanged. None skips the check."""
+        with any other number it raises TransactionsChanged."""
         symbol = normalize_symbol(symbol)
-        if agreed is not None:
-            recorded = sum(t.symbol == symbol for t in self.repository.transactions(customer.id))
-            if recorded != agreed:
-                raise TransactionsChanged(symbol, recorded)
+        recorded = sum(t.symbol == symbol for t in self.repository.transactions(customer.id))
+        if recorded != agreed:
+            raise TransactionsChanged(symbol, recorded)
         self.repository.remove_from_watchlist(customer.id, symbol)
 
     # --- Transactions --------------------------------------------------------

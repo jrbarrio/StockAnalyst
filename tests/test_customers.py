@@ -87,7 +87,7 @@ def test_unwatch(setup):
     customers, _ = setup
     ana = customers.sign_in(ANA)
     customers.watch(ana, 'TEF.MC')
-    customers.unwatch(ana, 'tef.mc')
+    customers.unwatch(ana, 'tef.mc', agreed=0)
     assert customers.watchlist(ana) == []
 
 
@@ -186,7 +186,7 @@ def test_unwatch_deletes_the_tickers_transactions(setup):
     customers, _ = setup
     ana = customers.sign_in(ANA)
     buy(customers, ana, 'TEF.MC', 10)
-    customers.unwatch(ana, 'TEF.MC')
+    customers.unwatch(ana, 'TEF.MC', agreed=1)
     assert customers.transactions(ana) == []
 
 

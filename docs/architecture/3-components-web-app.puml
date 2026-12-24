@@ -6,11 +6,13 @@ title StockAnalyst - Web app components (C4 level 3)
 Person(customer, "Customer")
 
 Container_Boundary(web, "Web app") {
-  Component(ui, "Streamlit UI", "adapters/streamlit_app.py", "Pages, charts, forms and sign-in. Caches ticker queries for 15 minutes")
-  Component(components, "Map and grid", "adapters/components/, Python, JavaScript, CSS", "Streamlit components that draw the portfolio map and the alerts grid from plain values")
-  Component(theme, "Theme", "adapters/theme.py", "Colours of the charts, map and grid, and the little custom CSS. Those of the page are in .streamlit/config.toml")
+  Boundary(client, "React client", "frontend/src/, in the browser") {
+    Component(pages, "Pages", "pages/, components/, format.ts", "Pages, forms, the portfolio map and the alerts grid. Formats the values, and calculates nothing")
+    Component(charts, "Charts", "charts/, theme.ts, Plotly", "Draws the charts, loaded only by the pages that have them")
+    Component(queries, "Queries", "api/, TanStack Query", "Asks the API, with types generated from its description. Keeps ticker details for 15 minutes")
+  }
 
-  Component(api, "HTTP API", "adapters/api/, FastAPI", "Operations for the React client, sign-in, session and errors. A separate process, api.py, which will replace the Streamlit UI")
+  Component(api, "HTTP API", "adapters/api/, FastAPI", "Operations for the client, its files, sign-in, session and errors")
 
   Boundary(application, "Application", "use cases and ports") {
     Component(portfolio, "PortfolioService", "application/portfolio.py", "Portfolio value, growth, dividends received and projected, in the base currency")
@@ -34,18 +36,15 @@ System_Ext(google, "Google Identity", "OpenID Connect provider")
 ContainerDb(db, "Database", "PostgreSQL 17")
 System_Ext(yahoo, "Yahoo Finance", "Market data")
 
-Rel(customer, ui, "Uses", "HTTP, WebSocket")
-Rel(customer, api, "Uses, through the React client", "HTTP, JSON")
+Rel(customer, pages, "Uses")
+Rel(pages, charts, "Draws with")
+Rel(pages, queries, "Gets and changes data with")
+Rel(queries, api, "Asks and changes", "HTTP, JSON")
 Rel(api, google, "Signs customers in", "OpenID Connect")
-Rel(api, application, "Uses the services of")
+Rel(api, portfolio, "Uses")
+Rel(api, customers, "Uses")
+Rel(api, tickers, "Uses")
 Rel(api, domain, "Uses models and helpers")
-Rel_R(ui, google, "Signs customers in", "OpenID Connect")
-Rel(ui, components, "Draws with, and gets the ticker pressed")
-Rel(ui, theme, "Takes colours and CSS from")
-Rel(components, theme, "Takes colours from")
-Rel(ui, portfolio, "Uses")
-Rel(ui, customers, "Uses")
-Rel(ui, tickers, "Uses")
 
 Rel(portfolio, customers, "Gets transactions and dividend types")
 Rel(portfolio, tickers, "Gets prices, dividends and rates")
@@ -53,7 +52,6 @@ Rel(customers, tickers, "Gets prices, splits and screens")
 Rel(customers, tickerloader, "Loads a newly added ticker")
 
 Rel(application, domain, "Applies logic from")
-Rel(ui, domain, "Uses models and helpers")
 
 Rel(customers, customerrepo, "Stores customer data")
 Rel(tickers, tickerrepo, "Reads ticker data")
