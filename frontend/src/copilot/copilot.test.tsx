@@ -472,6 +472,48 @@ test('Try again after a change does not make it twice', async () => {
   expect(changesIn(used())).toEqual(['POST /api/transactions']);
 });
 
+test.each<[string, unknown, unknown[], string]>([
+  ['made', RECORDED, [new Failure(422, {code: 'copilot_rejected', message: 'It stopped.'})], 'it is made'],
+  ['that may be made', new Failure(500, {code: 'internal', message: 'Oops.'}), [], 'may or may not be made'],
+])(
+  'the next questions say that there is a change %s, though its question had no answer',
+  async (_, result, end, told) => {
+    const {ask, asked, user, log} = await openCopilot([step(BUY), ...end, answer('Yes.'), answer('Bye.')], {
+      'POST /api/transactions': result,
+    });
+    await ask('Buy');
+    await user.click(within(await card()).getByRole('button', {name: 'Confirm'}));
+    await within(log).findByText(/It stopped|The conversation has stopped/);
+    expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
+    await ask('Was it recorded?');
+    await within(log).findByText('Yes.');
+    await ask('Thanks');
+    await within(log).findByText('Bye.');
+    const [question, outcome, ...rest] = asked().at(-1)!.messages;
+    expect(question!.text).toBe('Buy');
+    expect(outcome!.text).toContain(told);
+    expect(outcome!.text).toContain('"shares":123456789.5');
+    expect(rest.map(({text}) => text)).toEqual(['Was it recorded?', 'Yes.', 'Thanks']);
+  },
+);
+
+test('the next question says that a change was made, though its question was stopped', async () => {
+  const {ask, asked, user, log} = await openCopilot([step(BUY), () => new Promise(() => {}), answer('Yes.')], {
+    'POST /api/transactions': RECORDED,
+  });
+  await ask('Buy');
+  await user.click(within(await card()).getByRole('button', {name: 'Confirm'}));
+  await waitFor(() => expect(asked()).toHaveLength(2));
+  await user.click(screen.getByRole('button', {name: 'Stop'}));
+  await ask('Was it recorded?');
+  await within(log).findByText('Yes.');
+  expect(asked()[2]!.messages.map(({text}) => text)).toEqual([
+    'Buy',
+    expect.stringContaining('it is made'),
+    'Was it recorded?',
+  ]);
+});
+
 test.each<[string, Use, string]>([
   ['a dividend that does not exist', {...SCRIP, ex_date: '2026-07-28'}, 'received no dividend'],
   ['a dividend recorded as a transaction', {...SCRIP, symbol: 'FLAT.MC', ex_date: '2026-09-15'}, 'delete it first'],

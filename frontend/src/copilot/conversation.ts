@@ -38,8 +38,9 @@ const LONGEST_CONVERSATION = 300_000; // what the API accepts
 export class Conversation {
   private state: State = {entries: [], busy: false, canRetry: false};
   private readonly listeners = new Set<() => void>();
-  private past: Message[] = []; // the questions answered, with only their answers
+  private past: Message[] = []; // the earlier questions, with only their answers
   private pending: Message[] = []; // the last question, with the tools used for it
+  private changes: string[] = []; // those made for the last question, or that may have been
   private view: View = {page: 'portfolio'};
   private steps = 0;
   private asking = false;
@@ -55,6 +56,7 @@ export class Conversation {
 
   ask(question: string, view: View) {
     if (this.state.busy) return;
+    if (this.changes.length) this.remember(`I didn't finish answering. ${this.changes.join(' ')}`);
     this.view = view;
     this.pending = [{role: 'user', text: question}];
     this.steps = 0;
@@ -184,11 +186,13 @@ export class Conversation {
     try {
       const result = await proposal.send();
       this.change(id, {state: 'done'});
+      this.changes.push(`The customer confirmed this change and it is made: ${JSON.stringify(use)}.`);
       return `Done. The customer confirmed it and the change is made. ${JSON.stringify(result ?? {})}`;
     } catch (error) {
       const problem = mayHaveBeenMade(error) ? UNKNOWN_RESULT : (error as Error).message;
       this.change(id, {state: 'failed', problem});
       if (!mayHaveBeenMade(error)) return refusal(error);
+      this.changes.push(`The customer confirmed this change, but it may or may not be made: ${JSON.stringify(use)}.`);
       throw new ApiError('internal', 'The conversation has stopped because of the change above.');
     }
   }
@@ -211,9 +215,15 @@ export class Conversation {
   }
 
   private finish(text: string) {
-    this.past.push(this.pending[0]!, {role: 'assistant', text, calls: []});
-    while (lengthOf(this.past) > LONGEST_PAST) this.past.splice(0, 2);
+    this.remember(text);
     this.end({kind: 'answer', text});
+  }
+
+  /** Keeps the last question for the next ones, with only this answer. */
+  private remember(answer: string) {
+    this.past.push(this.pending[0]!, {role: 'assistant', text: answer, calls: []});
+    while (lengthOf(this.past) > LONGEST_PAST) this.past.splice(0, 2);
+    this.changes = [];
   }
 
   private end(entry: Content, canRetry = false) {

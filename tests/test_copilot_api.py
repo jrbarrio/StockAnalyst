@@ -119,6 +119,7 @@ def test_the_longest_texts_are_accepted(sign_in):
             '00:01 UTC on 25 Dec 2026',
         ),
         (CopilotRejected('too_long'), (422, 'copilot_rejected'), 'simpler'),
+        (CopilotRejected('too_expensive'), (422, 'copilot_rejected'), 'or add credit'),
         (CopilotRejected('model'), (422, 'copilot_rejected'), 'OPENROUTER_MODEL'),
         (CopilotRejected('not_allowed'), (422, 'copilot_rejected'), 'Check the key'),
         (CopilotRejected('refused'), (422, 'copilot_rejected'), 'another way'),

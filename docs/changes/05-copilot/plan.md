@@ -88,7 +88,8 @@ pages, added after the reviews. An error can also come inside an answer with sta
 | What happens | Code | What solves it |
 |---|---|---|
 | No key, 401, or a key with characters that can't be sent | `copilot_not_configured` | The owner corrects the key |
-| 402, except the in-flight budget; 403 of a spending limit | `copilot_spent`, or `copilot_limit` with a date | Credit or a higher limit, or waiting until the date |
+| 402 with the `reason` `weight_exceeds_budget`: the request alone costs more than the credit allows | `copilot_rejected` | Something simpler, or more credit |
+| Any other 402, except the in-flight budget; 403 of a spending limit | `copilot_spent`, or `copilot_limit` with a date | Credit or a higher limit, or waiting until the date |
 | 429 with a reset time, or of a capacity limit | `copilot_limit` | Waiting |
 | 400 `context_length_exceeded`, `max_tokens_exceeded`, `token_limit_exceeded`, `string_too_long`; 413; 429 with `X-Should-Retry: false`; `finish_reason` `length` | `copilot_rejected` | Something simpler |
 | 400 `invalid_prompt`; 403 `content_policy_violation`, `refusal` or with `patterns`; `message.refusal`; `finish_reason` `content_filter` | `copilot_rejected` | Asking in another way |
@@ -120,7 +121,8 @@ twice.
 - Series longer than 60 dates are thinned to 60, always with the first and the last, and say so. The values by stock of
   the portfolio chart, the moving averages of the prices and the addresses of the news aren't sent.
   `list_transactions`, `get_dividends` and `get_alerts` accept a symbol, for customers with many.
-- After an answer, only the texts of the question and the answer are sent again, not the tools' results. Later questions
+- After an answer, only the texts of the question and the answer are sent again, not the tools' results. A question
+  without an answer is sent again only with the changes made for it. Later questions
   look things up again, so they use fresh data and fewer tokens.
 
 ### Changes

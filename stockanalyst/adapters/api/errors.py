@@ -130,6 +130,8 @@ async def copilot_limit(request, error):
 
 REJECTIONS = {
     'too_long': 'This is too long for the AI model or for the limits of its key. Ask for something simpler, or in parts.',
+    'too_expensive': 'This costs more than the credit in OpenRouter allows for one request. Ask for something simpler, or '
+    'in parts, or add credit in OpenRouter.',
     'model': "The AI model can't be used. Check `OPENROUTER_MODEL` in `.env`: the model has to exist and support tools. "
     'Then restart the app.',
     'not_allowed': "The OpenRouter key isn't allowed to do this: it lacks a permission, or one of its guardrails blocked "

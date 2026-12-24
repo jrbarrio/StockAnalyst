@@ -20,6 +20,7 @@ LARGEST_ANSWER = 1_000_000  # bytes
 IN_FLIGHT = 'openrouter_in_flight_budget'  # what the requests being answered may cost: it passes in a moment
 SPENT = ('openrouter_key_limit', 'openrouter_workspace_budget', 'openrouter_guardrail_budget')
 CAPACITY = 'openrouter_guardrail_rate_limit'  # a limit of requests set by the owner of the key
+TOO_EXPENSIVE = 'weight_exceeds_budget'  # this request alone, even if there is credit
 TOO_LONG = (
     'context_length_exceeded',
     'max_tokens_exceeded',  # the answer, which was cut off
@@ -170,6 +171,9 @@ def failure(code, headers, metadata):
         log.error('OpenRouter rejects the requests for this model: check OPENROUTER_MODEL')
         return CopilotRejected('model')
     source = metadata.get('limit_source')
+    if code == '402' and metadata.get('reason') == TOO_EXPENSIVE:
+        log.error('The credit in OpenRouter is too low for one request of this size: add credit')
+        return CopilotRejected('too_expensive')
     # Without credit, the free models stop too.
     if (code == '402' and source != IN_FLIGHT) or (code == '403' and source in SPENT):
         log.error('Nothing left to spend in OpenRouter: add credit, or raise the limit of the key or its budget')

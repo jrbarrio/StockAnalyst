@@ -64,7 +64,8 @@ confirm it, with the same requests as the pages.
   answer at the end. While it works there is a Stop button, and no other question can be sent.
 - **COP-12** The conversation stays when the panel is closed or the page changed. Reloading the page or logging out
   deletes it, but trying again after an outage doesn't. A question is sent with the earlier questions and their
-  answers, but not with what the tools gave: it is looked up again. Each tab of the browser has its own. The oldest are
+  answers, but not with what the tools gave: it is looked up again. If a question got no
+  answer, it is sent only if a change was made for it, or may have been, with that change in place of the answer. Each tab of the browser has its own. The oldest are
   left out from 60,000 characters on.
 - **COP-13** From 1,280 pixels wide, the panel is beside the page, which adapts to the width that is left. On narrower
   windows it covers the right side of the page, and on a phone all of it. Escape and its close button close it, and the
@@ -80,10 +81,11 @@ confirm it, with the same requests as the pages.
 - **COP-09** If there is no key, it has characters that can't be sent, or OpenRouter rejects it, the Copilot says how to configure it. If a limit of the key
   is reached, it says whether it is of requests or of spending, and when to try again if OpenRouter does; without a
   date, a spending limit asks for more credit or a higher limit. If the request is too long for the model or the key, or
-  the model's answer was cut off, it asks for something simpler; if OpenRouter rejects the model, or the request for a
+  the model's answer was cut off, it asks for something simpler; if the request alone costs more than the credit allows, it asks
+  for something simpler or more credit; if OpenRouter rejects the model, or the request for a
   reason not listed here, it says to check `OPENROUTER_MODEL`; if the key lacks a permission or a guardrail of it blocks the question, it says to check the key
   or ask in another way; and if the question is refused or not valid, by an error or by the model's own answer, it asks to put it in
-  another way. These four have no Try again, as the same request would fail again, and neither do a problem with the key
+  another way. These five have no Try again, as the same request would fail again, and neither do a problem with the key
   or a spending limit without a date, which only the owner can solve. The log says what the owner has to solve: the key,
   its permissions, its credit or limits, or the model; without a key, when the app starts. If the models are busy, take
   more than 60 seconds or give an answer that is empty, failed halfway or makes no sense, it says so. These messages

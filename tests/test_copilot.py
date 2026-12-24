@@ -211,6 +211,7 @@ def finished(reason, **content):
 
 
 GUARDRAIL = {'error_type': 'permission_denied', 'patterns': ['ignore all previous instructions']}
+TOO_EXPENSIVE = {'limit_source': 'openrouter_credits', 'reason': 'weight_exceeds_budget'}
 OVER_CAPACITY = limit(metadata={'limit_source': 'openrouter_guardrail_rate_limit'})
 
 
@@ -229,6 +230,8 @@ OVER_CAPACITY = limit(metadata={'limit_source': 'openrouter_guardrail_rate_limit
         (answering(400, typed(400, 'string_too_long')), 'too_long'),
         (answering(413, typed(413, 'payload_too_large')), 'too_long'),
         (answering(413, text='<html>Too large</html>'), 'too_long'),
+        (answering(402, {'error': {'code': 402, 'message': KEY, 'metadata': TOO_EXPENSIVE}}), 'too_expensive'),
+        (answering(200, {'error': {'code': 402, 'message': KEY, 'metadata': TOO_EXPENSIVE}}), 'too_expensive'),
         (answering(400, typed(400, 'invalid_prompt')), 'refused'),
         (answering(200, typed(400, 'invalid_prompt')), 'refused'),
         (answering(400, typed(400, 'invalid_request')), 'model'),
@@ -261,6 +264,10 @@ def test_a_request_that_would_fail_again_says_why(model, reason, caplog):
         (answering(401, {'error': {'code': 401, 'message': KEY}}), 'OPENROUTER_API_KEY'),
         (answering(402, spent('openrouter_credits')), 'add credit'),
         (answering(403, spent('openrouter_key_limit')), 'add credit'),
+        (
+            answering(402, {'error': {'code': 402, 'message': KEY, 'metadata': TOO_EXPENSIVE}}),
+            'too low for one request',
+        ),
         (answering(403, typed(403, 'permission_denied')), 'permissions'),
         (answering(404, typed(404, 'not_found')), 'OPENROUTER_MODEL'),
     ],
