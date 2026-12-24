@@ -33,18 +33,82 @@
         }
       }
     },
-    "/api/alerts": {
+    "/api/portfolio": {
       "get": {
-        "summary": "Alerts",
-        "description": "Best matches first.",
-        "operationId": "alerts",
+        "summary": "Portfolio",
+        "description": "Null if there are no transactions.",
+        "operationId": "portfolio",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1mo",
+                "3mo",
+                "6mo",
+                "ytd",
+                "1y",
+                "2y",
+                "5y",
+                "10y",
+                "max"
+              ],
+              "type": "string",
+              "default": "1y",
+              "title": "Period"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Alerts"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Portfolio"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Portfolio"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/transactions": {
+      "get": {
+        "summary": "Transactions",
+        "description": "Oldest first, with the splits of the shares held.",
+        "operationId": "transactions",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Transaction"
+                  },
+                  "type": "array",
+                  "title": "Response Transactions"
                 }
               }
             }
@@ -58,6 +122,217 @@
                 }
               }
             }
+          }
+        }
+      },
+      "post": {
+        "summary": "Record",
+        "operationId": "record",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTransaction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordedTransaction"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/transactions/{transaction_id}": {
+      "delete": {
+        "summary": "Delete",
+        "description": "Does nothing if the customer has no such transaction.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "transaction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Transaction Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/dividends": {
+      "get": {
+        "summary": "Dividends",
+        "description": "Null if there are no transactions.",
+        "operationId": "dividends",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Dividends"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Dividends"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dividends/{symbol}/{ex_date}": {
+      "put": {
+        "summary": "Receive As",
+        "operationId": "receive_as",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Symbol"
+            }
+          },
+          {
+            "name": "ex_date",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Ex Date"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceivedAs"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/dividends/projection": {
+      "get": {
+        "summary": "Projection",
+        "description": "Until December of next year. Null if the stocks held paid nothing in the last 12 months.",
+        "operationId": "projection",
+        "parameters": [
+          {
+            "name": "group_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "month",
+                "year"
+              ],
+              "type": "string",
+              "default": "month",
+              "title": "Group By"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ProjectedDividends"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Projection"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Default Response"
           }
         }
       }
@@ -596,6 +871,35 @@
           }
         }
       }
+    },
+    "/api/alerts": {
+      "get": {
+        "summary": "Alerts",
+        "description": "Best matches first.",
+        "operationId": "alerts",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alerts"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -968,6 +1272,131 @@
         ],
         "title": "DatedValue"
       },
+      "DividendFigures": {
+        "properties": {
+          "collected": {
+            "type": "number",
+            "title": "Collected"
+          },
+          "last_year": {
+            "type": "number",
+            "title": "Last Year"
+          },
+          "dividend_yield": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dividend Yield"
+          },
+          "as_shares": {
+            "type": "number",
+            "title": "As Shares"
+          }
+        },
+        "type": "object",
+        "required": [
+          "collected",
+          "last_year",
+          "dividend_yield",
+          "as_shares"
+        ],
+        "title": "DividendFigures"
+      },
+      "DividendPayment": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "ex_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Ex Date"
+          },
+          "shares": {
+            "type": "number",
+            "title": "Shares"
+          },
+          "per_share": {
+            "type": "number",
+            "title": "Per Share"
+          },
+          "amount": {
+            "type": "number",
+            "title": "Amount"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "scrip"
+            ],
+            "title": "Kind"
+          },
+          "recorded": {
+            "type": "boolean",
+            "title": "Recorded"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "name",
+          "ex_date",
+          "shares",
+          "per_share",
+          "amount",
+          "kind",
+          "recorded"
+        ],
+        "title": "DividendPayment"
+      },
+      "Dividends": {
+        "properties": {
+          "base_currency": {
+            "type": "string",
+            "title": "Base Currency"
+          },
+          "figures": {
+            "$ref": "#/components/schemas/DividendFigures"
+          },
+          "by_year": {
+            "$ref": "#/components/schemas/YearlyDividends"
+          },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/DividendPayment"
+            },
+            "type": "array",
+            "title": "Payments"
+          },
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentTotals"
+            },
+            "type": "array",
+            "title": "Totals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "base_currency",
+          "figures",
+          "by_year",
+          "payments",
+          "totals"
+        ],
+        "title": "Dividends"
+      },
       "Error": {
         "properties": {
           "code": {
@@ -996,6 +1425,40 @@
           "message"
         ],
         "title": "Error"
+      },
+      "ExpectedPayment": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "ex_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Ex Date"
+          },
+          "shares": {
+            "type": "number",
+            "title": "Shares"
+          },
+          "per_share": {
+            "type": "number",
+            "title": "Per Share"
+          },
+          "amount": {
+            "type": "number",
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "ex_date",
+          "shares",
+          "per_share",
+          "amount"
+        ],
+        "title": "ExpectedPayment"
       },
       "FinancialStatement": {
         "properties": {
@@ -1077,6 +1540,85 @@
         ],
         "title": "Frequency"
       },
+      "Growth": {
+        "properties": {
+          "last_12_months": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last 12 Months"
+          },
+          "annualized": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annualized"
+          },
+          "last_12_months_on_invested": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last 12 Months On Invested"
+          },
+          "annualized_on_invested": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annualized On Invested"
+          },
+          "since": {
+            "type": "string",
+            "format": "date",
+            "title": "Since"
+          },
+          "year_ago": {
+            "type": "string",
+            "format": "date",
+            "title": "Year Ago"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of"
+          },
+          "under_a_year": {
+            "type": "boolean",
+            "title": "Under A Year"
+          }
+        },
+        "type": "object",
+        "required": [
+          "last_12_months",
+          "annualized",
+          "last_12_months_on_invested",
+          "annualized_on_invested",
+          "since",
+          "year_ago",
+          "as_of",
+          "under_a_year"
+        ],
+        "title": "Growth"
+      },
       "Holders": {
         "properties": {
           "major": {
@@ -1100,6 +1642,154 @@
           "institutional"
         ],
         "title": "Holders"
+      },
+      "Holding": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "shares": {
+            "type": "number",
+            "title": "Shares"
+          },
+          "avg_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Cost"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight"
+          },
+          "dividends": {
+            "type": "number",
+            "title": "Dividends"
+          },
+          "scrip_shares": {
+            "type": "number",
+            "title": "Scrip Shares"
+          },
+          "total_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Return"
+          },
+          "day_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Return"
+          },
+          "period_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Return"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "name",
+          "currency",
+          "shares",
+          "avg_cost",
+          "price",
+          "cost",
+          "value",
+          "weight",
+          "dividends",
+          "scrip_shares",
+          "total_return",
+          "day_return",
+          "period_return"
+        ],
+        "title": "Holding"
       },
       "Indicators": {
         "properties": {
@@ -1596,6 +2286,64 @@
         ],
         "title": "NewTicker"
       },
+      "NewTransaction": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "maxLength": 30,
+            "pattern": "^[!-~]*$",
+            "title": "Symbol"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "buy",
+              "company_equity",
+              "scrip",
+              "sell"
+            ],
+            "title": "Type"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "shares": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000000.0,
+                "minimum": -1000000000000.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shares"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000000.0,
+                "minimum": -1000000000000.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "type",
+          "date"
+        ],
+        "title": "NewTransaction"
+      },
       "NewsArticle": {
         "properties": {
           "id": {
@@ -1702,6 +2450,46 @@
         ],
         "title": "NextDividend"
       },
+      "PaymentTotals": {
+        "properties": {
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          },
+          "payments": {
+            "type": "integer",
+            "title": "Payments"
+          },
+          "cash": {
+            "type": "number",
+            "title": "Cash"
+          },
+          "scrip": {
+            "type": "number",
+            "title": "Scrip"
+          },
+          "suggested": {
+            "type": "integer",
+            "title": "Suggested"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "payments",
+          "cash",
+          "scrip",
+          "suggested"
+        ],
+        "title": "PaymentTotals"
+      },
       "PeriodSummary": {
         "properties": {
           "change": {
@@ -1763,6 +2551,208 @@
           "last_date"
         ],
         "title": "PeriodSummary"
+      },
+      "Portfolio": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "1mo",
+              "3mo",
+              "6mo",
+              "ytd",
+              "1y",
+              "2y",
+              "5y",
+              "10y",
+              "max"
+            ],
+            "title": "Period"
+          },
+          "base_currency": {
+            "type": "string",
+            "title": "Base Currency"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "waiting_for": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Waiting For"
+          },
+          "figures": {
+            "$ref": "#/components/schemas/PortfolioFigures"
+          },
+          "growth": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Growth"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holdings": {
+            "items": {
+              "$ref": "#/components/schemas/Holding"
+            },
+            "type": "array",
+            "title": "Holdings"
+          },
+          "chart": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValueChart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "base_currency",
+          "as_of",
+          "waiting_for",
+          "figures",
+          "growth",
+          "holdings",
+          "chart"
+        ],
+        "title": "Portfolio"
+      },
+      "PortfolioFigures": {
+        "properties": {
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "day_change": {
+            "type": "number",
+            "title": "Day Change"
+          },
+          "day_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Return"
+          },
+          "period_gain": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Gain"
+          },
+          "period_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Return"
+          },
+          "period_dividends": {
+            "type": "number",
+            "title": "Period Dividends"
+          },
+          "total_gain": {
+            "type": "number",
+            "title": "Total Gain"
+          },
+          "total_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Return"
+          },
+          "net_invested": {
+            "type": "number",
+            "title": "Net Invested"
+          },
+          "dividends_collected": {
+            "type": "number",
+            "title": "Dividends Collected"
+          },
+          "dividends_last_year": {
+            "type": "number",
+            "title": "Dividends Last Year"
+          },
+          "dividend_yield": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dividend Yield"
+          },
+          "scrip_value": {
+            "type": "number",
+            "title": "Scrip Value"
+          },
+          "purchased_gain": {
+            "type": "number",
+            "title": "Purchased Gain"
+          },
+          "realized_gain": {
+            "type": "number",
+            "title": "Realized Gain"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "day_change",
+          "day_return",
+          "period_gain",
+          "period_return",
+          "period_dividends",
+          "total_gain",
+          "total_return",
+          "net_invested",
+          "dividends_collected",
+          "dividends_last_year",
+          "dividend_yield",
+          "scrip_value",
+          "purchased_gain",
+          "realized_gain"
+        ],
+        "title": "PortfolioFigures"
       },
       "PriceTargets": {
         "properties": {
@@ -2027,6 +3017,110 @@
         ],
         "title": "Profile"
       },
+      "ProjectedDividends": {
+        "properties": {
+          "base_currency": {
+            "type": "string",
+            "title": "Base Currency"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "total": {
+            "type": "number",
+            "title": "Total"
+          },
+          "next_12_months": {
+            "type": "number",
+            "title": "Next 12 Months"
+          },
+          "forward_yield": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forward Yield"
+          },
+          "next_payment": {
+            "$ref": "#/components/schemas/ExpectedPayment"
+          },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/ExpectedPayment"
+            },
+            "type": "array",
+            "title": "Payments"
+          },
+          "group_by": {
+            "type": "string",
+            "enum": [
+              "month",
+              "year"
+            ],
+            "title": "Group By"
+          },
+          "periods": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Periods"
+          },
+          "stocks": {
+            "items": {
+              "$ref": "#/components/schemas/StockForecast"
+            },
+            "type": "array",
+            "title": "Stocks"
+          },
+          "per_period": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Per Period"
+          }
+        },
+        "type": "object",
+        "required": [
+          "base_currency",
+          "end",
+          "total",
+          "next_12_months",
+          "forward_yield",
+          "next_payment",
+          "payments",
+          "group_by",
+          "periods",
+          "stocks",
+          "per_period"
+        ],
+        "title": "ProjectedDividends"
+      },
+      "ReceivedAs": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "scrip"
+            ],
+            "title": "Kind"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "ReceivedAs"
+      },
       "RecommendationTrend": {
         "properties": {
           "period": {
@@ -2069,6 +3163,46 @@
           "strong_sell"
         ],
         "title": "RecommendationTrend"
+      },
+      "RecordedTransaction": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "buy",
+              "company_equity",
+              "scrip",
+              "sell"
+            ],
+            "title": "Type"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "shares": {
+            "type": "number",
+            "title": "Shares"
+          },
+          "price": {
+            "type": "number",
+            "title": "Price"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "type",
+          "date",
+          "shares",
+          "price"
+        ],
+        "title": "RecordedTransaction"
       },
       "Risk": {
         "properties": {
@@ -2638,6 +3772,115 @@
         ],
         "title": "Statistics"
       },
+      "StockDividends": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "scrip"
+            ],
+            "title": "Kind"
+          },
+          "amounts": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Amounts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "name",
+          "position",
+          "kind",
+          "amounts"
+        ],
+        "title": "StockDividends"
+      },
+      "StockForecast": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "amounts": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Amounts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "name",
+          "position",
+          "amounts"
+        ],
+        "title": "StockForecast"
+      },
+      "StockSeries": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "values": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Values"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "name",
+          "position",
+          "values"
+        ],
+        "title": "StockSeries"
+      },
       "Technical": {
         "properties": {
           "signals": {
@@ -2910,6 +4153,166 @@
         ],
         "title": "TickerDividends"
       },
+      "Transaction": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "buy",
+              "company_equity",
+              "scrip",
+              "sell",
+              "split"
+            ],
+            "title": "Type"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "shares": {
+            "type": "number",
+            "title": "Shares"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "split_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Split Ratio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "symbol",
+          "type",
+          "date",
+          "shares",
+          "price",
+          "amount",
+          "split_ratio"
+        ],
+        "title": "Transaction"
+      },
+      "ValueChart": {
+        "properties": {
+          "dates": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Dates"
+          },
+          "total": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Total"
+          },
+          "with_dividends": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "With Dividends"
+          },
+          "net_invested": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Net Invested"
+          },
+          "dividends": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Dividends"
+          },
+          "gain": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Gain"
+          },
+          "stocks": {
+            "items": {
+              "$ref": "#/components/schemas/StockSeries"
+            },
+            "type": "array",
+            "title": "Stocks"
+          },
+          "since": {
+            "type": "string",
+            "format": "date",
+            "title": "Since"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dates",
+          "total",
+          "with_dividends",
+          "net_invested",
+          "dividends",
+          "gain",
+          "stocks",
+          "since",
+          "days"
+        ],
+        "title": "ValueChart"
+      },
       "YearlyDividend": {
         "properties": {
           "year": {
@@ -2927,6 +4330,54 @@
           "per_share"
         ],
         "title": "YearlyDividend"
+      },
+      "YearlyDividends": {
+        "properties": {
+          "years": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Years"
+          },
+          "by_stock": {
+            "items": {
+              "$ref": "#/components/schemas/StockDividends"
+            },
+            "type": "array",
+            "title": "By Stock"
+          },
+          "cash": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Cash"
+          },
+          "scrip": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Scrip"
+          },
+          "total": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "years",
+          "by_stock",
+          "cash",
+          "scrip",
+          "total"
+        ],
+        "title": "YearlyDividends"
       }
     }
   }

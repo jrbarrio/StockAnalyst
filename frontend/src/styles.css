@@ -62,7 +62,7 @@ main { overflow-y: auto; padding: 7rem 2rem 6rem; }
 .button.primary:hover { filter: brightness(1.08); }
 .button:disabled { opacity: 0.6; cursor: default; }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 0.875rem; }
-.field-label { display: flex; align-items: center; gap: 7px; font-size: 0.875rem; }
+.field-label { min-height: 1.35rem; display: flex; align-items: center; gap: 7px; font-size: 0.875rem; }
 .field input:not([type='checkbox']), .field select {
   width: 100%; min-height: 40px; padding: 0.4rem 0.6rem; border: 1px solid transparent; border-radius: 8px;
   background: var(--surface); font-size: 1rem;
@@ -228,4 +228,45 @@ dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 @media (max-width: 768px) {
   .with-glance, .thirds, .summary-and-company, .holders { grid-template-columns: minmax(0, 1fr); }
   .with-glance { display: flex; flex-direction: column; align-items: stretch; }
+}
+
+/* My portfolio */
+.map-scale { display: flex; align-items: center; gap: 10px; padding-bottom: 5px; font-size: 14px; }
+.map-scale i { width: 150px; height: 8px; border-radius: 4px; }
+.holdings-map { position: relative; height: 390px; }
+.holdings-map button {
+  position: absolute; overflow: hidden; display: flex; flex-direction: column; padding: 14px 16px; border: 0;
+  border-radius: 10px; color: #fff; font-size: 14px; line-height: 1.35; text-align: left; cursor: pointer;
+}
+.holdings-map button:hover { filter: brightness(1.08); }
+.holdings-map button:focus-visible { outline-offset: -3px; }
+.holdings-map span { flex: none; white-space: nowrap; }
+.holdings-map span[hidden] { display: none; }
+.holdings-map .symbol { font-size: 19px; font-weight: 700; line-height: 1.2; }
+.holdings-map .name { white-space: normal; }
+.holdings-map .change { margin-top: auto; font-size: 30px; font-weight: 700; line-height: 1.15; }
+.holdings-map .small { padding: 10px 12px; }
+.holdings-map .small .change { font-size: 22px; }
+.holdings-map .tiny { padding: 4px; border-radius: 6px; font-size: 12px; }
+.holdings-map .tiny .symbol { font-size: 11px; }
+.holdings-map .tiny .change { font-size: 12px; }
+
+.wide-table { overflow-x: auto; }
+.list { width: 100%; min-width: 640px; }
+.list:has(th:nth-child(13)) { min-width: 960px; }
+.list td:not(:first-child) { white-space: nowrap; }
+.list :is(th, td) { padding: 0.45rem 0.5rem 0.45rem 0; text-align: left; }
+.with-help { display: inline-flex; align-items: center; gap: 7px; }
+.transaction-form {
+  display: grid; grid-template-columns: 2fr 1.4fr 1.4fr 1.3fr 1.6fr 1.2fr; align-items: end; gap: 1rem;
+}
+.payments select, .field select { cursor: pointer; }
+.payments select {
+  padding: 0.2rem 0.4rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); font-size: 0.875rem;
+}
+.payments select:disabled { opacity: 0.7; cursor: default; }
+.payments td { padding-block: 0.25rem; }
+
+@media (max-width: 768px) {
+  .transaction-form { grid-template-columns: minmax(0, 1fr); }
 }

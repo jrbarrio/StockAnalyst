@@ -4,10 +4,11 @@ import {tickerAddress} from '../addresses';
 import type {Schemas} from '../api/client';
 import {request} from '../api/client';
 import {useChange, watchlistQuery} from '../api/queries';
+import {InSidebar} from '../components/Layout';
 import {Loaded} from '../components/Loaded';
 import {Message} from '../components/Message';
 import {TickerLists} from './TickerLists';
-import {TickerDetails} from './ticker/TickerDetails';
+import {About, TickerDetails} from './ticker/TickerDetails';
 
 /** The followed tickers in the sidebar, and the details of the one in the address in the main area. */
 export function Tickers() {
@@ -33,6 +34,7 @@ function Followed({tickers}: {tickers: Schemas['FollowedTicker'][]}) {
         onRemove={stopFollowing} problem={remove.error?.message} />
       {selected ? <TickerDetails symbol={selected.symbol} /> : (
         <div className="stack">
+          <InSidebar><About /></InSidebar>
           <h1>Welcome to StockAnalyst</h1>
           <Message>
             You are not following any tickers yet. Add one to watch in the sidebar, or record the stocks you own in the

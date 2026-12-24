@@ -13,6 +13,7 @@ from stockanalyst.application.portfolio import PortfolioService
 from stockanalyst.application.service import TickerService
 from stockanalyst.bootstrap import Services
 from stockanalyst.domain.errors import StorageUnavailable
+from stockanalyst.domain.models import CompanyInfo, Identity
 from tests.fakes import FakeCustomerRepository, FakeProvider, FakeRepository, daily_prices, snapshot
 
 APP_URL = 'http://localhost:8502'
@@ -304,3 +305,98 @@ def test_a_part_that_fails_does_not_hide_the_rest_of_the_ticker(services, sign_i
     monkeypatch.setattr(services.tickers, 'dividend_screen', dividend_screen)
     details = client.get('/api/tickers/TEF.MC').json()['details']
     assert (details['glance']['screen'], details['glance']['trend']) == (None, 'mixed')
+
+
+# --- My portfolio ------------------------------------------------------------------
+
+def record(client, **changes):
+    return client.post('/api/transactions', json={
+        'symbol': 'TEF.MC', 'type': 'buy', 'date': '2026-01-05', 'shares': 10, 'price': 8, **changes})
+
+
+def test_an_empty_portfolio(sign_in):
+    client = sign_in()
+    for path in ('portfolio', 'dividends', 'dividends/projection'):
+        assert client.get(f'/api/{path}').json() is None
+    assert client.get('/api/transactions').json() == []
+
+
+def test_a_purchase_and_what_it_is_worth(sign_in):
+    client = sign_in()
+    response = record(client)
+    assert (response.status_code, response.json()) == (
+        201, {'symbol': 'TEF.MC', 'type': 'buy', 'date': '2026-01-05', 'shares': 10.0, 'price': 8.0})
+    portfolio = client.get('/api/portfolio?period=max').json()
+    assert (portfolio['figures']['value'], portfolio['figures']['total_gain']) == (100.0, 20.0)
+    assert portfolio['holdings'][0]['weight'] == 1
+    assert portfolio['chart']['total'][-1] == 100
+
+
+@pytest.mark.parametrize('type_', ['buy', 'company_equity', 'scrip', 'sell'])
+def test_types_of_transaction(sign_in, type_):
+    client = sign_in()
+    record(client)
+    record(client, type=type_, date='2026-01-06')
+    assert client.get('/api/transactions').json()[1]['type'] == type_
+
+
+@pytest.mark.parametrize('changes, expected, message', [
+    ({'shares': None}, (422, 'invalid_input'), 'Enter how many shares (more than 0).'),
+    ({'shares': 1e-9}, (422, 'invalid_input'), 'Enter how many shares (more than 0).'),  # stored as 0
+    ({'shares': 1e300}, (422, 'invalid_input'), 'Check these values: shares.'),
+    ({'shares': 'NaN'}, (422, 'invalid_input'), 'Check these values: shares.'),
+    ({'price': -1}, (422, 'invalid_input'), "The price can't be negative."),
+    ({'date': '2026-09-28'}, (422, 'invalid_input'), "The date can't be in the future."),
+    ({'date': '1999-12-31'}, (422, 'invalid_input'), "The date can't be before 01 Jan 2000."),
+    ({'type': 'gift'}, (422, 'invalid_input'), 'Check these values: type.'),
+    ({'type': 'sell'}, (409, 'oversold'), None),
+    ({'symbol': 'NOSUCH'}, (404, 'ticker_not_found'), None),
+])
+def test_rejected_transactions_store_nothing(sign_in, changes, expected, message):
+    client = sign_in()
+    response = record(client, **changes)
+    assert code(response) == expected
+    assert message in (None, response.json()['message'])
+    assert client.get('/api/transactions').json() == []
+
+
+def test_a_purchase_that_a_sale_needs_cannot_be_deleted(sign_in):
+    client = sign_in()
+    record(client)
+    record(client, type='sell', date='2026-02-05')
+    bought, sold = client.get('/api/transactions').json()
+    response = client.delete(f'/api/transactions/{bought["id"]}')
+    assert code(response) == (409, 'oversold') and 'a later sale needs these shares' in response.json()['message']
+    assert client.delete(f'/api/transactions/{sold["id"]}').status_code == 204
+    assert client.get('/api/transactions').json() == [bought]
+
+
+def test_customers_cannot_change_each_others_data(services, sign_in):
+    prices = daily_prices()
+    prices.loc['2026-03-02', 'dividends'] = 0.5
+    services.tickers.repository.save(snapshot('TEF.MC', prices))
+    ana, luis = sign_in(ANA), sign_in(LUIS)
+    record(ana)
+    kept = [ana.get(f'/api/{path}').json() for path in ('transactions', 'dividends')]
+    assert kept[1]['payments'][0]['amount'] == 5
+
+    luis.delete(f'/api/transactions/{kept[0][0]["id"]}')
+    luis.delete('/api/watchlist/TEF.MC')
+    change = {'kind': 'scrip'}
+    assert code(luis.put('/api/dividends/TEF.MC/2026-03-02', json=change)) == (422, 'invalid_input')
+    record(luis)
+    assert luis.put('/api/dividends/TEF.MC/2026-03-02', json=change).status_code == 204
+    assert luis.get('/api/dividends').json()['payments'][0]['kind'] == 'scrip'
+    assert [ana.get(f'/api/{path}').json() for path in ('transactions', 'dividends')] == kept
+
+
+def test_a_missing_exchange_rate(services, sign_in):
+    dollars = snapshot('AAPL')
+    dollars.info = CompanyInfo(identity=Identity(long_name='Apple', currency='USD'))
+    services.tickers.repository.save(dollars)
+    client = sign_in()
+    assert record(client, symbol='AAPL').status_code == 201
+    response = client.get('/api/portfolio')
+    assert code(response) == (409, 'exchange_rate_not_loaded')
+    assert 'make load TICKERS="USDEUR=X"' in response.json()['message']
+    assert len(client.get('/api/transactions').json()) == 1

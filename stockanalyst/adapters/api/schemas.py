@@ -3,7 +3,7 @@ their name ends in `_pct`. A missing value, also a NaN, is sent as null."""
 from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 
 class Model(BaseModel):
@@ -348,3 +348,212 @@ class NewsArticle(Model):
     url: str | None
     provider: str | None
     published_at: datetime | None
+
+
+# ---------------------------------------------------------------------------
+# Portfolio. Amounts are in the base currency unless they say otherwise.
+# ---------------------------------------------------------------------------
+
+Period = Literal['1mo', '3mo', '6mo', 'ytd', '1y', '2y', '5y', '10y', 'max']
+
+
+class PortfolioFigures(Model):
+    value: float
+    day_change: float
+    day_return: float | None
+    period_gain: float | None
+    period_return: float | None
+    period_dividends: float
+    total_gain: float
+    total_return: float | None
+    net_invested: float
+    dividends_collected: float
+    dividends_last_year: float
+    dividend_yield: float | None
+    scrip_value: float     # the parts of the total gain, with the dividends collected
+    purchased_gain: float
+    realized_gain: float
+
+
+class Growth(Model):
+    last_12_months: float | None
+    annualized: float | None
+    last_12_months_on_invested: float | None
+    annualized_on_invested: float | None
+    since: date
+    year_ago: date
+    as_of: date
+    under_a_year: bool
+
+
+class Holding(Model):
+    symbol: str
+    name: str | None
+    currency: str | None
+    shares: float
+    avg_cost: float | None  # this and the price, in the ticker's currency
+    price: float | None
+    cost: float | None
+    value: float | None
+    weight: float | None
+    dividends: float
+    scrip_shares: float
+    total_return: float | None
+    day_return: float | None
+    period_return: float | None
+
+
+class Stock(Model):
+    symbol: str
+    name: str
+    position: int  # the same in every chart, so that it always has the same colour
+
+
+class StockSeries(Stock):
+    values: list[float | None]
+
+
+class ValueChart(Model):
+    dates: list[date]            # one a week for long periods
+    total: list[float]
+    with_dividends: list[float]
+    net_invested: list[float]
+    dividends: list[float]
+    gain: list[float]
+    stocks: list[StockSeries]    # the most valuable first
+    since: date
+    days: int                    # with prices in the period
+
+
+class Portfolio(Model):
+    period: Period
+    base_currency: str
+    as_of: date | None
+    waiting_for: list[str]  # the stocks without newer prices that hold the valuation back
+    figures: PortfolioFigures
+    growth: Growth | None
+    holdings: list[Holding]  # largest first
+    chart: ValueChart | None
+
+
+# ---------------------------------------------------------------------------
+# Transactions
+# ---------------------------------------------------------------------------
+
+def rounded_as_stored(value: float):
+    return round(value, 8)
+
+
+Quantity = Annotated[float, Field(allow_inf_nan=False, ge=-1e12, le=1e12), AfterValidator(rounded_as_stored)]
+RecordedType = Literal['buy', 'company_equity', 'scrip', 'sell']
+
+
+class NewTransaction(Model):
+    symbol: Symbol
+    type: RecordedType
+    date: date
+    shares: Quantity | None = None
+    price: Quantity | None = None  # None: the closing price of that day
+
+
+class RecordedTransaction(Model):
+    symbol: str
+    type: RecordedType
+    date: date
+    shares: float
+    price: float
+
+
+class Transaction(Model):
+    id: int | None  # None: a split, which comes from the market data
+    symbol: str
+    type: Literal['buy', 'company_equity', 'scrip', 'sell', 'split']
+    date: date
+    shares: float   # negative for those a reverse split removed
+    price: float | None  # this and the amount, in the ticker's currency
+    amount: float | None
+    split_ratio: float | None
+
+
+# ---------------------------------------------------------------------------
+# Dividends of the portfolio
+# ---------------------------------------------------------------------------
+
+DividendKind = Literal['cash', 'scrip']
+
+
+class DividendFigures(Model):
+    collected: float
+    last_year: float
+    dividend_yield: float | None
+    as_shares: float
+
+
+class DividendPayment(Model):
+    symbol: str
+    name: str
+    ex_date: date
+    shares: float
+    per_share: float  # in the ticker's currency
+    amount: float
+    kind: DividendKind
+    recorded: bool    # as a scrip dividend transaction, so it can't be cash
+
+
+class PaymentTotals(Model):
+    symbol: str | None  # None: all of them
+    payments: int
+    cash: float
+    scrip: float
+    suggested: int
+
+
+class StockDividends(Stock):
+    kind: DividendKind
+    amounts: list[float]  # one per year
+
+
+class YearlyDividends(Model):
+    years: list[int]
+    by_stock: list[StockDividends]  # the largest payer first
+    cash: list[float]
+    scrip: list[float]
+    total: list[float]
+
+
+class Dividends(Model):
+    base_currency: str
+    figures: DividendFigures
+    by_year: YearlyDividends
+    payments: list[DividendPayment]  # oldest first
+    totals: list[PaymentTotals]
+
+
+class ReceivedAs(Model):
+    kind: DividendKind
+
+
+class ExpectedPayment(Model):
+    symbol: str
+    ex_date: date
+    shares: float
+    per_share: float  # in the ticker's currency
+    amount: float
+
+
+class StockForecast(Stock):
+    amounts: list[float]  # one per period
+
+
+class ProjectedDividends(Model):
+    base_currency: str
+    end: date
+    total: float
+    next_12_months: float
+    forward_yield: float | None
+    next_payment: ExpectedPayment
+    payments: list[ExpectedPayment]
+    group_by: Literal['month', 'year']
+    periods: list[date]  # the first day of each
+    stocks: list[StockForecast]  # the largest payer first
+    per_period: list[float]

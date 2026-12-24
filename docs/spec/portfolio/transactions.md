@@ -25,6 +25,8 @@ Transactions are the only source of a customer's holdings. Shares, cost, gains a
   leaves a later sale without enough shares.
 - **TX-06** A ticker that isn't followed yet is added first, and downloaded if needed.
 - **TX-07** Fees and taxes aren't recorded.
+- **TX-15** In React, Record is disabled while a transaction is being sent, so a double click records it once, and a rejected
+  one stays in the form to be corrected. Streamlit empties the form.
 - **TX-08** On the same day, splits apply first, then purchases, then sales.
 
 ## Correcting
@@ -56,4 +58,5 @@ Yahoo reports some scrip issues as splits; see [GAP-06](../known-gaps.md).
   [recognized as scrip](../dividends/dividends-received.md#shares-received-for-scrip-dividends).
 
 Code: `application/customers.py` (`record`, `delete_transaction`), `domain/portfolio.py` (`position`,
-`split_transactions`). Tests: `tests/test_customers.py`, `tests/test_portfolio.py`.
+`split_transactions`), `adapters/api/transactions.py`, `frontend/src/pages/portfolio/Transactions.tsx`.
+Tests: `tests/test_customers.py`, `tests/test_portfolio.py`, `tests/test_api.py`.

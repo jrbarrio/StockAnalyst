@@ -29,3 +29,22 @@ export const RATINGS = {
 };
 
 export const TEXT = '#eeeef7', MUTED = '#aeb2cc', GRID = '#2f3350', BORDER = '#434866', TOOLTIP = '#1c1e30';
+
+// The map of the holdings: the return at which each choice of colour is at its strongest (VAL-11).
+export const MAP_FALL = '#b8432f', MAP_ZERO = '#4c5172', MAP_RISE = '#14796a';
+export const MAP_LIMITS = {Day: 0.02, Period: 0.3, Gain: 0.6};
+
+/** From grey at 0 to full red or green at `limit` and beyond; grey without a value. */
+export function returnColor(rate: number | null, limit: number) {
+  const strength = Math.min(Math.abs(rate ?? 0) / limit, 1);
+  const zero = channels(MAP_ZERO), full = channels((rate ?? 0) > 0 ? MAP_RISE : MAP_FALL);
+  return `#${zero.map((from, i) => Math.round(from + (full[i]! - from) * strength).toString(16).padStart(2, '0')).join('')}`;
+}
+
+function channels(color: string) {
+  return [1, 3, 5].map(start => parseInt(color.slice(start, start + 2), 16));
+}
+
+export function stockColor(position: number) {
+  return HOLDING_COLORS[position % HOLDING_COLORS.length]!;
+}

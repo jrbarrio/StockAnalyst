@@ -35,7 +35,7 @@ export function TickerDetails({symbol}: {symbol: string}) {
   );
 }
 
-function About({ticker}: {ticker: Schemas['Ticker'] | undefined}) {
+export function About({ticker}: {ticker?: Schemas['Ticker']}) {
   return (
     <>
       <hr />

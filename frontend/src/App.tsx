@@ -1,5 +1,4 @@
 import {useIsFetching, useIsMutating, useQuery} from '@tanstack/react-query';
-import type {ReactNode} from 'react';
 import {Navigate, Route, Routes, useLocation} from 'react-router';
 import type {Schemas} from './api/client';
 import {setOutage, useOutage} from './api/outage';
@@ -8,6 +7,7 @@ import {ErrorBoundary} from './components/ErrorBoundary';
 import {Layout} from './components/Layout';
 import {Message} from './components/Message';
 import {Alerts} from './pages/Alerts';
+import {Portfolio} from './pages/portfolio/Portfolio';
 import {Profile} from './pages/Profile';
 import {SignIn} from './pages/SignIn';
 import {Tickers} from './pages/Tickers';
@@ -38,17 +38,13 @@ function Page() {
 function Pages({customer}: {customer: Schemas['Account']}) {
   return (
     <Routes>
-      <Route path="/" element={<ToCome title="My portfolio" />} />
+      <Route path="/" element={<Portfolio />} />
       <Route path="/stock" element={<Tickers />} />
       <Route path="/alerts" element={<Alerts />} />
       <Route path="/profile" element={<Profile customer={customer} />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
-}
-
-function ToCome({title}: {title: string}): ReactNode {
-  return <div className="stack"><h1>{title}</h1><Message>This page is only in the other version for now.</Message></div>;
 }
 
 function Outage({message}: {message: string}) {

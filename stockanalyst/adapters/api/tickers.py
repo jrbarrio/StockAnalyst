@@ -1,6 +1,6 @@
 """The details of a ticker the customer follows: one operation for the page and one for each of its tabs."""
 import logging
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
@@ -19,8 +19,6 @@ log = logging.getLogger(__name__)
 AVERAGES = (20, 50, 200)
 
 router = APIRouter(prefix='/api/tickers/{symbol}')
-
-Period = Literal['1mo', '3mo', '6mo', 'ytd', '1y', '2y', '5y', '10y', 'max']
 
 
 def followed_symbol(symbol: str, customer: SignedInCustomer, services: Services):
@@ -92,7 +90,7 @@ def next_dividend(upcoming):
 
 
 @router.get('/prices')
-def prices(symbol: FollowedSymbol, services: Services, period: Period = '1y') -> schemas.Prices | None:
+def prices(symbol: FollowedSymbol, services: Services, period: schemas.Period = '1y') -> schemas.Prices | None:
     """The bars of the period, weekly if it is long. Null if there are none."""
     bars = services.tickers.price_history(symbol, period)
     if bars.empty:
@@ -118,7 +116,7 @@ def technical(symbol: FollowedSymbol, services: Services) -> schemas.Technical |
 
 
 @router.get('/indicators')
-def indicators(symbol: FollowedSymbol, services: Services, period: Period = '1y') -> schemas.Indicators:
+def indicators(symbol: FollowedSymbol, services: Services, period: schemas.Period = '1y') -> schemas.Indicators:
     """Always daily."""
     values = services.tickers.indicators(symbol, period)
     drawn = [name for name in schemas.Indicators.model_fields if name != 'dates']

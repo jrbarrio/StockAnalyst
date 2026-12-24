@@ -14,6 +14,10 @@ class NotSignedIn(Exception):
     """There is no session, or its customer no longer exists."""
 
 
+class CannotDelete(Exception):
+    """A transaction that a later sale needs."""
+
+
 def error_response(status, code, message):
     return JSONResponse(Error(code=code, message=message).model_dump(), status)
 
@@ -38,6 +42,10 @@ def ticker_not_loaded(request, error):
 
 def oversold(request, error):
     return error_response(409, 'oversold', sentence(error))
+
+
+def cannot_delete(request, error):
+    return error_response(409, 'oversold', f"Can't delete it: a later sale needs these shares ({error}).")
 
 
 def exchange_rate_not_loaded(request, error):
@@ -74,6 +82,7 @@ HANDLERS = {
     TickerNotFound: ticker_not_found,
     TickerNotLoaded: ticker_not_loaded,
     OversoldError: oversold,
+    CannotDelete: cannot_delete,
     ExchangeRateNotLoaded: exchange_rate_not_loaded,
     InvalidInput: invalid_input,
     RequestValidationError: invalid_request,

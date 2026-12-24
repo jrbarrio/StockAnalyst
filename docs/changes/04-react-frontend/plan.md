@@ -171,7 +171,7 @@ Check: the ticker tests pass on React. Measure the Technical tab with Max on the
 
 ## Step 6: My portfolio, Value tab
 
-- [ ] `GET /api/portfolio`, the figures with their help texts, the map from `holdings_map.js`, the three views of the
+- [x] `GET /api/portfolio`, the figures with their help texts, the map from `holdings_map.js`, the three views of the
       chart and the holdings table. Changing the map's colours or the view makes no request.
 
 Check: the portfolio tests pass on React, including one holding, everything sold and a missing exchange rate.
@@ -180,11 +180,11 @@ Check: the portfolio tests pass on React, including one holding, everything sold
 
 This step changes data that can't be downloaded again. Use only the in-memory data and `restore_check`.
 
-- [ ] Transactions: the form, the history and deleting. Record is disabled while it is being sent, so a double click
+- [x] Transactions: the form, the history and deleting. Record is disabled while it is being sent, so a double click
       doesn't record twice.
-- [ ] Dividends: figures, yearly chart, payments and projection. Cash or scrip is a visible control in each row, disabled
+- [x] Dividends: figures, yearly chart, payments and projection. Cash or scrip is a visible control in each row, disabled
       with an explanation for those recorded as transactions.
-- [ ] API tests: a customer can't delete another's transaction or change their dividends, and each rejected transaction
+- [x] API tests: a customer can't delete another's transaction or change their dividends, and each rejected transaction
       gives its code and stores nothing (except the ticker, [GAP-05](../../spec/known-gaps.md)).
 
 Check: the transactions and dividends tests pass on React. No test is skipped there any more.
@@ -220,7 +220,7 @@ With the step that changes it:
       API, its errors and changes from other addresses. `accounts/sign-in-and-profile.md`: **ACC-03**, **ACC-06**,
       **ACC-07**, and a new rule for what the cookie holds. Remove GAP-12 in step 9, as Streamlit has it until then.
 - [x] Step 5: **ARC-03**, and a new TKD rule for the ticker in the address.
-- [ ] Step 7: a new DIV rule for the cash or scrip control.
+- [x] Step 7: a new DIV rule for the cash or scrip control.
 - [ ] Steps 3 and 9: `system/configuration-and-operations.md` (**OPS-02**, settings, commands), `docs/TECH_STACK.md`,
       `README.md`, `CLAUDE.md` and the architecture diagrams.
 

@@ -30,6 +30,22 @@ export const watchlistQuery = queryOptions({
   queryKey: ['watchlist'], queryFn: () => request('get', '/api/watchlist', {}),
 });
 
+export const portfolioQuery = (period: Period) => queryOptions({
+  queryKey: ['portfolio', period], queryFn: () => request('get', '/api/portfolio', {query: {period}}),
+});
+
+export const transactionsQuery = queryOptions({
+  queryKey: ['transactions'], queryFn: () => request('get', '/api/transactions', {}),
+});
+
+export const dividendsQuery = queryOptions({
+  queryKey: ['dividends'], queryFn: () => request('get', '/api/dividends', {}),
+});
+
+export const projectionQuery = (group: Schemas['ProjectedDividends']['group_by']) => queryOptions({
+  queryKey: ['projection', group], queryFn: () => request('get', '/api/dividends/projection', {query: {group_by: group}}),
+});
+
 // The details of a ticker change only when its data is loaded again, usually once a day.
 const DETAILS = {staleTime: 15 * MINUTE, gcTime: 15 * MINUTE};
 

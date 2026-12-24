@@ -72,6 +72,10 @@ export function general(value: number, significant = 8) {
   return text.includes('.') ? text.replace(/\.?0+$/, '') : text;
 }
 
+export function signedGeneral(value: number) {
+  return (isNegative(value) ? '' : '+') + general(value);
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** '2026-12-24' as 24 Dec 2026. */

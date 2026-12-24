@@ -30,6 +30,9 @@ Yahoo's dividend history.
 - **DIV-08** Only cash dividends count as dividends collected. Scrip dividends count as the shares received, so nothing is
   counted twice.
 
+- **DIV-16** In React, "Received as" is a menu in each row, disabled for the payments of rule 1 with an explanation beside it.
+  In Streamlit it is a cell to double-click, and changing one of those shows a message instead.
+
 ## Shares received for scrip dividends
 
 - **DIV-09** Shares recorded as a Scrip dividend are free: they aren't money invested and add no cost.
@@ -47,4 +50,5 @@ Yahoo's dividend history.
 - **DIV-14** The [projection of future dividends](future-dividends.md).
 
 Code: `domain/portfolio.py` (`dividend_payments`, `recorded_scrip`, `suggest_scrip`, `scrip_purchases`),
-`application/portfolio.py`. Tests: `tests/test_portfolio.py`.
+`application/portfolio.py`, `adapters/api/dividends.py`, `frontend/src/pages/portfolio/Dividends.tsx`.
+Tests: `tests/test_portfolio.py`, `tests/test_api.py`.

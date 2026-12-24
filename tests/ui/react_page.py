@@ -5,7 +5,9 @@ from playwright.sync_api import expect
 
 from tests.ui.app_page import CUT_TEXTS, AppPage, plain_number
 
-READ_TABLE = 'table => [...table.rows].map(row => [...row.cells].map(cell => cell.innerText.trim()))'
+# The text of each cell, or the option chosen in it.
+READ_TABLE = '''table => [...table.rows].map(row => [...row.cells].map(
+    cell => (cell.querySelector('select')?.selectedOptions[0].text ?? cell.innerText).trim()))'''
 
 
 class ReactPage(AppPage):
@@ -84,7 +86,7 @@ class ReactPage(AppPage):
     def list_rows(self, first_header):
         self.settle()
         table = self.main.get_by_role('table').filter(visible=True).filter(
-            has=self.page.locator('th:first-child').get_by_text(first_header, exact=True))
+            has=self.page.locator('th:first-child', has_text=re.compile(f'^{re.escape(first_header)}$')))
         return table.first.evaluate(READ_TABLE)
 
     def grid(self, index=0):

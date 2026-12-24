@@ -5,3 +5,7 @@ export const PERIODS = {
 
 export type PeriodLabel = keyof typeof PERIODS;
 export const PERIOD_LABELS = Object.keys(PERIODS) as PeriodLabel[];
+
+export function periodLabel(period: (typeof PERIODS)[PeriodLabel]) {
+  return PERIOD_LABELS.find(label => PERIODS[label] === period)!;
+}

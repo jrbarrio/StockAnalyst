@@ -77,7 +77,7 @@ def test_change_how_a_dividend_was_received(dividends):
     assert [row[2] for row in app.list_rows('Date')[1:]] == ['Buy', 'Buy', 'Buy', 'Scrip']
 
 
-@pytest.mark.spec('DIV-07')
+@pytest.mark.spec('DIV-07', 'DIV-16')
 def test_a_recorded_scrip_dividend_cannot_be_changed_to_cash(dividends):
     app = dividends()
     assert 'delete the Scrip dividend transaction' in app.why_not_receive_in_cash(row=3)
