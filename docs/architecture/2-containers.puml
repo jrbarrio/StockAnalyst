@@ -7,7 +7,7 @@ Person(customer, "Customer")
 Person(operator, "Operator")
 
 System_Boundary(stockanalyst, "StockAnalyst") {
-  Container(web, "Web app", "Python, Streamlit, Plotly", "Portfolio, tickers, alerts and profile pages. Downloads data only when a customer adds a ticker that is not stored yet")
+  Container(web, "Web app", "Python, Streamlit, Plotly, JavaScript", "Portfolio, tickers, alerts and profile pages. Downloads data only when a customer adds a ticker that is not stored yet")
   Container(loader, "Loader", "Python CLI, update_db.py", "Refreshes every followed ticker and the exchange rates they need, or just the tickers given")
   ContainerDb(db, "Database", "PostgreSQL 17", "Ticker data, customers, watchlists, transactions and how dividends were received")
   Container(backup, "Backup scripts", "Bash, scripts/", "Back up the whole database, check that each backup can be read, and restore a chosen one")

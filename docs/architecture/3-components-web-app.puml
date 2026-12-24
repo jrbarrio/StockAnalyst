@@ -7,6 +7,8 @@ Person(customer, "Customer")
 
 Container_Boundary(web, "Web app") {
   Component(ui, "Streamlit UI", "adapters/streamlit_app.py", "Pages, charts, forms and sign-in. Caches ticker queries for 15 minutes")
+  Component(components, "Map and grid", "adapters/components/, Python, JavaScript, CSS", "Streamlit components that draw the portfolio map and the alerts grid from plain values")
+  Component(theme, "Theme", "adapters/theme.py", "Colours of the charts, map and grid, and the little custom CSS. Those of the page are in .streamlit/config.toml")
 
   Boundary(application, "Application", "use cases and ports") {
     Component(portfolio, "PortfolioService", "application/portfolio.py", "Portfolio value, growth, dividends received and projected, in the base currency")
@@ -32,6 +34,9 @@ System_Ext(yahoo, "Yahoo Finance", "Market data")
 
 Rel(customer, ui, "Uses", "HTTP, WebSocket")
 Rel_R(ui, google, "Signs customers in", "OpenID Connect")
+Rel(ui, components, "Draws with, and gets the ticker pressed")
+Rel(ui, theme, "Takes colours and CSS from")
+Rel(components, theme, "Takes colours from")
 Rel(ui, portfolio, "Uses")
 Rel(ui, customers, "Uses")
 Rel(ui, tickers, "Uses")

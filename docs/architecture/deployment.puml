@@ -5,7 +5,7 @@ title StockAnalyst - Local deployment
 
 Deployment_Node(machine, "Local machine", "Linux") {
   Deployment_Node(browser, "Web browser") {
-    Container(page, "StockAnalyst pages", "Streamlit frontend")
+    Container(page, "StockAnalyst pages", "Streamlit frontend, JavaScript", "Includes the portfolio map and the alerts grid. The font comes from the web app, not from other sites")
   }
   Deployment_Node(venv, "Python environment", "Python 3.14, uv") {
     Container(web, "Web app", "Streamlit, port 8501", "make app")
