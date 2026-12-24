@@ -12,9 +12,9 @@ last comparison, and finish on the same day (UTC): new data or a new date change
 
 In `page_tickers` (`stockanalyst/adapters/streamlit_app.py`):
 
-- [ ] Call `customers.watchlist_items(customer)` once and split it by `item.owned`, instead of calling `portfolio()` and
+- [x] Call `customers.watchlist_items(customer)` once and split it by `item.owned`, instead of calling `portfolio()` and
       `observation()`. Keep the alphabetical order.
-- [ ] Call `customers.transactions(customer)` once, before the loop, and count the ones that aren't splits by symbol. Use
+- [x] Call `customers.transactions(customer)` once, before the loop, and count the ones that aren't splits by symbol. Use
       those counts for the remove buttons.
 
 Check in the app: both lists and their counts are the same, and removing an Observation ticker with past transactions
@@ -23,15 +23,15 @@ ticker's transactions.
 
 ## Step 2: read only the columns needed
 
-- [ ] `application/ports.py`: add `closes(symbol)` and `splits(symbol)` to `TickerRepository`. Both return a series by
+- [x] `application/ports.py`: add `closes(symbol)` and `splits(symbol)` to `TickerRepository`. Both return a series by
       date, oldest first; `splits` has only the days with a split.
-- [ ] `adapters/postgres_repository.py`: implement them, selecting `trade_date` and `close`, or `stock_splits` where it is
+- [x] `adapters/postgres_repository.py`: implement them, selecting `trade_date` and `close`, or `stock_splits` where it is
       above 0. Match what `prices()` gives today: `float` values, a `DatetimeIndex` named `date` built with
       `pd.to_datetime`, and the series named after its column, also when there are no rows.
-- [ ] `application/service.py`: use them in `daily_closes()` and `splits()`. `close_on()` benefits without changes. Leave
+- [x] `application/service.py`: use them in `daily_closes()` and `splits()`. `close_on()` benefits without changes. Leave
       the methods that need several columns on `prices()`.
-- [ ] `tests/fakes.py`: add both methods to `FakeRepository`, taken from its `prices()`.
-- [ ] Tests: the two service methods return the right values and handle a ticker that isn't stored, and
+- [x] `tests/fakes.py`: add both methods to `FakeRepository`, taken from its `prices()`.
+- [x] Tests: the two service methods return the right values and handle a ticker that isn't stored, and
       `PortfolioService.history()` works with a repository whose `prices()` raises, so that full reads can't come back
       unnoticed.
 
@@ -40,14 +40,18 @@ Check on the real database that, for every stored ticker, `closes()` and `splits
 
 ## Step 3: connection pool
 
-- [ ] `uv add "psycopg[binary,pool]"`
-- [ ] `adapters/postgres.py`: `PostgresAdapter` receives a pool instead of a URL, and `_connect()` takes connections from
+- [x] `uv add "psycopg[binary,pool]"`
+- [x] `adapters/postgres.py`: `PostgresAdapter` receives a pool instead of a URL, and `_connect()` takes connections from
       it. `pool.connection()` commits and rolls back as now.
-- [ ] Turn only a failure to get a connection into `StorageUnavailable`, as now. `PoolTimeout` is a
+- [x] Turn only a failure to get a connection into `StorageUnavailable`, as now. `PoolTimeout` is a
       `psycopg.OperationalError`, so the same `except` works, but it must not cover the queries themselves.
-- [ ] `company_info()`: set `row_factory=dict_row` on the cursor, not on the connection, which now goes back to the pool.
-- [ ] `bootstrap.py`: create one pool and share it between both repositories: `min_size=1`, `max_size=10`, `timeout=5`,
+- [x] `company_info()`: set `row_factory=dict_row` on the cursor, not on the connection, which now goes back to the pool.
+- [x] `bootstrap.py`: create one pool and share it between both repositories: `min_size=1`, `max_size=10`, `timeout=5`,
       `open=True`, `check=ConnectionPool.check_connection`. Close it with `atexit`.
+- [x] Added while implementing: `reconnect_timeout=5` in the pool. With the default (5 minutes, with growing delays), the
+      app took 22 s to work again after a 36 s outage; with 5 s, 0.4 s.
+- [x] Added while implementing: `adapters/cli.py` sets the `psycopg.pool` logger to `WARNING`, as at `INFO` the loader
+      would print every connection used.
 
 Tried with psycopg_pool 3.3.4 on Python 3.14:
 
@@ -69,11 +73,11 @@ Check in the app:
 
 In the same commit as the step that changes it:
 
-- [ ] Step 3: `docs/spec/system/architecture.md`, **ARC-05**: repository calls take a connection from a shared pool, still
+- [x] Step 3: `docs/spec/system/architecture.md`, **ARC-05**: repository calls take a connection from a shared pool, still
       committing on success and rolling back on error.
-- [ ] Step 3: `docs/spec/system/architecture.md`, **ARC-04**: the message can take about 5 s to appear.
-- [ ] Step 3: `docs/TECH_STACK.md`: add the `pool` package to the psycopg row.
-- [ ] At the end: set the status in the intent to implemented, with the times measured.
+- [x] Step 3: `docs/spec/system/architecture.md`, **ARC-04**: the message can take about 5 s to appear.
+- [x] Step 3: `docs/TECH_STACK.md`: add the `pool` package to the psycopg row.
+- [x] At the end: set the status in the intent to implemented, with the times measured.
 
 **ARC-03** (what is cached) doesn't change.
 

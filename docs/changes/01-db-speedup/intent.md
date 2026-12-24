@@ -1,6 +1,6 @@
 # 01 Database speed-up: intent
 
-Status: proposed, 2026-12-24. How to do it: [plan](plan.md).
+Status: implemented, 2026-12-24. How to do it: [plan](plan.md).
 
 ## Problem
 
@@ -8,11 +8,11 @@ Pages are slow because they repeat the same database work, and Streamlit runs th
 Times for the service calls behind each page (no chart rendering), with 41 followed tickers and 62 transactions in 14
 of them:
 
-| Page | Now | Measured with this change |
-|---|---|---|
-| My tickers | 9.2 s | 0.09 s |
-| My portfolio | 3.1 s | 0.5 s |
-| Alerts | 1.5 s | 0.7 s |
+| Page | Before | Prototype | Implemented |
+|---|---|---|---|
+| My tickers | 9.2 s | 0.09 s | 0.09 s |
+| My portfolio | 3.1 s | 0.5 s | 0.66 s |
+| Alerts | 1.5 s | 0.7 s | 0.75 s |
 
 The second column comes from a prototype, in which the portfolio values, holdings and alerts were identical to the
 current ones. It reused a single connection, so a pool may be slightly slower.
