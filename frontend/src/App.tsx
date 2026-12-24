@@ -63,7 +63,9 @@ function Outage({error}: {error: Error}) {
   function retry() {
     if (customerChanged) return window.location.reload(); // so that nothing of the previous customer stays in memory
     setOutage(null);
-    void queryClient.resetQueries();
+    // The session stays meanwhile: without it the layout would go, and with it the conversation with the Copilot.
+    void queryClient.resetQueries({predicate: ({queryKey}) => queryKey[0] !== sessionQuery.queryKey[0]});
+    void queryClient.invalidateQueries({queryKey: sessionQuery.queryKey});
   }
   return (
     <div className="stack">

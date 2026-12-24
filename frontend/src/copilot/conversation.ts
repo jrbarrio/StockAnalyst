@@ -148,14 +148,14 @@ export class Conversation {
       this.add({kind: 'tool', label: name, state: 'failed'});
       return problem ?? 'It could not be used.';
     }
-    return changesData(use) ? this.propose(use, signal) : this.look(use);
+    return changesData(use) ? this.propose(use, signal) : this.look(use, signal);
   }
 
-  private async look(use: ReadingUse) {
+  private async look(use: ReadingUse, signal: AbortSignal) {
     const id = this.add({kind: 'tool', label: labelOf(use), state: 'running'});
     try {
       const result = await read(use);
-      this.change(id, {state: 'done'});
+      if (!signal.aborted) this.change(id, {state: 'done'});
       return result;
     } catch (error) {
       this.change(id, {state: 'failed'});

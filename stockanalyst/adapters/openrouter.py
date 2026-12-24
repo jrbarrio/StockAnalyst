@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -19,6 +19,7 @@ SECONDS = 60  # for the whole answer
 LARGEST_ANSWER = 1_000_000  # bytes
 IN_FLIGHT = 'openrouter_in_flight_budget'  # what the requests being answered may cost: it passes in a moment
 SPENT = ('openrouter_key_limit', 'openrouter_workspace_budget', 'openrouter_guardrail_budget')
+CAPACITY = 'openrouter_guardrail_rate_limit'  # a limit of requests set by the owner of the key
 RESET = 'x-ratelimit-reset'  # when a limit of the key ends; a provider that is busy doesn't send it
 
 
@@ -144,12 +145,14 @@ def failure(code, headers, metadata):
         return CopilotNotConfigured('key rejected')
     source = metadata.get('limit_source')
     if code == '402' and source != IN_FLIGHT:  # no credit left, which stops the free models too
-        return CopilotLimitReached()
+        return CopilotLimitReached(spent=True)
     if code == '403' and source in SPENT:  # other 403 are refusals of a request
-        return CopilotLimitReached(instant(metadata.get('resets_at')))
+        return CopilotLimitReached(instant(metadata.get('resets_at')), spent=True)
     reset = headers.get(RESET) or reset_in(metadata)
     if code == '429' and reset is not None:
         return CopilotLimitReached(moment(reset))
+    if code == '429' and source == CAPACITY:
+        return CopilotLimitReached(after(headers.get('retry-after')))
     return CopilotUnavailable(f'error {code}')
 
 
@@ -165,6 +168,13 @@ def moment(milliseconds):
     try:
         return datetime.fromtimestamp(int(milliseconds) / 1000, UTC)
     except TypeError, ValueError, OverflowError, OSError:
+        return None
+
+
+def after(seconds):
+    try:
+        return datetime.now(UTC) + timedelta(seconds=int(seconds))
+    except TypeError, ValueError, OverflowError:
         return None
 
 

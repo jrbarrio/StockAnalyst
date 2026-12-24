@@ -45,11 +45,12 @@ class CopilotNotConfigured(Exception):
 
 
 class CopilotLimitReached(Exception):
-    """The key can't make more requests for now."""
+    """The key can't make more requests for now, or has nothing left to spend."""
 
-    def __init__(self, until=None):
-        super().__init__(f'limit reached until {until or "an unknown time"}')
+    def __init__(self, until=None, spent=False):
+        super().__init__(f'{"spending " if spent else ""}limit reached until {until or "an unknown time"}')
         self.until = until  # an aware datetime, or None if not known
+        self.spent = spent  # its credit or budget, rather than its requests
 
 
 class CopilotUnavailable(Exception):

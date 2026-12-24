@@ -114,11 +114,16 @@ async def copilot_not_configured(request, error):
 
 
 async def copilot_limit(request, error):
-    message = 'The Copilot has reached the limit of requests of its OpenRouter key.'
+    message = (
+        'The Copilot has no credit left, or has reached the spending limit of its OpenRouter key.'
+        if error.spent
+        else 'The Copilot has reached the limit of requests of its OpenRouter key.'
+    )
     if error.until:
         after = error.until + timedelta(minutes=1)  # only the minutes are shown
         return error_response(429, 'copilot_limit', f'{message} Try again after {after:%H:%M} UTC on {after:%d %b %Y}.')
-    return error_response(429, 'copilot_limit', f'{message} Try again later.')
+    advice = 'Add credit or raise the limit in OpenRouter.' if error.spent else 'Try again later.'
+    return error_response(429, 'copilot_limit', f'{message} {advice}')
 
 
 async def copilot_unavailable(request, error):

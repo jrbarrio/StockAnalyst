@@ -63,8 +63,9 @@ confirm it, with the same requests as the pages.
   Enter sends it, and Shift+Enter starts a new line. Each tool appears as it is used, with whether it worked, and the
   answer at the end. While it works there is a Stop button, and no other question can be sent.
 - **COP-12** The conversation stays when the panel is closed or the page changed. Reloading the page or logging out
-  deletes it. A question is sent with the earlier questions and their answers, but not with what the tools gave: it is
-  looked up again. Each tab of the browser has its own. The oldest are left out from 60,000 characters on.
+  deletes it, but trying again after an outage doesn't. A question is sent with the earlier questions and their
+  answers, but not with what the tools gave: it is looked up again. Each tab of the browser has its own. The oldest are
+  left out from 60,000 characters on.
 - **COP-13** From 1,280 pixels wide, the panel is beside the page, which adapts to the width that is left. On narrower
   windows it covers the right side of the page, and on a phone all of it. Escape and its close button close it, and the
   focus goes back to the Copilot button.
@@ -76,7 +77,8 @@ confirm it, with the same requests as the pages.
   cut at 20,000 characters, and a step uses at most 10 tools. A question makes at most 8 requests to the model. If
   that, or the length of the conversation, isn't enough, the Copilot asks for something simpler.
 - **COP-09** If there is no key, or OpenRouter rejects it, the Copilot says how to configure it. If a limit of the key is
-  reached, of requests or of spending, it says so, and when to try again if OpenRouter does. If the models are busy, take more than 60 seconds or
+  reached, it says whether it is of requests or of spending, and when to try again if OpenRouter does; without a date, a
+  spending limit asks for more credit or a higher limit. If the models are busy, take more than 60 seconds or
   give an answer that is empty or makes no sense, it says so. These messages never quote OpenRouter or the key, and
   the page goes on working. Try again repeats only the last request to the model, not the tools already used or
   the changes made.

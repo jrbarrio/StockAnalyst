@@ -3,7 +3,7 @@
 import asyncio
 import json
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx2
 import pytest
@@ -173,6 +173,32 @@ def test_a_spent_key_says_when_it_can_be_used_again_if_openrouter_does(reset, un
     with pytest.raises(CopilotLimitReached) as raised:
         answering(403, spent('openrouter_key_limit', resets_at=reset)).reply([QUESTION], [TOOL])
     assert raised.value.until == until
+
+
+@pytest.mark.parametrize(
+    'model, is_spent',
+    [
+        (answering(402, spent('openrouter_credits')), True),
+        (answering(403, spent('openrouter_key_limit')), True),
+        (answering(429, limit(), {'X-RateLimit-Reset': RESET}), False),
+    ],
+)
+def test_a_spending_limit_is_told_apart_from_one_of_requests(model, is_spent):
+    with pytest.raises(CopilotLimitReached) as raised:
+        model.reply([QUESTION], [TOOL])
+    assert raised.value.spent == is_spent
+
+
+@pytest.mark.parametrize('wait, known', [('60', True), (None, False), ('soon', False)])
+def test_a_capacity_limit_says_how_long_to_wait_if_openrouter_does(wait, known):
+    capacity = limit(metadata={'limit_source': 'openrouter_guardrail_rate_limit'})
+    before = datetime.now(UTC)
+    with pytest.raises(CopilotLimitReached) as raised:
+        answering(429, capacity, {'Retry-After': wait} if wait else None).reply([QUESTION], [TOOL])
+    until = raised.value.until
+    assert (until is not None) == known
+    if until:
+        assert before <= until - timedelta(seconds=60) <= datetime.now(UTC)
 
 
 def test_a_model_that_cannot_be_reached():

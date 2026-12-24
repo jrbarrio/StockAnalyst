@@ -112,6 +112,7 @@ def test_the_longest_texts_are_accepted(sign_in):
         (CopilotNotConfigured('SECRET'), (503, 'copilot_not_configured'), 'OPENROUTER_API_KEY'),
         (CopilotLimitReached(), (429, 'copilot_limit'), 'Try again later'),
         (CopilotLimitReached(datetime(2026, 12, 25, tzinfo=UTC)), (429, 'copilot_limit'), '00:01 UTC on 25 Dec 2026'),
+        (CopilotLimitReached(spent=True), (429, 'copilot_limit'), 'Add credit or raise the limit'),
         (CopilotUnavailable('SECRET'), (502, 'copilot_unavailable'), 'busy'),
         (RuntimeError('SECRET'), (500, 'internal'), 'Something went wrong'),
     ],

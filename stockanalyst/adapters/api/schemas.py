@@ -181,7 +181,7 @@ class Statistics(Model):
     revenue_growth: float | None
     total_cash: float | None
     total_debt: float | None
-    debt_to_equity: float | None
+    debt_to_equity: float | None  # a percentage, in spite of its name
     current_ratio: float | None
     free_cashflow: float | None
 

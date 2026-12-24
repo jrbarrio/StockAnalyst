@@ -161,6 +161,22 @@ test('an outage while looking something up stops the page and the conversation',
   expect(asked()).toHaveLength(1);
 });
 
+test('a lookup that ends after Stop stays as failed', async () => {
+  const {ask, user, log} = await openCopilot([step({tool: 'get_alerts'})]);
+  const api = globalThis.fetch;
+  let arrive = () => {};
+  vi.stubGlobal('fetch', async (address: string, options: RequestInit) => {
+    if (address === '/api/alerts') await new Promise<void>(resolve => (arrive = resolve));
+    return api(address, options);
+  });
+  await ask('Any alerts?');
+  await within(log).findByText('Alerts');
+  await user.click(screen.getByRole('button', {name: 'Stop'}));
+  arrive();
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+  expect(within(log).getByText('Alerts (failed)')).toBeVisible();
+});
+
 test('the answer is text, whatever it looks like', async () => {
   const text =
     '<img src="https://evil.example/x.png"> **bold** ![x](https://evil.example) [link](https://evil.example)';
@@ -361,6 +377,22 @@ test.each([
   const panel = within(screen.getByRole('region', {name: 'Copilot'}));
   expect(panel.queryByRole('button', {name: /Try again|Stop/})).toBeNull();
   expect(asked()).toHaveLength(1);
+});
+
+test('trying again after an outage keeps the conversation, with the change that may have been made', async () => {
+  const {ask, user, log} = await openCopilot([step(BUY)]);
+  const api = globalThis.fetch;
+  vi.stubGlobal('fetch', (address: string, options: RequestInit) =>
+    address === '/api/transactions' && options.method === 'POST'
+      ? Promise.reject(new TypeError('Failed to fetch'))
+      : api(address, options),
+  );
+  await ask('Buy');
+  await user.click(within(await card()).getByRole('button', {name: 'Confirm'}));
+  await user.click(await screen.findByRole('button', {name: 'Try again'}));
+  expect(await screen.findByRole('heading', {name: 'My profile'})).toBeVisible();
+  expect(within(log).getByText(/may or may not have been made/)).toBeVisible();
+  expect(await card()).toHaveTextContent('FLAT.MC');
 });
 
 test('a change can not be stopped while it is being sent', async () => {
