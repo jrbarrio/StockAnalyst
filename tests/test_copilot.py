@@ -11,7 +11,7 @@ import pytest
 from stockanalyst.adapters.openrouter import LARGEST_ANSWER, OpenRouter
 from stockanalyst.application.copilot import CopilotService
 from stockanalyst.domain.chat import Message, Reply, Tool, ToolCall
-from stockanalyst.domain.errors import CopilotLimitReached, CopilotNotConfigured, CopilotUnavailable
+from stockanalyst.domain.errors import CopilotLimitReached, CopilotNotConfigured, CopilotRejected, CopilotUnavailable
 from tests.fakes import FakeChatModel
 
 KEY = 'the-secret-key'
@@ -136,7 +136,7 @@ def spent(source, **extra):
         (answering(429, limit(metadata={'headers': {'X-RateLimit-Reset': RESET}})), CopilotLimitReached),
         (answering(200, limit(metadata={'headers': {'X-RateLimit-Reset': RESET}})), CopilotLimitReached),
         (answering(403, spent('openrouter_key_limit')), CopilotLimitReached),
-        (answering(403, {'error': {'code': 403, 'message': KEY}}), CopilotUnavailable),
+        (answering(403, {'error': {'code': 403, 'message': KEY}}), CopilotRejected),
         (answering(402, spent('openrouter_in_flight_budget')), CopilotUnavailable),
         (answering(429, limit()), CopilotUnavailable),
         (answering(429, limit(metadata={'headers': 'none'})), CopilotUnavailable),
@@ -199,6 +199,33 @@ def test_a_capacity_limit_says_how_long_to_wait_if_openrouter_does(wait, known):
     assert (until is not None) == known
     if until:
         assert before <= until - timedelta(seconds=60) <= datetime.now(UTC)
+
+
+def typed(code, error_type):
+    return {'error': {'code': code, 'message': KEY, 'metadata': {'error_type': error_type}}}
+
+
+OVER_CAPACITY = limit(metadata={'limit_source': 'openrouter_guardrail_rate_limit'})
+
+
+@pytest.mark.parametrize(
+    'model, reason',
+    [
+        (answering(400, typed(400, 'context_length_exceeded')), 'too_long'),
+        (answering(200, typed(400, 'context_length_exceeded')), 'too_long'),
+        (answering(413, text='<html>Too large</html>'), 'too_long'),
+        (answering(429, OVER_CAPACITY, {'X-Should-Retry': 'false'}), 'too_long'),
+        (answering(400, {'error': {'code': 400, 'message': KEY}}), 'model'),
+        (answering(404, typed(404, 'not_found')), 'model'),
+        (answering(403, typed(403, 'content_policy_violation')), 'refused'),
+    ],
+)
+def test_a_request_that_would_fail_again_says_why(model, reason, caplog):
+    with pytest.raises(CopilotRejected) as raised:
+        model.reply([QUESTION], [TOOL])
+    assert raised.value.reason == reason
+    assert ('OPENROUTER_MODEL' in caplog.text) == (reason == 'model')
+    assert KEY not in caplog.text
 
 
 def test_a_model_that_cannot_be_reached():

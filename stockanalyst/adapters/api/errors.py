@@ -13,6 +13,7 @@ from stockanalyst.adapters.api.schemas import Error
 from stockanalyst.domain.errors import (
     CopilotLimitReached,
     CopilotNotConfigured,
+    CopilotRejected,
     CopilotUnavailable,
     ExchangeRateNotLoaded,
     InvalidInput,
@@ -126,6 +127,18 @@ async def copilot_limit(request, error):
     return error_response(429, 'copilot_limit', f'{message} {advice}')
 
 
+REJECTIONS = {
+    'too_long': 'This is too long for the AI model or for the limits of its key. Ask for something simpler, or in parts.',
+    'model': "The AI model can't be used. Check `OPENROUTER_MODEL` in `.env`: the model has to exist and support tools. "
+    'Then restart the app.',
+    'refused': 'The AI model, or OpenRouter, refused this question. Ask it in another way.',
+}
+
+
+async def copilot_rejected(request, error):
+    return error_response(422, 'copilot_rejected', REJECTIONS[error.reason])
+
+
 async def copilot_unavailable(request, error):
     return error_response(
         502, 'copilot_unavailable', 'The AI models are busy or gave no useful answer. Try again in a moment.'
@@ -155,6 +168,7 @@ HANDLERS: dict[int | type[Exception], Callable[[Request, Any], Coroutine[Any, An
     StorageUnavailable: storage_unavailable,
     CopilotNotConfigured: copilot_not_configured,
     CopilotLimitReached: copilot_limit,
+    CopilotRejected: copilot_rejected,
     CopilotUnavailable: copilot_unavailable,
     HTTPException: http_error,
 }

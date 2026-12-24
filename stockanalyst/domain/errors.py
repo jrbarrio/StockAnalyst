@@ -1,3 +1,6 @@
+from typing import Literal
+
+
 class InvalidInput(ValueError):
     """What the customer entered can't be accepted. The message is written for them."""
 
@@ -51,6 +54,14 @@ class CopilotLimitReached(Exception):
         super().__init__(f'{"spending " if spent else ""}limit reached until {until or "an unknown time"}')
         self.until = until  # an aware datetime, or None if not known
         self.spent = spent  # its credit or budget, rather than its requests
+
+
+class CopilotRejected(Exception):
+    """The language model will never answer this request: repeating it fails again."""
+
+    def __init__(self, reason: Literal['too_long', 'model', 'refused']):
+        super().__init__(f'request rejected: {reason}')
+        self.reason = reason
 
 
 class CopilotUnavailable(Exception):

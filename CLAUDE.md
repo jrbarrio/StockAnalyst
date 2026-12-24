@@ -1,6 +1,8 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository. The rules for every agent are in AGENTS.md:
+
+@AGENTS.md
 
 StockAnalyst is a web app, a React client over a FastAPI API, where investors sign in with Google, follow tickers, record purchases and sales, and see portfolio value, dividends and screening alerts. A Copilot answers questions about them, through OpenRouter. Market data comes from Yahoo Finance and is stored in Postgres.
 

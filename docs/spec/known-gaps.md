@@ -23,7 +23,7 @@ Where the implementation is limited, or differs from what the app says. Found by
 | Id | Gap | Effect |
 |---|---|---|
 | GAP-07 | Any Google account can sign in, unless the OAuth client itself restricts it. | If the app is reachable by others, they can register and trigger downloads. They can't see other customers' data. |
-| GAP-12 | Every customer uses the same key of the Copilot, and nothing limits how much each one asks. | Any of them can use up its requests for the day, and the others can't use the Copilot until the next. |
+| GAP-13 | Every customer uses the same key of the Copilot, and nothing limits how much each one asks, nor how many answers are awaited at once. | Any of them can use up its requests for the day, and the others can't use the Copilot until the next. Each answer also holds one of the server's 40 threads for up to 60 seconds, even after Stop, so many at once delay every page. |
 | GAP-08 | The default database password is written in the code. | Any user or program on the same machine can read, change or delete all the data. Other machines can't connect. |
 
 ## Not covered

@@ -10,7 +10,7 @@ import httpx2
 from pydantic import BaseModel, Field, ValidationError
 
 from stockanalyst.domain.chat import Reply, ToolCall
-from stockanalyst.domain.errors import CopilotLimitReached, CopilotNotConfigured, CopilotUnavailable
+from stockanalyst.domain.errors import CopilotLimitReached, CopilotNotConfigured, CopilotRejected, CopilotUnavailable
 
 log = logging.getLogger(__name__)
 
@@ -20,6 +20,7 @@ LARGEST_ANSWER = 1_000_000  # bytes
 IN_FLIGHT = 'openrouter_in_flight_budget'  # what the requests being answered may cost: it passes in a moment
 SPENT = ('openrouter_key_limit', 'openrouter_workspace_budget', 'openrouter_guardrail_budget')
 CAPACITY = 'openrouter_guardrail_rate_limit'  # a limit of requests set by the owner of the key
+TOO_LONG = ('context_length_exceeded', 'token_limit_exceeded', 'string_too_long', 'payload_too_large')
 RESET = 'x-ratelimit-reset'  # when a limit of the key ends; a provider that is busy doesn't send it
 
 
@@ -143,11 +144,19 @@ def failure(code, headers, metadata):
     code = str(code)
     if code == '401':
         return CopilotNotConfigured('key rejected')
+    should_retry = str(headers.get('x-should-retry')).lower()
+    if code == '413' or metadata.get('error_type') in TOO_LONG or (code == '429' and should_retry == 'false'):
+        return CopilotRejected('too_long')
+    if code in ('400', '404', '422'):  # such as a model that doesn't exist or can't use tools
+        log.error('OpenRouter rejects the requests for this model: check OPENROUTER_MODEL')
+        return CopilotRejected('model')
     source = metadata.get('limit_source')
     if code == '402' and source != IN_FLIGHT:  # no credit left, which stops the free models too
         return CopilotLimitReached(spent=True)
-    if code == '403' and source in SPENT:  # other 403 are refusals of a request
+    if code == '403' and source in SPENT:
         return CopilotLimitReached(instant(metadata.get('resets_at')), spent=True)
+    if code == '403':
+        return CopilotRejected('refused')
     reset = headers.get(RESET) or reset_in(metadata)
     if code == '429' and reset is not None:
         return CopilotLimitReached(moment(reset))

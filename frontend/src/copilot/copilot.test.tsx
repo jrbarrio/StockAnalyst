@@ -151,6 +151,17 @@ test.each([
   expect(used().filter(request => request.includes('/api/portfolio'))).toHaveLength(1);
 });
 
+test('a request that would be rejected again has no Try again, and another question can be asked', async () => {
+  const rejected = new Failure(422, {code: 'copilot_rejected', message: 'This is too long.'});
+  const {ask, asked, log} = await openCopilot([step({tool: 'get_alerts'}), rejected, answer('Here it is.')]);
+  await ask('Everything');
+  expect(await within(log).findByRole('alert')).toHaveTextContent('This is too long.');
+  expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
+  await ask('Something simpler');
+  await within(log).findByText('Here it is.');
+  expect(asked()[2]!.messages).toHaveLength(1);
+});
+
 test('an outage while looking something up stops the page and the conversation', async () => {
   const outage = new Failure(503, {code: 'storage_unavailable', message: 'Could not connect to the database.'});
   const {ask, asked, log} = await openCopilot([step({tool: 'get_alerts'})], {'GET /api/alerts': outage});

@@ -8,7 +8,7 @@ import pytest
 from stockanalyst.adapters.api.copilot import LONGEST_CONVERSATION, LONGEST_QUESTION, LONGEST_RESULT
 from stockanalyst.adapters.api.copilot_tools import USES, checked, described
 from stockanalyst.domain.chat import Reply, ToolCall
-from stockanalyst.domain.errors import CopilotLimitReached, CopilotNotConfigured, CopilotUnavailable
+from stockanalyst.domain.errors import CopilotLimitReached, CopilotNotConfigured, CopilotRejected, CopilotUnavailable
 from tests.test_api import LUIS, app, browser, code, services, settings, sign_in
 
 __all__ = ['app', 'services', 'settings', 'sign_in']  # fixtures
@@ -113,6 +113,9 @@ def test_the_longest_texts_are_accepted(sign_in):
         (CopilotLimitReached(), (429, 'copilot_limit'), 'Try again later'),
         (CopilotLimitReached(datetime(2026, 12, 25, tzinfo=UTC)), (429, 'copilot_limit'), '00:01 UTC on 25 Dec 2026'),
         (CopilotLimitReached(spent=True), (429, 'copilot_limit'), 'Add credit or raise the limit'),
+        (CopilotRejected('too_long'), (422, 'copilot_rejected'), 'simpler'),
+        (CopilotRejected('model'), (422, 'copilot_rejected'), 'OPENROUTER_MODEL'),
+        (CopilotRejected('refused'), (422, 'copilot_rejected'), 'another way'),
         (CopilotUnavailable('SECRET'), (502, 'copilot_unavailable'), 'busy'),
         (RuntimeError('SECRET'), (500, 'internal'), 'Something went wrong'),
     ],

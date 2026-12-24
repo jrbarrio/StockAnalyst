@@ -24,6 +24,7 @@ class Error(Model):
         'invalid_input',
         'copilot_not_configured',
         'copilot_limit',
+        'copilot_rejected',
         'copilot_unavailable',
         'storage_unavailable',
         'internal',

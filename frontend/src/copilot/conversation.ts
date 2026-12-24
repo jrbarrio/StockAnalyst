@@ -101,7 +101,8 @@ export class Conversation {
     } catch (error) {
       if (signal.aborted) return;
       const text = error instanceof ApiError ? error.message : 'Something went wrong.';
-      this.end({kind: 'problem', text}, this.asking);
+      const rejected = error instanceof ApiError && error.code === 'copilot_rejected'; // it would be again
+      this.end({kind: 'problem', text}, this.asking && !rejected);
     }
   }
 

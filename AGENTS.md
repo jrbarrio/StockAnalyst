@@ -6,4 +6,11 @@ After a change, run `npm run check` from the project root and fix what it finds.
 secrets, unit tests with their coverage and the end-to-end tests. `npm run check:quick` leaves out the end-to-end tests,
 and `npm run format` fixes the formatting. Don't weaken a rule or add an exception to one without asking first.
 
+When code calls an outside service, list the errors in its current documentation before writing it, with what solves each
+one: waiting, paying, changing the request or correcting a setting. The message says that, and Try again is offered only
+if repeating the same request can work. An error that only the owner can solve says so in the log.
+
+For anything that takes time or can fail, test past the error: press the button that it offers, and check what is left on
+the page. Test also an answer that arrives after Stop, and a change made elsewhere on the page meanwhile.
+
 At Deploy, after the review fixes and before the merge, follow `docs/IMPROVE.md`.

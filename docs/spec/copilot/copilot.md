@@ -78,7 +78,10 @@ confirm it, with the same requests as the pages.
   that, or the length of the conversation, isn't enough, the Copilot asks for something simpler.
 - **COP-09** If there is no key, or OpenRouter rejects it, the Copilot says how to configure it. If a limit of the key is
   reached, it says whether it is of requests or of spending, and when to try again if OpenRouter does; without a date, a
-  spending limit asks for more credit or a higher limit. If the models are busy, take more than 60 seconds or
+  spending limit asks for more credit or a higher limit. If the request is too long for the model or the key, it asks for
+  something simpler; if OpenRouter rejects the model, it says to check `OPENROUTER_MODEL`, and so does the log; and if the
+  question is refused, it asks to put it in another way. These three have no Try again, as the same request would fail
+  again. If the models are busy, take more than 60 seconds or
   give an answer that is empty or makes no sense, it says so. These messages never quote OpenRouter or the key, and
   the page goes on working. Try again repeats only the last request to the model, not the tools already used or
   the changes made.
