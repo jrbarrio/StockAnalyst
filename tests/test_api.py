@@ -84,7 +84,7 @@ def code(response):
 def test_the_session_says_who_is_signed_in(app, sign_in):
     assert browser(app).get('/api/session').json() == {'sign_in_configured': True, 'customer': None}
     assert sign_in().get('/api/session').json()['customer'] == {
-        'display_name': 'Ana', 'name': 'Ana', 'email': 'ana@example.com', 'created_at': '2026-09-27T12:00:00Z',
+        'id': 1, 'display_name': 'Ana', 'name': 'Ana', 'email': 'ana@example.com', 'created_at': '2026-09-27T12:00:00Z',
         'last_login_at': '2026-09-27T12:00:00Z'}
 
 
@@ -112,6 +112,19 @@ def test_a_customer_that_no_longer_exists_has_to_sign_in_again(services, sign_in
     services.customers.repository.customers.clear()
     assert client.get('/api/session').json()['customer'] is None
     assert code(client.get('/api/openapi.json')) == (401, 'not_signed_in')
+
+
+def test_a_page_of_another_customer_is_refused(app, services, sign_in):
+    client = sign_in(ANA)
+    page = {'X-Customer': str(client.get('/api/session').json()['customer']['id'])}
+    assert client.get('/api/transactions', headers=page).status_code == 200
+
+    app.state.google = Google(LUIS)  # signs in from another tab
+    client.get('/oauth2callback')
+    for path in ('/api/transactions', '/api/session'):
+        assert code(client.get(path, headers=page)) == (409, 'customer_changed')
+    assert code(client.post('/api/watchlist', json={'symbol': 'TEF.MC'}, headers=page)) == (409, 'customer_changed')
+    assert client.get('/api/watchlist').json() == []
 
 
 def test_logging_out_ends_the_session(sign_in):

@@ -84,6 +84,7 @@ Every error has a `code` and a message that is safe to show:
 | `ticker_not_found` | 404 | `TickerNotFound` and `TickerNotLoaded` |
 | `oversold` | 409 | `OversoldError` |
 | `transactions_changed` | 409 | `TransactionsChanged`: a ticker to remove has other transactions than those the customer was told |
+| `customer_changed` | 409 | A page of a customer other than the one signed in now, in another tab |
 | `exchange_rate_not_loaded` | 409 | `ExchangeRateNotLoaded` |
 | `invalid_input` | 422 | A new `InvalidInput(ValueError)`, for the messages `CustomerService` writes for customers, and FastAPI's validation |
 | `storage_unavailable` | 503 | `StorageUnavailable`. The client shows one message for the whole page |

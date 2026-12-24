@@ -26,7 +26,8 @@ Transactions are the only source of a customer's holdings. Shares, cost, gains a
 - **TX-06** A ticker that isn't followed yet is added first, and downloaded if needed.
 - **TX-07** Fees and taxes aren't recorded.
 - **TX-15** Record is disabled while a transaction is being sent, so a double click records it once, and a rejected
-  one stays in the form to be corrected.
+  one stays in the form to be corrected. So does one that couldn't be sent, or whose answer didn't arrive, once the page is
+  back after an outage; the history says whether it was recorded.
 - **TX-08** On the same day, splits apply first, then purchases, then sales.
 
 ## Correcting

@@ -9,6 +9,24 @@
       "get": {
         "summary": "Session",
         "operationId": "session",
+        "parameters": [
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -21,14 +39,14 @@
             }
           },
           "default": {
-            "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
               }
-            }
+            },
+            "description": "Default Response"
           }
         }
       }
@@ -58,6 +76,22 @@
               "type": "string",
               "default": "1y",
               "title": "Period"
+            }
+          },
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
             }
           }
         ],
@@ -98,45 +132,81 @@
         "summary": "Transactions",
         "description": "Oldest first, with the splits of the shares held.",
         "operationId": "transactions",
+        "parameters": [
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/Transaction"
                   },
-                  "type": "array",
                   "title": "Response Transactions"
                 }
               }
             }
           },
           "default": {
-            "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
               }
-            }
+            },
+            "description": "Default Response"
           }
         }
       },
       "post": {
         "summary": "Record",
         "operationId": "record",
+        "parameters": [
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/NewTransaction"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -150,14 +220,14 @@
             }
           },
           "default": {
-            "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
               }
-            }
+            },
+            "description": "Default Response"
           }
         }
       }
@@ -177,6 +247,22 @@
               "maximum": 9223372036854775807,
               "minimum": 1,
               "title": "Transaction Id"
+            }
+          },
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
             }
           }
         ],
@@ -202,6 +288,24 @@
         "summary": "Dividends",
         "description": "Null if there are no transactions.",
         "operationId": "dividends",
+        "parameters": [
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -222,14 +326,14 @@
             }
           },
           "default": {
-            "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
               }
-            }
+            },
+            "description": "Default Response"
           }
         }
       }
@@ -258,6 +362,22 @@
               "type": "string",
               "format": "date",
               "title": "Ex Date"
+            }
+          },
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
             }
           }
         ],
@@ -307,6 +427,22 @@
               "default": "month",
               "title": "Group By"
             }
+          },
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
           }
         ],
         "responses": {
@@ -346,30 +482,48 @@
         "summary": "Watchlist",
         "description": "In alphabetical order.",
         "operationId": "watchlist",
+        "parameters": [
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/FollowedTicker"
                   },
-                  "type": "array",
                   "title": "Response Watchlist"
                 }
               }
             }
           },
           "default": {
-            "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
               }
-            }
+            },
+            "description": "Default Response"
           }
         }
       },
@@ -377,15 +531,33 @@
         "summary": "Follow",
         "description": "Downloads the ticker if it isn't stored.",
         "operationId": "follow",
+        "parameters": [
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/NewTicker"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -399,14 +571,14 @@
             }
           },
           "default": {
-            "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
               }
-            }
+            },
+            "description": "Default Response"
           }
         }
       }
@@ -435,6 +607,22 @@
             "schema": {
               "type": "integer",
               "title": "Transactions"
+            }
+          },
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
             }
           }
         ],
@@ -467,6 +655,22 @@
             "schema": {
               "type": "string",
               "title": "Symbol"
+            }
+          },
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
             }
           }
         ],
@@ -529,6 +733,22 @@
               "default": "1y",
               "title": "Period"
             }
+          },
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
           }
         ],
         "responses": {
@@ -576,6 +796,22 @@
             "schema": {
               "type": "string",
               "title": "Symbol"
+            }
+          },
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
             }
           }
         ],
@@ -646,6 +882,22 @@
               "default": "1y",
               "title": "Period"
             }
+          },
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
           }
         ],
         "responses": {
@@ -701,6 +953,22 @@
               "type": "string",
               "title": "Symbol"
             }
+          },
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
           }
         ],
         "responses": {
@@ -739,6 +1007,22 @@
             "schema": {
               "type": "string",
               "title": "Symbol"
+            }
+          },
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
             }
           }
         ],
@@ -779,6 +1063,22 @@
               "type": "string",
               "title": "Symbol"
             }
+          },
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
           }
         ],
         "responses": {
@@ -817,6 +1117,22 @@
             "schema": {
               "type": "string",
               "title": "Symbol"
+            }
+          },
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
             }
           }
         ],
@@ -857,6 +1173,22 @@
               "type": "string",
               "title": "Symbol"
             }
+          },
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
           }
         ],
         "responses": {
@@ -892,6 +1224,24 @@
         "summary": "Alerts",
         "description": "Best matches first.",
         "operationId": "alerts",
+        "parameters": [
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -904,14 +1254,14 @@
             }
           },
           "default": {
-            "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 }
               }
-            }
+            },
+            "description": "Default Response"
           }
         }
       }
@@ -921,6 +1271,10 @@
     "schemas": {
       "Account": {
         "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
           "display_name": {
             "type": "string",
             "title": "Display Name"
@@ -967,6 +1321,7 @@
         },
         "type": "object",
         "required": [
+          "id",
           "display_name",
           "name",
           "email",
@@ -1418,6 +1773,7 @@
             "type": "string",
             "enum": [
               "not_signed_in",
+              "customer_changed",
               "forbidden_origin",
               "not_found",
               "ticker_not_found",

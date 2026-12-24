@@ -15,6 +15,10 @@ class NotSignedIn(Exception):
     """There is no session, or its customer no longer exists."""
 
 
+class CustomerChanged(Exception):
+    """The page that asks belongs to a customer other than the one signed in now."""
+
+
 class CannotDelete(Exception):
     """A transaction that a later sale needs."""
 
@@ -30,6 +34,11 @@ def sentence(error):
 
 def not_signed_in(request, error):
     return error_response(401, 'not_signed_in', 'Sign in to continue.')
+
+
+def customer_changed(request, error):
+    return error_response(409, 'customer_changed', 'Another account has signed in to StockAnalyst in this browser. '
+                          'Nothing was done; reload the page to continue with that account.')
 
 
 def ticker_not_found(request, error):
@@ -84,6 +93,7 @@ def internal_error():
 
 HANDLERS = {
     NotSignedIn: not_signed_in,
+    CustomerChanged: customer_changed,
     TickerNotFound: ticker_not_found,
     TickerNotLoaded: ticker_not_loaded,
     OversoldError: oversold,

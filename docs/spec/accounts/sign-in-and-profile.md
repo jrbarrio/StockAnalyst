@@ -13,10 +13,14 @@
   account; it also says when the sign-in didn't finish, whatever the reason.
 - **ACC-07** The customer is registered, or their data updated, when signing in. Each request looks the customer up;
   if they no longer exist, they have to sign in again.
-- **ACC-08** The sidebar shows "Signed in as" the customer's name (or email, if there is no name) and a Log out button.
+- **ACC-08** The sidebar shows "Signed in as" the customer's name (or email, if there is no name) and a Log out button. If logging out fails,
+  the page says so.
 - **ACC-12** The session is a cookie that holds only the provider and the subject. It is signed, scripts can't read
   it, other sites can't send it with changes, and it lasts 30 days from the sign-in. Logging out deletes it from
   the browser; there is no list of sessions, so a copy of the cookie would still work. Changing the cookie secret ends all.
+- **ACC-13** The tabs of a browser share the session. If another account signs in from another tab, a page of the previous
+  customer shows and changes nothing more: its next request is refused, and a message says that the account has changed,
+  with a button to reload the page. The client says whose page it is in the header `X-Customer`.
 
 The app itself has no list of allowed users: see [GAP-07](../known-gaps.md).
 

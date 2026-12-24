@@ -73,7 +73,7 @@ React client ─► HTTP API ─┐                                  ┌─ Post
   describes itself in `/api/openapi.json`, for those signed in; the client's types are generated from that description,
   and the tests fail if they are out of date.
 - **ARC-12** An error is a status, a `code` and a `message` for the customer: `not_signed_in` (401), `forbidden_origin`
-  (403), `not_found` and `ticker_not_found` (404), `oversold`, `transactions_changed` and
+  (403), `not_found` and `ticker_not_found` (404), `oversold`, `transactions_changed`, `customer_changed` and
   `exchange_rate_not_loaded` (409), `invalid_input` (422),
   `storage_unavailable` (503) and `internal` (500), whose details are only in the log.
 - **ARC-13** The API answers only at its own address (`APP_URL`), and accepts changes only from its own pages, as the

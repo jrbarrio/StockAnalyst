@@ -1,7 +1,10 @@
 """How the client handles addresses, failures, repeated clicks and text it doesn't expect, across docs/spec."""
+from uuid import uuid4
+
 import pytest
 from playwright.sync_api import expect
 
+from tests.ui.app_page import AppPage
 from tests.ui.market import TODAY
 
 
@@ -163,3 +166,54 @@ def test_the_address_keeps_the_selected_alert(sign_in):
     expect(app.page).to_have_url(f'{app.url}/alerts?symbol={symbol}')
     app.page.reload()
     expect(app.main.locator('.ticker[aria-pressed="true"]')).to_have_text(symbol)
+
+
+@pytest.mark.spec('ACC-13')
+def test_a_page_of_the_previous_customer_changes_nothing(sign_in, context, in_memory_app, identity_provider):
+    old = sign_in('investor')
+    old.open_tab('Transactions')
+    old.panel.get_by_label('Ticker', exact=True).fill('FLAT.MC')
+    old.panel.get_by_label('Shares', exact=True).fill('5')
+    context.clear_cookies()
+    identity_provider.user = {'sub': f'newcomer:{uuid4().hex}', 'email': 'new@example.com', 'name': 'Newcomer Example'}
+    new = AppPage(context.new_page(), in_memory_app.url, old.screenshots)
+    new.open()
+    new.page.get_by_role('button', name='Sign in with Google').click()
+    expect(new.sidebar).to_contain_text('Signed in as Newcomer Example')
+
+    old.panel.get_by_role('button', name='Record', exact=True).click()
+    expect(old.alert).to_contain_text('Another account has signed in')
+    new.open_tab('Transactions')
+    expect(new.panel).to_contain_text('No transactions yet')
+    old.main.get_by_role('button', name='Reload').click()
+    expect(old.sidebar).to_contain_text('Signed in as Newcomer Example')
+    expect(old.panel).to_contain_text('Your portfolio is empty')
+
+
+@pytest.mark.spec('ACC-08')
+def test_a_log_out_that_fails_says_so(sign_in):
+    app = sign_in('investor')
+    app.page.route('**/logout', lambda route: route.abort())
+    app.sidebar.get_by_role('button', name='Log out').click()
+    expect(app.alert).to_contain_text('The app does not answer')
+    app.page.unroute('**/logout')
+    app.main.get_by_role('button', name='Try again').click()
+    app.sidebar.get_by_role('button', name='Log out').click()
+    expect(app.main.get_by_role('button', name='Sign in with Google')).to_be_visible()
+
+
+@pytest.mark.spec('TX-15')
+def test_a_transaction_that_could_not_be_sent_stays_in_the_form(sign_in):
+    app = sign_in('newcomer')
+    app.open_tab('Transactions')
+    app.page.route('**/api/transactions', lambda route: route.abort())
+    app.panel.get_by_label('Ticker', exact=True).fill('FLAT.MC')
+    app.panel.get_by_label('Shares', exact=True).fill('5')
+    app.panel.get_by_role('button', name='Record', exact=True).click()
+    expect(app.alert).to_contain_text('The app does not answer')
+    app.page.unroute('**/api/transactions')
+    app.main.get_by_role('button', name='Try again').click()
+    expect(app.panel.get_by_label('Shares', exact=True)).to_have_value('5')
+    app.panel.get_by_role('button', name='Record', exact=True).click()
+    expect(app.panel).to_contain_text('Transaction history (1)')
+    expect(app.panel.get_by_label('Shares', exact=True)).to_have_value('')

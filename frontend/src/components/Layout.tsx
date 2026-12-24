@@ -1,7 +1,9 @@
+import {useMutation} from '@tanstack/react-query';
 import {createContext, type ReactNode, useContext, useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {NavLink, useLocation} from 'react-router';
-import {logOut, type Schemas} from '../api/client';
+import {type ApiError, logOut, type Schemas} from '../api/client';
+import {setOutage} from '../api/outage';
 import {Icon, type IconName} from './Icon';
 
 const SidebarSlot = createContext<HTMLElement | null>(null);
@@ -67,9 +69,10 @@ function Navigation() {
 }
 
 function LogOutButton() {
-  async function leave() {
-    await logOut();
-    window.location.assign('/');  // a new page, so that nothing of this customer stays in memory
-  }
-  return <button type="button" className="button" onClick={leave}>Log out</button>;
+  const leave = useMutation({
+    mutationFn: logOut,
+    onSuccess: () => window.location.assign('/'),  // a new page, so that nothing of this customer stays in memory
+    onError: (error: ApiError) => setOutage(error),
+  });
+  return <button type="button" className="button" disabled={leave.isPending} onClick={() => leave.mutate()}>Log out</button>;
 }

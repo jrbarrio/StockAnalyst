@@ -1,11 +1,12 @@
-/** The message that replaces the whole page while the database, or the app itself, can't be reached. */
+/** The error that replaces the whole page, such as a database that can't be reached. */
 import {useSyncExternalStore} from 'react';
+import type {ApiError} from './client';
 
-let message: string | null = null;
+let outage: ApiError | null = null;
 const listeners = new Set<() => void>();
 
-export function setOutage(value: string | null) {
-  message = value;
+export function setOutage(error: ApiError | null) {
+  outage = error;
   listeners.forEach(notify => notify());
 }
 
@@ -15,5 +16,5 @@ function subscribe(listener: () => void) {
 }
 
 export function useOutage() {
-  return useSyncExternalStore(subscribe, () => message);
+  return useSyncExternalStore(subscribe, () => outage);
 }

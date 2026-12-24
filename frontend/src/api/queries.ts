@@ -1,7 +1,7 @@
 /** What the pages ask for, and for how long each answer is good. */
 import {MutationCache, QueryCache, QueryClient, queryOptions, useMutation} from '@tanstack/react-query';
 import type {PERIODS, PeriodLabel} from '../components/periods';
-import {ApiError, request, type Schemas} from './client';
+import {ApiError, request, type Schemas, setShownCustomer, stopsThePage} from './client';
 import {setOutage} from './outage';
 
 const MINUTE = 60 * 1000;
@@ -16,13 +16,19 @@ export const queryClient = new QueryClient({
 /** Errors that concern the whole page, whatever part of it asked. */
 function noticeError(error: Error) {
   if (!(error instanceof ApiError)) return;
-  if (error.code === 'storage_unavailable' || error.code === 'unreachable') setOutage(error.message);
+  if (stopsThePage(error)) setOutage(error);
   if (error.code === 'not_signed_in') void queryClient.invalidateQueries({queryKey: sessionQuery.queryKey});
 }
 
 export const sessionQuery = queryOptions({
-  queryKey: ['session'], queryFn: () => request('get', '/api/session', {}), staleTime: Infinity,
+  queryKey: ['session'], queryFn: loadSession, staleTime: Infinity,
 });
+
+async function loadSession() {
+  const session = await request('get', '/api/session', {});
+  if (session.customer) setShownCustomer(session.customer.id);
+  return session;
+}
 
 export const alertsQuery = queryOptions({queryKey: ['alerts'], queryFn: () => request('get', '/api/alerts', {})});
 

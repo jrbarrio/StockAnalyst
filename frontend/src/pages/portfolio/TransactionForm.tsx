@@ -1,5 +1,5 @@
 import {type FormEvent, useState} from 'react';
-import {request, type Schemas} from '../../api/client';
+import {ApiError, request, type Schemas, stopsThePage} from '../../api/client';
 import {useChange} from '../../api/queries';
 import {Field} from '../../components/Field';
 import {Message} from '../../components/Message';
@@ -14,8 +14,11 @@ function emptyForm() {
   return {symbol: '', type: 'buy' as Type, date: localDate(new Date()), shares: '', price: ''};
 }
 
+/** What couldn't be sent, for when the page comes back: an outage replaces all of it. */
+let unsent: ReturnType<typeof emptyForm> | null = null;
+
 export function TransactionForm() {
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(() => unsent ?? emptyForm());
   const [problem, setProblem] = useState<string | null>(null);
   const record = useChange((body: Schemas['NewTransaction']) => request('post', '/api/transactions', {body}));
   const change = (name: keyof typeof form) => ({
@@ -33,9 +36,13 @@ export function TransactionForm() {
       : !symbol ? 'Enter a ticker.' : !form.date ? 'Enter the date.' : null;
     setProblem(rejected);
     if (rejected) return;
-    const recorded = await record.mutateAsync({...form, symbol, shares: amount(form.shares), price: amount(form.price)})
-      .catch(() => null);  // shown below; the form stays as it is, to correct it
-    if (recorded) setForm(emptyForm());
+    unsent = null;
+    try {
+      await record.mutateAsync({...form, symbol, shares: amount(form.shares), price: amount(form.price)});
+      setForm(emptyForm());
+    } catch (error) {  // shown below; the form stays as it is, to correct it
+      if (error instanceof ApiError && stopsThePage(error)) unsent = form;
+    }
   }
 
   const error = problem ?? record.error?.message;

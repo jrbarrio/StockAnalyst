@@ -11,7 +11,7 @@ class Model(BaseModel):
 
 
 class Error(Model):
-    code: Literal['not_signed_in', 'forbidden_origin', 'not_found', 'ticker_not_found', 'oversold',
+    code: Literal['not_signed_in', 'customer_changed', 'forbidden_origin', 'not_found', 'ticker_not_found', 'oversold',
                   'transactions_changed', 'exchange_rate_not_loaded', 'invalid_input', 'storage_unavailable', 'internal']
     message: str
 
@@ -21,6 +21,7 @@ class Error(Model):
 # ---------------------------------------------------------------------------
 
 class Account(Model):
+    id: int  # to send in X-Customer
     display_name: str
     name: str | None
     email: str

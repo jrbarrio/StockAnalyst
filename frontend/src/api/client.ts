@@ -19,6 +19,18 @@ export class ApiError extends Error {
   }
 }
 
+/** Whether the error leaves nothing to show on the page, whatever part of it asked. */
+export function stopsThePage({code}: ApiError) {
+  return ['storage_unavailable', 'unreachable', 'customer_changed'].includes(code);
+}
+
+let shownCustomer: number | undefined;
+
+/** Every request says whose page this is: another tab may have changed who is signed in. */
+export function setShownCustomer(id: number) {
+  shownCustomer = id;
+}
+
 export async function request<M extends Method, P extends PathsWith<M>>(
   method: M, path: P, options: Options<paths[P][M]>,
 ): Promise<Result<paths[P][M]>> {
@@ -26,20 +38,27 @@ export async function request<M extends Method, P extends PathsWith<M>>(
     {path?: Record<string, string>; query?: Record<string, unknown>; body?: unknown};
   const address = (path as string).replace(/{(\w+)}/g, (_, name) => encodeURIComponent(names[name]!));
   const response = await send(method, address + search(query), body);
+  return contentOf(response);
+}
+
+export async function logOut() {
+  await contentOf(await send('post', '/logout'));
+}
+
+async function contentOf(response: Response) {
   const content = response.status === 204 ? undefined : await response.json().catch(() => null);
   if (!response.ok) throw new ApiError(content?.code ?? 'internal', content?.message ?? 'Something went wrong.');
   return content;
 }
 
-export async function logOut() {
-  await send('post', '/logout');
-}
-
 async function send(method: Method, address: string, body?: unknown) {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (shownCustomer !== undefined) headers['X-Customer'] = String(shownCustomer);
   try {
     return await fetch(address, {
       method: method.toUpperCase(),
-      headers: body === undefined ? {} : {'Content-Type': 'application/json'},
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {

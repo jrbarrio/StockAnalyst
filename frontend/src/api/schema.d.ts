@@ -371,6 +371,8 @@ export interface components {
     schemas: {
         /** Account */
         Account: {
+            /** Id */
+            id: number;
             /** Display Name */
             display_name: string;
             /** Name */
@@ -523,7 +525,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "not_signed_in" | "forbidden_origin" | "not_found" | "ticker_not_found" | "oversold" | "transactions_changed" | "exchange_rate_not_loaded" | "invalid_input" | "storage_unavailable" | "internal";
+            code: "not_signed_in" | "customer_changed" | "forbidden_origin" | "not_found" | "ticker_not_found" | "oversold" | "transactions_changed" | "exchange_rate_not_loaded" | "invalid_input" | "storage_unavailable" | "internal";
             /** Message */
             message: string;
         };
@@ -1285,7 +1287,9 @@ export interface operations {
     session: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1316,7 +1320,9 @@ export interface operations {
             query?: {
                 period?: "1mo" | "3mo" | "6mo" | "ytd" | "1y" | "2y" | "5y" | "10y" | "max";
             };
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1345,7 +1351,9 @@ export interface operations {
     transactions: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1374,7 +1382,9 @@ export interface operations {
     record: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1407,7 +1417,9 @@ export interface operations {
     delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path: {
                 transaction_id: number;
             };
@@ -1436,7 +1448,9 @@ export interface operations {
     dividends: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1465,7 +1479,9 @@ export interface operations {
     receive_as: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path: {
                 symbol: string;
                 ex_date: string;
@@ -1501,7 +1517,9 @@ export interface operations {
             query?: {
                 group_by?: "month" | "year";
             };
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1530,7 +1548,9 @@ export interface operations {
     watchlist: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1559,7 +1579,9 @@ export interface operations {
     follow: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1594,7 +1616,9 @@ export interface operations {
             query: {
                 transactions: number;
             };
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path: {
                 symbol: string;
             };
@@ -1623,7 +1647,9 @@ export interface operations {
     ticker: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path: {
                 symbol: string;
             };
@@ -1656,7 +1682,9 @@ export interface operations {
             query?: {
                 period?: "1mo" | "3mo" | "6mo" | "ytd" | "1y" | "2y" | "5y" | "10y" | "max";
             };
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path: {
                 symbol: string;
             };
@@ -1687,7 +1715,9 @@ export interface operations {
     technical: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path: {
                 symbol: string;
             };
@@ -1720,7 +1750,9 @@ export interface operations {
             query?: {
                 period?: "1mo" | "3mo" | "6mo" | "ytd" | "1y" | "2y" | "5y" | "10y" | "max";
             };
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path: {
                 symbol: string;
             };
@@ -1751,7 +1783,9 @@ export interface operations {
     financial_statement: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path: {
                 statement: components["schemas"]["Statement"];
                 frequency: components["schemas"]["Frequency"];
@@ -1784,7 +1818,9 @@ export interface operations {
     ticker_dividends: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path: {
                 symbol: string;
             };
@@ -1815,7 +1851,9 @@ export interface operations {
     analysts: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path: {
                 symbol: string;
             };
@@ -1846,7 +1884,9 @@ export interface operations {
     holders: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path: {
                 symbol: string;
             };
@@ -1877,7 +1917,9 @@ export interface operations {
     news: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path: {
                 symbol: string;
             };
@@ -1908,7 +1950,9 @@ export interface operations {
     alerts: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-customer"?: number | null;
+            };
             path?: never;
             cookie?: never;
         };
