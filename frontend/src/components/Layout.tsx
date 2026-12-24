@@ -1,0 +1,75 @@
+import {createContext, type ReactNode, useContext, useEffect, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
+import {NavLink, useLocation} from 'react-router';
+import {logOut, type Schemas} from '../api/client';
+import {Icon, type IconName} from './Icon';
+
+const SidebarSlot = createContext<HTMLElement | null>(null);
+
+/** What a page adds to the sidebar, below the navigation. */
+export function InSidebar({children}: {children: ReactNode}) {
+  const slot = useContext(SidebarSlot);
+  return slot && createPortal(children, slot);
+}
+
+export function Layout({customer, children}: {customer: Schemas['Account']; children: ReactNode}) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);  // only matters on a phone, where the menu covers the page
+  const location = useLocation();
+  const main = useRef<HTMLElement>(null);
+  useEffect(() => {
+    setMenuOpen(false);
+    main.current?.scrollTo(0, 0);
+  }, [location]);
+
+  return (
+    <SidebarSlot value={slot}>
+      <div className={menuOpen ? 'app menu-open' : 'app'}>
+        <aside>
+          <button type="button" className="close-button" aria-label="Close menu" onClick={() => setMenuOpen(false)}>
+            <Icon name="close" />
+          </button>
+          <Navigation />
+          <hr />
+          <div className="stack">
+            <p className="caption">Signed in as {customer.display_name}</p>
+            <div><LogOutButton /></div>
+          </div>
+          <div ref={setSlot} />
+        </aside>
+        <main ref={main}>
+          <button type="button" className="menu-button" aria-label="Open menu" aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}>
+            <Icon name="menu" />
+          </button>
+          {children}
+        </main>
+      </div>
+    </SidebarSlot>
+  );
+}
+
+function Navigation() {
+  const location = useLocation();
+  const lastTicker = useRef('');  // so that coming back to My tickers shows the same one
+  if (location.pathname === '/stock') lastTicker.current = location.search;
+  const pages: [string, string, IconName][] = [
+    ['/', 'My portfolio', 'portfolio'], [`/stock${lastTicker.current}`, 'My tickers', 'tickers'],
+    ['/alerts', 'Alerts', 'alerts'], ['/profile', 'My profile', 'profile'],
+  ];
+  return (
+    <nav className="navigation" aria-label="Pages">
+      {pages.map(([address, name, icon]) => (
+        <NavLink key={name} to={address} end><Icon name={icon} />{name}</NavLink>
+      ))}
+    </nav>
+  );
+}
+
+function LogOutButton() {
+  async function leave() {
+    await logOut();
+    window.location.assign('/');  // a new page, so that nothing of this customer stays in memory
+  }
+  return <button type="button" className="button" onClick={leave}>Log out</button>;
+}

@@ -127,19 +127,19 @@ Check: the same tests pass and the same 143 rules are checked.
 
 The smallest page, to prove the whole path.
 
-- [ ] `uv add fastapi uvicorn authlib`, which so far come only through Streamlit or not at all.
-- [ ] `adapters/api/`: session, errors, `GET /api/session`, and the client's files. Unknown addresses under `/api` answer
+- [x] `uv add fastapi uvicorn authlib`, which so far come only through Streamlit or not at all.
+- [x] `adapters/api/`: session, errors, `GET /api/session`, and the client's files. Unknown addresses under `/api` answer
       404; the four page addresses return the client.
-- [ ] `CustomerRepository.find()` in the port, Postgres and `tests/fakes.py`.
-- [ ] `frontend/` with exact versions in `package-lock.json`: theme, font, sidebar with navigation, the sign-in page with
+- [x] `CustomerRepository.find()` in the port, Postgres and `tests/fakes.py`.
+- [x] `frontend/` with exact versions in `package-lock.json`: theme, font, sidebar with navigation, the sign-in page with
       its three cases (ACC-03, GAP-12 and normal), My profile, and the message for an unavailable database.
-- [ ] `src/format.ts`, with tests that compare it with values formatted by Python: ties, negatives, zero, large amounts,
+- [x] `src/format.ts`, with tests that compare it with values formatted by Python: ties, negatives, zero, large amounts,
       fractions of shares and missing values.
-- [ ] `make app-react` builds the client if its files changed and starts the API on 8502. `make frontend-dev` starts Vite,
+- [x] `make app-react` builds the client if its files changed and starts the API on 8502. `make frontend-dev` starts Vite,
       which passes `/api` and the sign-in addresses to it. `make test` also runs the client's tests and type check.
-- [ ] `tests/test_architecture.py`: forbid `fastapi`, `starlette` and `uvicorn` in the core, and any adapter other than
+- [x] `tests/test_architecture.py`: forbid `fastapi`, `starlette` and `uvicorn` in the core, and any adapter other than
       the API's own in `adapters/api/`.
-- [ ] API tests: no session, a changed cookie, another `Origin`, another `Host`, a customer that no longer exists, and an
+- [x] API tests: no session, a changed cookie, another `Origin`, another `Host`, a customer that no longer exists, and an
       unexpected error that shows no detail.
 
 Check: the tests of accounts, outage and theme pass on React, and an existing customer signs in and sees the same
@@ -216,7 +216,7 @@ Check: from a clean clone, the documented setup leads to a working app. `grep -r
 
 With the step that changes it:
 
-- [ ] Step 3: `system/architecture.md`: **ARC-01**, **ARC-02**, **ARC-04**, **ARC-07**, **ARC-08**, and new rules for the
+- [x] Step 3: `system/architecture.md`: **ARC-01**, **ARC-02**, **ARC-04**, **ARC-07**, **ARC-08**, and new rules for the
       API, its errors and changes from other addresses. `accounts/sign-in-and-profile.md`: **ACC-03**, **ACC-06**,
       **ACC-07**, and a new rule for what the cookie holds. Remove GAP-12 in step 9, as Streamlit has it until then.
 - [ ] Step 5: **ARC-03**, and a new TKD rule for the ticker in the address.

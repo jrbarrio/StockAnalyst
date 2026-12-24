@@ -3,10 +3,13 @@ export BACKUP_DIR
 
 SYSTEMD_USER_DIR = $(HOME)/.config/systemd/user
 
-.PHONY: help app load test test-ui db-up db-down db-restart db-status db-logs db-psql db-schema db-backup db-backup-schedule db-backup-unschedule db-restore db-reset
+.PHONY: help app app-react frontend-dev api-types load test test-ui db-up db-down db-restart db-status db-logs db-psql db-schema db-backup db-backup-schedule db-backup-unschedule db-restore db-reset
 
 help:
 	@echo "  app         Start the single-ticker Streamlit app (needs db-up)"
+	@echo "  app-react   Start the new version, with a React client, on port 8502 (needs db-up; first add its address to Google)"
+	@echo "  frontend-dev  Serve the React client on port 5173, updated as you edit it (needs app-react)"
+	@echo "  api-types   Generate the client's types from the API, after changing it"
 	@echo "  load        Download fresh data from Yahoo Finance into the database (TICKERS=\"TEF.MC SAN.MC\" for just those)"
 	@echo "  test        Run the unit tests"
 	@echo "  test-ui     Test the pages in a browser (first: uv run playwright install --only-shell chromium)"
@@ -27,14 +30,34 @@ help:
 app:
 	uv run streamlit run app.py
 
+# npm ci installs exactly what package-lock.json says.
+frontend/node_modules/.package-lock.json: frontend/package-lock.json
+	cd frontend && npm ci --no-fund --no-audit
+	@touch $@
+
+frontend/dist/index.html: frontend/node_modules/.package-lock.json frontend/index.html frontend/vite.config.ts $(shell find frontend/src -type f)
+	cd frontend && npm run build
+
+app-react: frontend/dist/index.html
+	uv run python api.py
+
+frontend-dev: frontend/node_modules/.package-lock.json
+	cd frontend && npm run dev
+
+api-types: frontend/node_modules/.package-lock.json
+	uv run python -m stockanalyst.adapters.api.describe > frontend/openapi.json
+	cd frontend && npx openapi-typescript openapi.json -o src/api/schema.d.ts
+
 load:
 	uv run python update_db.py $(TICKERS)
 
-test:
+test: frontend/node_modules/.package-lock.json
 	uv run pytest
+	cd frontend && npm test
 
-test-ui:
-	uv run pytest tests/ui -n 6
+test-ui: frontend/dist/index.html
+	uv run pytest tests/ui -n 6 --ui streamlit
+	uv run pytest tests/ui -n 6 --ui react
 
 db-up:
 	docker compose up -d db

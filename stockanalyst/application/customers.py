@@ -22,6 +22,10 @@ class CustomerService:
             raise InvalidInput('identity provider did not return a subject and email')
         return self.repository.sign_in(identity)
 
+    def find(self, provider, subject) -> Customer | None:
+        """A customer who has signed in before; None if there is none."""
+        return self.repository.find(provider, subject)
+
     def watchlist(self, customer: Customer) -> list[str]:
         """Symbols the customer follows, in the order they were added."""
         return [entry.symbol for entry in self.repository.watchlist(customer.id)]

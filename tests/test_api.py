@@ -1,0 +1,231 @@
+"""The API over the in-memory adapters: the session, who may ask for what, and the errors."""
+import json
+from datetime import datetime, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+from stockanalyst.adapters.api.app import SESSION_COOKIE, create_app
+from stockanalyst.adapters.api.settings import Settings, load_settings
+from stockanalyst.application.customers import CustomerService
+from stockanalyst.application.loader import TickerLoader
+from stockanalyst.application.portfolio import PortfolioService
+from stockanalyst.application.service import TickerService
+from stockanalyst.bootstrap import Services
+from stockanalyst.domain.errors import StorageUnavailable
+from tests.fakes import FakeCustomerRepository, FakeProvider, FakeRepository, snapshot
+
+APP_URL = 'http://localhost:8502'
+NOW = datetime(2026, 9, 27, 12, 0, tzinfo=timezone.utc)
+ANA = {'sub': 'sub-ana', 'email': 'ana@example.com', 'name': 'Ana'}
+LUIS = {'sub': 'sub-luis', 'email': 'luis@example.com', 'name': 'Luis'}
+
+
+class Google:
+    """Stands in for the sign-in library: whoever comes back from Google is `claims`."""
+
+    def __init__(self, claims=None, error=None):
+        self.claims, self.error = claims, error
+
+    async def authorize_access_token(self, request):
+        if self.error:
+            raise self.error
+        return {'userinfo': self.claims}
+
+
+@pytest.fixture
+def services():
+    def clock():
+        return NOW
+    repository = FakeRepository(clock)
+    for symbol in ('TEF.MC', 'IBE.MC'):
+        repository.save(snapshot(symbol))
+    tickers = TickerService(repository, clock)
+    loader = TickerLoader(repository, FakeProvider({'SAN.MC': snapshot('SAN.MC')}))
+    customers = CustomerService(FakeCustomerRepository(clock), tickers, loader)
+    return Services(tickers, customers, PortfolioService(customers, tickers, clock=clock), loader)
+
+
+@pytest.fixture
+def settings(tmp_path):
+    (tmp_path / 'index.html').write_text('<title>client</title>')
+    (tmp_path / 'assets').mkdir()
+    (tmp_path / 'assets' / 'app-1a2b.js').write_text('// code')
+    return Settings(APP_URL, 'id', 'secret', 'cookie-secret', 'https://idp.example/metadata', tmp_path)
+
+
+@pytest.fixture
+def app(services, settings):
+    return create_app(services, settings)
+
+
+def browser(app):
+    return TestClient(app, base_url=APP_URL, headers={'Origin': APP_URL}, follow_redirects=False)
+
+
+@pytest.fixture
+def sign_in(app):
+    """A browser in which somebody has signed in."""
+    def signed_in(claims=ANA):
+        app.state.google = Google(claims)
+        client = browser(app)
+        assert client.get('/oauth2callback').headers['location'] == '/'
+        return client
+    return signed_in
+
+
+def code(response):
+    return response.status_code, response.json()['code']
+
+
+# --- Session -----------------------------------------------------------------------
+
+def test_the_session_says_who_is_signed_in(app, sign_in):
+    assert browser(app).get('/api/session').json() == {'sign_in_configured': True, 'customer': None}
+    assert sign_in().get('/api/session').json()['customer'] == {
+        'display_name': 'Ana', 'name': 'Ana', 'email': 'ana@example.com', 'created_at': '2026-09-27T12:00:00Z',
+        'last_login_at': '2026-09-27T12:00:00Z'}
+
+
+def test_scripts_cannot_read_the_cookie_and_it_is_not_sent_from_other_sites(app):
+    app.state.google = Google(ANA)
+    cookie = browser(app).get('/oauth2callback').headers['set-cookie'].lower()
+    assert 'httponly' in cookie and 'samesite=lax' in cookie
+
+
+@pytest.mark.parametrize('path', ['/api/anything', '/api/openapi.json'])
+def test_without_a_session_nothing_else_is_answered(app, path):
+    assert code(browser(app).get(path)) == (401, 'not_signed_in')
+
+
+def test_a_changed_cookie_is_not_a_session(app, sign_in):
+    client = sign_in()
+    signed = client.cookies[SESSION_COOKIE]
+    client.cookies.clear()
+    client.cookies.set(SESSION_COOKIE, ('A' if signed[0] != 'A' else 'B') + signed[1:])
+    assert client.get('/api/session').json()['customer'] is None
+
+
+def test_a_customer_that_no_longer_exists_has_to_sign_in_again(services, sign_in):
+    client = sign_in()
+    services.customers.repository.customers.clear()
+    assert client.get('/api/session').json()['customer'] is None
+    assert code(client.get('/api/openapi.json')) == (401, 'not_signed_in')
+
+
+def test_logging_out_ends_the_session(sign_in):
+    client = sign_in()
+    assert client.post('/logout').status_code == 204
+    assert client.get('/api/session').json()['customer'] is None
+
+
+def test_a_sign_in_without_an_email_starts_no_session(app, services):
+    app.state.google = Google({'sub': 'sub-ana'})
+    client = browser(app)
+    assert client.get('/oauth2callback').headers['location'] == '/?sign_in=no_email'
+    assert client.get('/api/session').json()['customer'] is None
+    assert services.customers.repository.customers == {}
+
+
+def test_a_rejected_sign_in_goes_back_to_the_page(app):
+    app.state.google = Google(error=RuntimeError('mismatching state'))
+    assert browser(app).get('/oauth2callback').headers['location'] == '/?sign_in=failed'
+
+
+def test_a_sign_in_that_was_not_started_here_is_rejected(app):  # with the real library
+    assert browser(app).get('/oauth2callback?code=1&state=2').headers['location'] == '/?sign_in=failed'
+
+
+def test_a_sign_in_without_a_database_starts_no_session(app, services, monkeypatch):
+    def unavailable(identity):
+        raise StorageUnavailable('connection refused')
+    monkeypatch.setattr(services.customers, 'sign_in', unavailable)
+    app.state.google = Google(ANA)
+    client = browser(app)
+    assert client.get('/oauth2callback').headers['location'] == '/?sign_in=no_database'
+    assert client.get('/api/session').json()['customer'] is None
+
+
+@pytest.mark.parametrize('changes', [{'client_id': 'REPLACE_WITH_CLIENT_ID'}, {'cookie_secret': 'REPLACE_WITH_A_LONG'},
+                                     {'client_secret': ''}])
+def test_nobody_can_sign_in_until_google_is_configured(services, changes):
+    client = browser(create_app(services, Settings(**{
+        'app_url': APP_URL, 'client_id': 'id', 'client_secret': 's', 'cookie_secret': 'c', 'metadata_url': 'm', **changes})))
+    assert client.get('/api/session').json()['sign_in_configured'] is False
+    assert client.get('/login').headers['location'] == '/'
+
+
+def test_settings_come_from_the_secrets_file(tmp_path, monkeypatch):
+    monkeypatch.setenv('SECRETS_FILE', str(tmp_path / 'secrets.toml'))
+    monkeypatch.setenv('APP_URL', 'http://localhost:9000/')
+    assert load_settings() == Settings('http://localhost:9000')  # no file
+    (tmp_path / 'secrets.toml').write_text('[auth]\ncookie_secret = "c"\n[auth.google]\nclient_id = "id"\n'
+                                           'client_secret = "s"\nserver_metadata_url = "m"\n')
+    assert load_settings() == Settings('http://localhost:9000', 'id', 's', 'c', 'm')
+
+
+# --- Requests that other sites or apps cause -----------------------------------------
+
+@pytest.mark.parametrize('origin', [None, 'null', 'http://localhost:9999', 'https://evil.example'])
+def test_changes_are_only_accepted_from_the_app(sign_in, origin):
+    client = sign_in()
+    client.headers.pop('Origin')
+    headers = {'Origin': origin} if origin else {}
+    assert code(client.post('/logout', headers=headers)) == (403, 'forbidden_origin')
+    assert client.get('/api/session').json()['customer'] is not None
+
+
+@pytest.mark.parametrize('host', ['evil.example', 'localhost:9999', 'localhost'])
+def test_other_addresses_are_rejected(sign_in, host):
+    assert code(sign_in().get('/api/session', headers={'Host': host})) == (403, 'forbidden_origin')
+
+
+# --- Errors ------------------------------------------------------------------------
+
+def test_unknown_operations(sign_in):
+    assert code(sign_in().get('/api/nothing')) == (404, 'not_found')
+
+
+def test_an_unavailable_database_gives_its_reason(services, sign_in, monkeypatch):
+    client = sign_in()
+
+    def find(*args):
+        raise StorageUnavailable('connection refused')
+    monkeypatch.setattr(services.customers, 'find', find)
+    response = client.get('/api/session')
+    assert code(response) == (503, 'storage_unavailable')
+    assert 'connection refused' in response.json()['message'] and '`make db-up`' in response.json()['message']
+
+
+def test_unexpected_errors_show_no_details(services, sign_in, monkeypatch):
+    client = sign_in()
+
+    def find(*args):
+        raise RuntimeError('password=secret')
+    monkeypatch.setattr(services.customers, 'find', find)
+    response = client.get('/api/session')
+    assert code(response) == (500, 'internal') and 'secret' not in response.text
+    assert 'content-security-policy' in response.headers
+
+
+# --- The client's files ------------------------------------------------------------
+
+@pytest.mark.parametrize('path', ['/', '/stock', '/alerts', '/profile'])
+def test_the_pages_return_the_client(app, path):
+    response = browser(app).get(path)
+    assert response.text == '<title>client</title>'
+    assert response.headers['cache-control'] == 'no-cache'
+    assert "default-src 'self'" in response.headers['content-security-policy']
+
+
+def test_built_files_are_kept_by_the_browser(app):
+    assert 'immutable' in browser(app).get('/assets/app-1a2b.js').headers['cache-control']
+    assert browser(app).get('/assets/../index.html').status_code == 404
+    assert code(browser(app).get('/other')) == (404, 'not_found')
+
+
+def test_the_description_that_the_client_is_built_with_is_up_to_date():
+    from stockanalyst.adapters.api.describe import description
+    from stockanalyst.adapters.api.settings import PROJECT
+    written = json.loads((PROJECT / 'frontend' / 'openapi.json').read_text())
+    assert written == description(), 'run: make api-types'

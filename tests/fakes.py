@@ -115,6 +115,9 @@ class FakeCustomerRepository:
         self.customers[key] = customer
         return customer
 
+    def find(self, provider, subject):
+        return self.customers.get((provider, subject))
+
     def watchlist(self, customer_id):
         trades = self.trades.get(customer_id, [])
         return [WatchlistEntry(s, shares=sum(t.signed_shares for t in trades if t.symbol == s))

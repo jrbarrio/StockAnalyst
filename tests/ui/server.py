@@ -91,3 +91,16 @@ def with_project_theme(folder, script):
     entry_point = folder / 'main.py'
     entry_point.write_text(f'import runpy\n\nrunpy.run_path({str(script)!r}, run_name="__main__")\n')
     return entry_point
+
+
+class ApiServer(AppServer):
+    """With the client already built: see `make test-ui`."""
+    in_memory_script = 'tests/ui/api_entry.py'
+    real_script = 'api.py'
+    health_path = '/'
+
+    def arguments(self, folder, script):
+        return [str(script)]
+
+    def environment(self):
+        return {'APP_URL': self.url, 'SECRETS_FILE': str(self.secrets)}

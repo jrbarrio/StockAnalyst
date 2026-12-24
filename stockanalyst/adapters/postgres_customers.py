@@ -17,6 +17,12 @@ class PostgresCustomerRepository(PostgresAdapter):
         rows = self._query(SIGN_IN_SQL, (identity.provider, identity.subject, identity.email, identity.name))
         return Customer(*rows[0])
 
+    def find(self, provider, subject):
+        rows = self._query("""
+            SELECT id, email, name, created_at, last_login_at FROM customers WHERE auth_provider = %s AND subject = %s
+        """, (provider, subject))
+        return Customer(*rows[0]) if rows else None
+
     def watchlist(self, customer_id):
         rows = self._query("""
             SELECT w.ticker, w.added_at,

@@ -1,11 +1,12 @@
 # Technical stack and operation
 
-StockAnalyst is a Python application with a Streamlit web app, a command-line data loader and a PostgreSQL database.
+StockAnalyst is a Python application with a web app, a command-line data loader and a PostgreSQL database. The web app has
+two versions for now: Streamlit, and an HTTP API with a React client that will [replace it](changes/04-react-frontend/plan.md).
 See the [architecture diagrams](architecture/README.md) for how they fit together.
 
 To start the app, go to [Run the app](#run-the-app).
 
-Versions are the ones locked in `uv.lock` when this was written. `pyproject.toml` sets the minimums.
+Versions are the ones locked in `uv.lock` and `frontend/package-lock.json` when this was written.
 
 ## Runtime
 
@@ -13,7 +14,10 @@ Versions are the ones locked in `uv.lock` when this was written. `pyproject.toml
 |---|---|---|
 | Python | 3.14 or later | Web app and loader |
 | Streamlit | 1.64.0 | Web UI, page navigation, query caching and sign-in |
-| Authlib | 1.8.0 | OpenID Connect sign-in, installed through `streamlit[auth]` |
+| FastAPI, uvicorn | 0.168.4, 0.54.0 | HTTP API and its server |
+| React, React Router | 19.3.1, 8.5.5 | Web client |
+| TanStack Query | 5.108.9 | Requests of the client and how long it keeps the answers |
+| Authlib | 1.8.0 | OpenID Connect sign-in. In the API it needs httpx2, and itsdangerous for the session cookie |
 | Plotly | 7.1.0 | Interactive charts |
 | pandas | 3.0.6 | Price series, portfolio calculations and tables |
 | NumPy | 2.5.3 | Numeric work in the technical analysis |
@@ -41,6 +45,10 @@ PostgreSQL runs them when it creates the database, and `make db-schema` applies 
 
 | Tool | Version | Used for |
 |---|---|---|
+| Node, npm | 22.22 or later | Building and testing the client |
+| Vite, TypeScript | 8.4.6, 5.9.3 | Building the client and checking its types |
+| Vitest | 5.1.2 | Tests of the client, run with `make test` |
+| openapi-typescript | 7.13.0 | The client's types, from the description of the API |
 | uv | Not pinned | Dependencies, virtual environment and running commands |
 | Docker Compose | Not pinned | Running PostgreSQL locally |
 | systemd | Not pinned | Daily backups, as a user timer |
@@ -52,7 +60,7 @@ PostgreSQL runs them when it creates the database, and `make db-schema` applies 
 | Matplotlib | 3.11.2 | Charts in the notebooks only |
 | PlantUML | Not pinned | Architecture diagrams, using its bundled C4 library |
 
-There is no linter, type checker or CI pipeline configured.
+There is no linter or CI pipeline, and only the client has its types checked.
 
 ## Code structure
 
@@ -60,8 +68,11 @@ The `stockanalyst` package is hexagonal (ports and adapters):
 
 - `domain/`: models and pure logic, using only pandas, NumPy and TA-Lib
 - `application/`: use cases, and the ports they need as `typing.Protocol` interfaces
-- `adapters/`: Streamlit, the loader CLI, PostgreSQL and yfinance
+- `adapters/`: the HTTP API, Streamlit, the loader CLI, PostgreSQL and yfinance
 - `bootstrap.py`: connects the adapters to the use cases
+
+`frontend/` is the React client: `src/api/` asks the API, with types generated from its description, `src/pages/` has the
+pages and `src/format.ts` writes the figures as Python does.
 
 `static/` holds the font, Red Hat Text, and its licence. Streamlit serves that folder to anyone, without signing in, so
 nothing else goes there.
@@ -75,6 +86,8 @@ nothing else goes there.
 | `.env` | PostgreSQL user, password, database and port for Docker Compose |
 | `DATABASE_URL` environment variable | Database the app and loader connect to. Defaults to the local one |
 | `.streamlit/secrets.toml` | Google OAuth client and cookie secret |
+| `APP_URL` environment variable | Address and port of the API. Defaults to `http://localhost:8502` |
+| `SECRETS_FILE` environment variable | Another secrets file for the API, instead of `.streamlit/secrets.toml` |
 | `.streamlit/config.toml` | Theme, font and serving of `static/`. It holds no secrets and is committed |
 | `BACKUP_DIR` environment variable | Folder for database backups, as an absolute path. Defaults to `~/backups/stockanalyst` |
 | `stockanalyst/config.py` | Base currency, EUR |
@@ -127,6 +140,13 @@ project root.
 ```bash
 make db-up     # if the database isn't running
 make app       # then open http://localhost:8501
+```
+
+For the version in React, install Node, add `http://localhost:8502/oauth2callback` to the redirect URIs of the OAuth client,
+and run:
+
+```bash
+make app-react   # then open http://localhost:8502
 ```
 
 Sign in with Google, then add a ticker such as `TEF.MC`. The app downloads its data when you add it.
@@ -212,6 +232,7 @@ docker compose exec db sh -c 'dropdb -U "$POSTGRES_USER" restore_check'
 | "Could not connect to the database" | Run `make db-up` and check `make db-status`. If you use a `.env`, check that `DATABASE_URL` matches it |
 | Password rejected after editing `.env` | PostgreSQL only reads the password when it first creates the database. Go back to the original one, or change it with `ALTER USER` in `make db-psql` |
 | "Google sign-in is not configured yet" | Fill in `.streamlit/secrets.toml` and restart the app |
-| Google reports a redirect URI mismatch | Add `http://localhost:8501/oauth2callback` to the OAuth client, and run the app on port 8501 |
+| Google reports a redirect URI mismatch | Add `http://localhost:8501/oauth2callback` to the OAuth client, and run the app on port 8501. For React, the same with 8502 |
+| "Open the app at…" | Use that exact address: `127.0.0.1` isn't `localhost` for the API |
 | An exchange rate is not loaded | Run `make load` without `TICKERS` |
 | "No data found" when adding a ticker | Check the symbol on finance.yahoo.com. Madrid stocks end in `.MC` |

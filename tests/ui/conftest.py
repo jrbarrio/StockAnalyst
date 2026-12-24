@@ -9,11 +9,19 @@ from playwright.sync_api import expect
 
 from tests.ui.app_page import VIEWPORT
 from tests.ui.identity_provider import CLIENT_ID, IdentityProvider
-from tests.ui.server import PROJECT, StreamlitServer
+from tests.ui.react_page import ReactPage
+from tests.ui.server import PROJECT, ApiServer, StreamlitServer
 from tests.ui.streamlit_page import StreamlitPage
 
 SCREENSHOTS = PROJECT / 'tests' / 'ui' / 'screenshots'
-UIS = {'streamlit': (StreamlitServer, StreamlitPage)}
+UIS = {'streamlit': (StreamlitServer, StreamlitPage), 'react': (ApiServer, ReactPage)}
+# Tests of the pages that React doesn't have yet, with the step of docs/changes/04-react-frontend that brings them.
+NOT_IN_REACT_YET = {
+    'test_alerts.py': 4, 'test_tickers.py': 5, 'test_ticker_details.py': 5, 'test_portfolio_value.py': 6,
+    'test_transactions.py': 7, 'test_dividends.py': 7, 'test_small_screens_and_keyboard.py': 7,
+    'test_a_customer_is_recognized_by_subject_when_the_email_changes': 6, 'test_customers_do_not_see_each_others_data': 6,
+    'test_text_on_the_tags_is_dark': 5, 'test_messages_and_commands_can_be_read': 6,
+}
 RULE = re.compile(r'\*\*([A-Z]+-\d+)\*\*')
 
 
@@ -98,7 +106,7 @@ def sign_in(visit, in_memory_app, identity_provider):
 
 @pytest.fixture(autouse=True)
 def no_unexpected_errors(ui, page):
-    """No page may end up showing a Python traceback."""
+    """No page may end up showing a traceback, or that something went wrong."""
     yield
     if not page.is_closed():
         expect(UIS[ui][1](page, '', None).traceback).to_have_count(0)
@@ -119,9 +127,12 @@ def pytest_configure(config):
     config.addinivalue_line('markers', 'spec(*rules): ids of the rules in docs/spec that the test checks')
 
 
-def pytest_collection_modifyitems(items):
+def pytest_collection_modifyitems(config, items):
     known = spec_rules()
     for item in items:
+        step = NOT_IN_REACT_YET.get(item.path.name) or NOT_IN_REACT_YET.get(item.originalname)
+        if step and config.getoption('--ui') == 'react':
+            item.add_marker(pytest.mark.skip(reason=f'not in React until step {step}'))
         rules = [rule for mark in item.iter_markers('spec') for rule in mark.args]
         if unknown := set(rules) - set(known):
             raise pytest.UsageError(f'{item.nodeid} names rules that are not in docs/spec: {sorted(unknown)}')

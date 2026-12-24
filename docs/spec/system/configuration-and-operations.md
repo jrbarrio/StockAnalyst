@@ -2,7 +2,8 @@
 
 ## Requirements
 
-Python 3.14 or later with `uv`, Docker with Compose, and a Google OAuth client.
+Python 3.14 or later with `uv`, Docker with Compose, and a Google OAuth client. The version in React also needs
+Node 22.22 or later.
 
 ## Settings
 
@@ -11,13 +12,17 @@ Python 3.14 or later with `uv`, Docker with Compose, and a Google OAuth client.
 | `DATABASE_URL` | Environment of the app and the loader | `postgresql://stockanalyst:stockanalyst@localhost:5432/stockanalyst` |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | `.env`, read by Docker Compose | `stockanalyst` (all three), `5432` |
 | Google client id and secret, cookie secret, redirect URI | `.streamlit/secrets.toml` | None |
+| `APP_URL` | Environment of the API: the address customers open, and its port | `http://localhost:8502` |
+| `SECRETS_FILE` | Environment of the API: another secrets file. The UI tests use it | `.streamlit/secrets.toml` |
 | Theme, font and serving of `static/` | `.streamlit/config.toml`, committed | See [ARC-08](architecture.md#behaviour-across-features) |
 | `BACKUP_DIR` | Environment of the backup commands; an absolute path | `~/backups/stockanalyst` |
 | Base currency | `BASE_CURRENCY` in `stockanalyst/config.py` | `EUR` |
 
 - **OPS-01** `.env` configures only the database container. If you change the user, password, database or port there, set
   `DATABASE_URL` to match.
-- **OPS-02** `.env` and `.streamlit/secrets.toml` hold secrets and must not be committed. `.gitignore` covers both.
+- **OPS-02** `.env` and `.streamlit/secrets.toml` hold secrets and must not be committed. `.gitignore` covers both. The API takes the
+  Google client and the cookie secret from the same file, but not the redirect URI, which is `APP_URL` plus
+  `/oauth2callback`.
 
 ## First run
 
@@ -26,14 +31,19 @@ Python 3.14 or later with `uv`, Docker with Compose, and a Google OAuth client.
    redirect URI `http://localhost:8501/oauth2callback`.
 3. `make app`, then sign in and add tickers.
 
+For the version in React, add the redirect URI `http://localhost:8502/oauth2callback` too, and run `make app-react`.
+
 ## Commands
 
 | Command | Does |
 |---|---|
 | `make app` | Starts the app on <http://localhost:8501> |
+| `make app-react` | Builds the React client if it changed, and starts it with its API on <http://localhost:8502>. Only this machine can connect |
+| `make frontend-dev` | Serves the client on <http://localhost:5173>, updated as it is edited. Needs `make app-react` running |
+| `make api-types` | Generates the client's types after changing the API |
 | `make load` | Refreshes the market data |
-| `make test` | Runs the unit tests; needs neither database nor network |
-| `make test-ui` | Tests the pages against these specs in a browser; needs neither database nor network |
+| `make test` | Runs the unit tests of Python and of the client, and checks its types; needs neither database nor network, except the first time, to install the client's packages |
+| `make test-ui` | Tests the pages of both versions against these specs in a browser; needs neither database nor network |
 | `make db-up`, `db-down`, `db-restart` | Start, stop or restart Postgres; the data is kept |
 | `make db-status`, `db-logs`, `db-psql` | Inspect the database; `db-status` also shows the date of the latest backup |
 | `make db-schema` | Applies `db/init/*.sql` to the running database |

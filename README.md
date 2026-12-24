@@ -6,7 +6,7 @@ A web app for private investors: follow stocks, record purchases and sales, and 
 - **My tickers**: chart, technical analysis, financials, dividends, analysts, holders and news for each stock
 - **Alerts**: your tickers ranked by a set of dividend value criteria
 
-Built with Python, Streamlit and PostgreSQL. Market data comes from Yahoo Finance.
+Built with Python, Streamlit and PostgreSQL. A React client over an HTTP API is [replacing Streamlit](docs/changes/04-react-frontend/plan.md): `make app-react`. Market data comes from Yahoo Finance.
 
 ## Quick start
 

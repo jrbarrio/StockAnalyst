@@ -1,0 +1,82 @@
+"""How each error reaches the client: a status, a code that tells it apart and a message that is safe to show."""
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
+
+from stockanalyst.adapters.api.schemas import Error
+from stockanalyst.domain.errors import (
+    ExchangeRateNotLoaded, InvalidInput, StorageUnavailable, TickerNotFound, TickerNotLoaded,
+)
+from stockanalyst.domain.portfolio import OversoldError
+
+
+class NotSignedIn(Exception):
+    """There is no session, or its customer no longer exists."""
+
+
+def error_response(status, code, message):
+    return JSONResponse(Error(code=code, message=message).model_dump(), status)
+
+
+def sentence(error):
+    text = str(error)
+    return f'{text[:1].upper()}{text[1:]}.'
+
+
+def not_signed_in(request, error):
+    return error_response(401, 'not_signed_in', 'Sign in to continue.')
+
+
+def ticker_not_found(request, error):
+    return error_response(404, 'ticker_not_found',
+                          f'No data found for "{error.symbol}". Check the symbol on finance.yahoo.com.')
+
+
+def ticker_not_loaded(request, error):
+    return error_response(404, 'ticker_not_found', sentence(error))
+
+
+def oversold(request, error):
+    return error_response(409, 'oversold', sentence(error))
+
+
+def exchange_rate_not_loaded(request, error):
+    return error_response(409, 'exchange_rate_not_loaded',
+                          f"Your portfolio can't be valued because the exchange rate {error.symbol} is missing. "
+                          f'Load it with `make load TICKERS="{error.symbol}"` and reload the page.')
+
+
+def invalid_input(request, error):
+    return error_response(422, 'invalid_input', sentence(error))
+
+
+def invalid_request(request, error):
+    fields = sorted({str(problem['loc'][-1]) for problem in error.errors()})
+    return error_response(422, 'invalid_input', f'Check these values: {", ".join(fields)}.')
+
+
+def storage_unavailable(request, error):
+    return error_response(503, 'storage_unavailable',
+                          f'Could not connect to the database. Start it with `make db-up`.\n\n{error}')
+
+
+def http_error(request, error):
+    code = 'not_found' if error.status_code == 404 else 'invalid_input'
+    return error_response(error.status_code, code, f'{error.detail}.')
+
+
+def internal_error():
+    return error_response(500, 'internal', 'Something went wrong. The details are in the log of the app.')
+
+
+HANDLERS = {
+    NotSignedIn: not_signed_in,
+    TickerNotFound: ticker_not_found,
+    TickerNotLoaded: ticker_not_loaded,
+    OversoldError: oversold,
+    ExchangeRateNotLoaded: exchange_rate_not_loaded,
+    InvalidInput: invalid_input,
+    RequestValidationError: invalid_request,
+    StorageUnavailable: storage_unavailable,
+    HTTPException: http_error,
+}

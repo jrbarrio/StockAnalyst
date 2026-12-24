@@ -77,13 +77,19 @@ def test_customers_do_not_see_each_others_data(sign_in):
 
 
 @pytest.mark.spec('ACC-06')
-def test_a_sign_in_without_an_email_is_rejected(visit, in_memory_app, identity_provider):
+def test_a_sign_in_without_an_email_is_rejected(visit, ui, in_memory_app, identity_provider):
     identity_provider.user = {'sub': f'newcomer:{uuid4().hex}', 'name': 'No Email'}
     app = visit(in_memory_app)
     app.page.get_by_role('button', name='Sign in with Google').click()
-    app.page.wait_for_url(in_memory_app.url + '/')
+    app.page.wait_for_url(lambda url: url.startswith(in_memory_app.url) and 'oauth2callback' not in url)
     app.settle()
 
     expect(app.page.get_by_role('link', name='My portfolio')).to_have_count(0)
     app.capture('sign-in-without-email')
-    app.page.goto('about:blank')  # GAP-12: it shows a traceback, which no_unexpected_errors forbids
+    if ui == 'streamlit':
+        app.page.goto('about:blank')  # GAP-12: it shows a traceback, which no_unexpected_errors forbids
+        return
+    expect(app.alert).to_contain_text("didn't share an email address")
+    identity_provider.user = {'sub': f'newcomer:{uuid4().hex}', 'name': 'Has Email', 'email': 'has@example.com'}
+    app.page.get_by_role('button', name='Sign in with another account').click()
+    expect(app.sidebar).to_contain_text('Signed in as Has Email')

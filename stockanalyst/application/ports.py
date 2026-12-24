@@ -68,6 +68,9 @@ class CustomerRepository(Protocol):
     def sign_in(self, identity: VerifiedIdentity) -> Customer:
         """Register the customer on first sign-in (update email/name otherwise) and record the login."""
 
+    def find(self, provider: str, subject: str) -> Customer | None:
+        """The customer an identity provider knows by `subject`, or None if they never signed in."""
+
     def watchlist(self, customer_id: int) -> list[WatchlistEntry]:
         """Tickers the customer follows, in the order they were added, with the net shares of their transactions."""
 

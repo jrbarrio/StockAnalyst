@@ -14,3 +14,7 @@ __pycache__/
 # UI tests
 tests/ui/screenshots/
 test-results/
+
+# Web client
+frontend/node_modules/
+frontend/dist/
