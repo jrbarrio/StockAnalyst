@@ -1,6 +1,6 @@
 # 04 React frontend: intent
 
-Status: draft, 2026-12-24. There is no plan yet.
+Status: planned, 2026-12-24. How to do it: [plan](plan.md).
 
 Replace the Streamlit UI with a web client in React and TypeScript, built with Vite, over a new HTTP API in Python. The
 domain, services, loader and database stay.
@@ -22,7 +22,7 @@ So the API is a result in its own right, not only a means of feeding the React p
 - Some calculations are in `streamlit_app.py`, among them moving averages, weights, dividend and forward yields, and the
   totals of expected dividends. If they stayed in the UI, every client would have to repeat them.
 - Streamlit also provides the Google sign-in, the session and the 15-minute cache. The new app needs its own.
-- The specs have 182 rules, and the browser tests name 144 of them. Those tests find elements through Streamlit's
+- The specs have 182 rules, and the browser tests check 143 of them. Those tests find elements through Streamlit's
   internal HTML, so their scenarios can be reused but the code that reads the page can't.
 
 ## What changes
@@ -73,7 +73,7 @@ removed, in this same change.
 All of these are needed:
 
 1. The browser tests pass on React, and check at least the rules they check today, apart from any removed.
-2. The figures of every page match on the owner's real data. The owner has to sign in for this.
+2. The figures of every page match on a copy of the owner's real data.
 3. The owner has used React for their normal tasks and accepts it.
 
 Then the Streamlit code, its components, settings and dependency are deleted, and no document describes them as current.
@@ -122,14 +122,9 @@ Made by the owner on 2026-12-24:
 2. **Run both UIs side by side**, then remove Streamlit.
 3. **Keep the pages as they are**, with only the small fixes above.
 
-## To confirm
+Proposed with the intent, and taken as accepted when the owner asked for the plan:
 
-Proposed answers, to settle before writing the plan:
-
-1. **Are those three small fixes the right ones?** They are suggestions from reading the code.
-2. **Should React be served by the API in normal use?** Proposed: yes, so there is one address, one process to start and
-   simpler session cookies. Vite's own server would be only for development.
-3. **Should Plotly stay for the charts?** Proposed: yes, its JavaScript version, so that the charts look the same. The
-   plan should check its effect on loading time.
-
-The plan chooses the API framework, the sign-in library and how the client gets the API's types.
+4. **Only those three small fixes.**
+5. **The API also serves the client**, so there is one address and one process to start. Vite's own server is only for
+   development.
+6. **Plotly stays for the charts**, in its JavaScript version, so that they look the same.
