@@ -1,5 +1,8 @@
 """Composition root: the only place that picks concrete adapters for the application's ports."""
+import atexit
 from dataclasses import dataclass
+
+from psycopg_pool import ConnectionPool
 
 from stockanalyst import config
 from stockanalyst.adapters.postgres_customers import PostgresCustomerRepository
@@ -19,12 +22,26 @@ class Services:
     loader: TickerLoader
 
 
+def connection_pool():
+    """The connections to Postgres, shared by all repositories. It opens without waiting for the database."""
+    pool = ConnectionPool(
+        config.DB_URL, min_size=1, max_size=10, open=True,
+        check=ConnectionPool.check_connection,  # replaces connections Postgres has closed, e.g. in a restart
+        timeout=5,            # seconds a query waits for a connection before failing with StorageUnavailable
+        reconnect_timeout=5,  # by default it retries for 5 minutes, less and less often, so it notices late that
+                              # the database is back; after giving up, the next query tries again at once
+    )
+    atexit.register(pool.close)
+    return pool
+
+
 def build_services():
     """The app only reads stored data, except that adding a ticker to a watchlist downloads it (CustomerService.watch).
     Refreshing the stored data is the loader CLI's job."""
-    repository = PostgresTickerRepository(config.DB_URL)
+    pool = connection_pool()
+    repository = PostgresTickerRepository(pool)
     tickers = TickerService(repository)
     loader = TickerLoader(repository, YFinanceProvider(), base_currency=config.BASE_CURRENCY)
-    customers = CustomerService(PostgresCustomerRepository(config.DB_URL), tickers, loader)
+    customers = CustomerService(PostgresCustomerRepository(pool), tickers, loader)
     portfolio = PortfolioService(customers, tickers, base_currency=config.BASE_CURRENCY)
     return Services(tickers, customers, portfolio, loader)

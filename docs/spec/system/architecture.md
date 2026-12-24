@@ -44,8 +44,10 @@ Loader CLI ───┘            │                      └─ yfinance prov
 - **ARC-03** Ticker detail queries are cached for 15 minutes. Adding a ticker or recording a transaction clears the cache;
   the loader, a separate process, doesn't, so refreshed data can take up to 15 minutes to appear there. Portfolio and
   alerts are computed on every page run.
-- **ARC-04** If the database can't be reached, the page says so and suggests `make db-up`.
-- **ARC-05** Each repository call opens its own connection, committing on success and rolling back on error.
+- **ARC-04** If the database can't be reached, the page says so and suggests `make db-up`. The message can take about
+  5 s to appear, the time a query waits for a connection.
+- **ARC-05** Each repository call takes a connection from a pool shared by all repositories, committing on success and
+  rolling back on error.
 - **ARC-06** Services take "today" from a clock that tests can replace. By default it is in UTC.
 - **ARC-07** The core is tested with in-memory adapters (`tests/fakes.py`). The UI and the Postgres and yfinance
   adapters have almost no automated tests.

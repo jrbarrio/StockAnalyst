@@ -13,6 +13,7 @@ from stockanalyst.bootstrap import build_services
 
 def main(symbols=None):
     logging.basicConfig(level=logging.INFO, format='%(message)s')
+    logging.getLogger('psycopg.pool').setLevel(logging.WARNING)  # at INFO it logs every connection used
     services = build_services()
     loader = services.loader
     failed = []

@@ -1,5 +1,5 @@
 """Connection handling shared by the Postgres adapters."""
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 
 import pandas as pd
 import psycopg
@@ -8,17 +8,18 @@ from stockanalyst.domain.errors import StorageUnavailable
 
 
 class PostgresAdapter:
-    def __init__(self, url):
-        self.url = url
+    def __init__(self, pool):
+        self.pool = pool  # psycopg_pool.ConnectionPool, shared by the adapters (see bootstrap.py)
 
     @contextmanager
-    def _connect(self, **kwargs):
-        """A connection that commits on success and rolls back on error. Raises StorageUnavailable if it can't connect."""
-        try:
-            conn = psycopg.connect(self.url, **kwargs)
-        except psycopg.OperationalError as e:
-            raise StorageUnavailable(str(e)) from e
-        with conn:
+    def _connect(self):
+        """A connection from the pool, given back after committing on success or rolling back on error. Raises
+        StorageUnavailable if it can't get one; errors in the queries themselves are raised as they are."""
+        with ExitStack() as stack:
+            try:
+                conn = stack.enter_context(self.pool.connection())
+            except psycopg.OperationalError as e:  # PoolTimeout is one
+                raise StorageUnavailable(str(e)) from e
             yield conn
 
     def _query(self, sql, params=()):

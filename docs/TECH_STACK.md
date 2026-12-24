@@ -19,7 +19,7 @@ Versions are the ones locked in `uv.lock` when this was written. `pyproject.toml
 | NumPy | 2.5.3 | Numeric work in the technical analysis |
 | TA-Lib | 0.8.0 | Technical indicators |
 | yfinance | 1.7.0 | Downloading data from Yahoo Finance |
-| psycopg | 3.3.6 | PostgreSQL driver, with the prebuilt `binary` package |
+| psycopg | 3.3.6 | PostgreSQL driver, with the prebuilt `binary` package and the `pool` package (psycopg_pool 3.3.4) for the connection pool |
 
 ## Data
 

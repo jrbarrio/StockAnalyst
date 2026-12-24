@@ -181,9 +181,9 @@ class PostgresTickerRepository(PostgresAdapter):
         types = section_types()
         columns = [f.name for section_type in types.values() for f in fields(section_type)]
         joins = ' '.join(f'LEFT JOIN {table} USING (ticker)' for table in SECTION_TABLES.values())
-        with self._connect(row_factory=dict_row) as conn:
-            row = conn.execute(f'SELECT {", ".join(columns)} FROM tickers {joins} WHERE ticker = %s',
-                               (symbol,)).fetchone()
+        with self._connect() as conn, conn.cursor(row_factory=dict_row) as cur:
+            row = cur.execute(f'SELECT {", ".join(columns)} FROM tickers {joins} WHERE ticker = %s',
+                              (symbol,)).fetchone()
         if row is None:
             return None
         return CompanyInfo(**{
