@@ -207,6 +207,17 @@ def test_names_are_shown_as_they_are(sign_in):
     assert app.list_rows('Ticker')[1][0] == f'MARKUP.MC\n{name}'
 
 
+# How far the widest line of a tile goes into its right margin, in pixels.
+TEXT_IN_MARGIN = '''tile => {
+    const limit = tile.getBoundingClientRect().right - parseFloat(getComputedStyle(tile).paddingRight);
+    return Math.max(0, ...[...tile.querySelectorAll('span:not([hidden])')].map(line => {
+        const text = document.createRange();
+        text.selectNodeContents(line);
+        return text.getBoundingClientRect().right - limit;
+    }));
+}'''
+
+
 @pytest.mark.spec('VAL-10')
 def test_small_tiles_show_only_what_fits(sign_in):
     """Two large holdings and twelve, of 0.1% to 1.2% of the value, that get ever smaller tiles."""
@@ -214,6 +225,7 @@ def test_small_tiles_show_only_what_fits(sign_in):
     expect(tiles(app)).to_have_count(14)
     for tile in tiles(app).all():
         assert tile.evaluate('t => t.scrollWidth <= t.clientWidth && t.scrollHeight <= t.clientHeight')
+        assert tile.evaluate(TEXT_IN_MARGIN) <= 0.5  # browsers round the widths that the page compares
         assert '%' in tile.get_attribute('aria-label')
         text, symbol = tile.inner_text(), tile.get_attribute('data-symbol')
         assert not text or text.startswith(symbol)

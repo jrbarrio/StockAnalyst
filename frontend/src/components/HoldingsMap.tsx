@@ -54,7 +54,8 @@ function fitLines(tile: HTMLButtonElement) {
   lines.forEach(line => { line.hidden = true; });
   for (const line of lines) {
     line.hidden = false;
-    if (tile.scrollHeight > tile.clientHeight || tile.scrollWidth > tile.clientWidth) line.hidden = true;
+    // a line is as wide as the tile without its margins, which the tile's own scrollWidth doesn't discount
+    if (tile.scrollHeight > tile.clientHeight || line.scrollWidth > line.clientWidth) line.hidden = true;
     if (lines[0]!.hidden) return;
   }
 }
