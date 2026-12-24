@@ -1,0 +1,185 @@
+# Technical stack and operation
+
+StockAnalyst is a Python application with a Streamlit web app, a command-line data loader and a PostgreSQL database.
+See the [architecture diagrams](architecture/README.md) for how they fit together.
+
+To start the app, go to [Run the app](#run-the-app).
+
+Versions are the ones locked in `uv.lock` when this was written. `pyproject.toml` sets the minimums.
+
+## Runtime
+
+| Technology | Version | Used for |
+|---|---|---|
+| Python | 3.14 or later | Web app and loader |
+| Streamlit | 1.64.0 | Web UI, page navigation, query caching and sign-in |
+| Authlib | 1.8.0 | OpenID Connect sign-in, installed through `streamlit[auth]` |
+| Plotly | 7.1.0 | Interactive charts |
+| pandas | 3.0.6 | Price series, portfolio calculations and tables |
+| NumPy | 2.5.3 | Numeric work in the technical analysis |
+| TA-Lib | 0.8.0 | Technical indicators |
+| yfinance | 1.7.0 | Downloading data from Yahoo Finance |
+| psycopg | 3.3.6 | PostgreSQL driver, with the prebuilt `binary` package |
+
+## Data
+
+| Technology | Version | Used for |
+|---|---|---|
+| PostgreSQL | 17 (`postgres:17` image) | Ticker and customer data |
+
+The code uses plain SQL, with no ORM. The schema is the numbered scripts in `db/init/`, with no migration tool:
+PostgreSQL runs them when it creates the database, and `make db-schema` applies them to an existing one.
+
+## External services
+
+| Service | Used for | Access |
+|---|---|---|
+| Yahoo Finance | Prices, exchange rates, company data, dividends, analyst ratings and news | yfinance, no API key |
+| Google Identity | Customer sign-in | OpenID Connect, needs an OAuth client |
+
+## Development tools
+
+| Tool | Version | Used for |
+|---|---|---|
+| uv | Not pinned | Dependencies, virtual environment and running commands |
+| Docker Compose | Not pinned | Running PostgreSQL locally |
+| Make | Not pinned | Shortcuts for common tasks, listed by `make help` |
+| pytest | 9.1.1 | Unit tests, run with `make test` |
+| Jupyter | 1.1.1 | Exploration notebooks: `explore.ipynb` and `stocks/` |
+| Matplotlib | 3.11.2 | Charts in the notebooks only |
+| PlantUML | Not pinned | Architecture diagrams, using its bundled C4 library |
+
+There is no linter, type checker or CI pipeline configured.
+
+## Code structure
+
+The `stockanalyst` package is hexagonal (ports and adapters):
+
+- `domain/`: models and pure logic, using only pandas, NumPy and TA-Lib
+- `application/`: use cases, and the ports they need as `typing.Protocol` interfaces
+- `adapters/`: Streamlit, the loader CLI, PostgreSQL and yfinance
+- `bootstrap.py`: connects the adapters to the use cases
+
+`tests/test_architecture.py` fails if the domain or application code imports an adapter or an I/O library.
+
+## Configuration
+
+| Where | Sets |
+|---|---|
+| `.env` | PostgreSQL user, password, database and port for Docker Compose |
+| `DATABASE_URL` environment variable | Database the app and loader connect to. Defaults to the local one |
+| `.streamlit/secrets.toml` | Google OAuth client and cookie secret |
+| `stockanalyst/config.py` | Base currency, EUR |
+
+The app and loader do not read `.env`. If you change the PostgreSQL settings there, set `DATABASE_URL` to match.
+
+`.env` and `.streamlit/secrets.toml` are not committed. Each has an `.example` file to copy.
+
+## Run the app
+
+You need [uv](https://docs.astral.sh/uv/), Docker with Compose 2.24 or later, and Make. Run every command from the
+project root.
+
+### First-time setup
+
+1. Install the dependencies. uv also downloads Python 3.14 if you don't have it.
+
+   ```bash
+   uv sync
+   ```
+
+2. Start the database. The first start also creates the tables.
+
+   ```bash
+   make db-up
+   make db-status   # wait until it says "healthy"
+   ```
+
+   You don't need a `.env` file: the defaults match what the app expects. To use your own password, copy
+   `.env.example` to `.env` **before** the first start, and set the same password for the app and loader:
+
+   ```bash
+   export DATABASE_URL=postgresql://stockanalyst:YOUR_PASSWORD@localhost:5432/stockanalyst
+   ```
+
+   `docker-compose.override.yml` is a workaround for one machine: it puts the database on the host's network and
+   ignores `POSTGRES_PORT`. Delete it if Docker's normal networking works for you.
+
+3. Set up Google sign-in, which the app requires:
+
+   ```bash
+   cp .streamlit/secrets.toml.example .streamlit/secrets.toml
+   ```
+
+   Follow the steps at the top of that file to create the OAuth client, then fill in the client ID, client secret and
+   cookie secret.
+
+### Start and stop
+
+```bash
+make db-up     # if the database isn't running
+make app       # then open http://localhost:8501
+```
+
+Sign in with Google, then add a ticker such as `TEF.MC`. The app downloads its data when you add it.
+
+Press Ctrl+C to stop the app and run `make db-down` to stop the database. The data is kept.
+
+## Operate the app
+
+### Refresh the market data
+
+The app doesn't refresh stored tickers by itself, and nothing is scheduled. Run the loader when you want new prices:
+
+```bash
+make load                            # every followed ticker and the exchange rates they need
+make load TICKERS="TEF.MC SAN.MC"    # only these, without exchange rates
+```
+
+The loader carries on if a ticker fails, and lists the failures at the end. It is safe to run again. An open app can
+take up to 15 minutes to show the new data, because it caches queries.
+
+### Update to a new version
+
+```bash
+git pull
+uv sync
+make db-schema   # applies schema changes and keeps the data
+```
+
+Then restart the app.
+
+### Back up and restore
+
+Market data can be downloaded again, but customers' transactions can't. Keep backups outside the repository, because
+they contain personal data.
+
+```bash
+docker compose exec -T db pg_dump -U stockanalyst -d stockanalyst --clean --if-exists > ~/stockanalyst-backup.sql
+```
+
+To restore, stop the app first. This **replaces** the current data:
+
+```bash
+docker compose exec -T db psql -U stockanalyst -d stockanalyst -v ON_ERROR_STOP=1 --single-transaction < ~/stockanalyst-backup.sql
+```
+
+### Other database commands
+
+| Command | Does |
+|---|---|
+| `make db-logs` | Follows the database log |
+| `make db-psql` | Opens a SQL shell |
+| `make db-restart` | Restarts the database |
+| `make db-reset` | **Deletes all data**, including transactions, and creates an empty database. Asks first |
+
+### Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| "Could not connect to the database" | Run `make db-up` and check `make db-status`. If you use a `.env`, check that `DATABASE_URL` matches it |
+| Password rejected after editing `.env` | PostgreSQL only reads the password when it first creates the database. Go back to the original one, or change it with `ALTER USER` in `make db-psql` |
+| "Google sign-in is not configured yet" | Fill in `.streamlit/secrets.toml` and restart the app |
+| Google reports a redirect URI mismatch | Add `http://localhost:8501/oauth2callback` to the OAuth client, and run the app on port 8501 |
+| An exchange rate is not loaded | Run `make load` without `TICKERS` |
+| "No data found" when adding a ticker | Check the symbol on finance.yahoo.com. Madrid stocks end in `.MC` |
