@@ -1,6 +1,6 @@
 # 02 Database backups and local access: intent
 
-Status: proposed, 2026-12-24.
+Status: planned, 2026-12-24. How to do it: [plan](plan.md).
 
 ## Problem
 
@@ -53,11 +53,11 @@ the container's localhost.
 | The daily backup fails unnoticed, for example with the database stopped | Exit with an error that the scheduler records, and show the date of the latest backup in `make db-status` |
 | Someone connects to the database from another machine today, and stops being able to | Confirm that nobody does before changing it |
 
-## To decide before the plan
+## Decisions
 
-1. **What to back up:** everything, which is simplest to restore, or only customers' data, which is much smaller but
-   needs market data to be loaded again. Suggested: everything.
-2. **How to schedule it:** a systemd user timer, which catches up after the computer was off, or cron. Suggested:
-   systemd.
-3. **Where and for how long:** suggested, `~/backups/stockanalyst`, keeping the last 14.
-4. **Whether `make db-reset` makes a backup first.** Suggested: yes, and stop if it fails.
+1. **Back up everything**, not only customers' data: it is the simplest to restore, and takes 7 MB.
+2. **Schedule it with a systemd user timer**, which catches up after the computer was off.
+3. **Store backups in `~/backups/stockanalyst`**, keeping the last 14 daily ones.
+4. **`make db-reset` makes a backup first**, and stops if it fails, unless told to skip it.
+
+Still to confirm, before closing the port: that no other machine connects to the database.
