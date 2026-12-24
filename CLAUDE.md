@@ -27,7 +27,9 @@ The app and loader read `DATABASE_URL` from the environment, not `.env`, which o
 
 ## Specifications
 
-`docs/spec/` describes the current behaviour as rules with ids (`TX-03`, `SPL-02`, `ARC-01`); start at `docs/spec/spec.md`. Read the relevant spec before changing behaviour and update the rule in the same change. Don't reuse the id of a removed rule. `docs/spec/known-gaps.md` lists known defects (`GAP-xx`), so check there before treating odd behaviour as new. `docs/architecture/` has C4 diagrams and `docs/TECH_STACK.md` covers setup, operation and troubleshooting.
+`docs/spec/` describes the current behaviour as rules with ids (`TX-03`, `SPL-02`, `ARC-01`); start at `docs/spec/spec.md`. Read the relevant spec before changing behaviour and update the rule in the same change. Don't reuse the id of a removed rule. `docs/spec/known-gaps.md` lists known defects (`GAP-xx`), so check there before treating odd behaviour as new. `docs/architecture/` has C4 diagrams and `docs/TECH_STACK.md` covers setup, operation and troubleshooting. `docs/changes/` has the intent and plan of each change.
+
+Code follows `docs/STANDARDS.md`; changes are reviewed against `docs/REVIEW.md`.
 
 ## Architecture
 
@@ -36,6 +38,7 @@ Hexagonal: `domain/` (pure logic) ← `application/` (use cases and `ports.py` P
 - `TickerService` only reads stored data. `TickerLoader` is the only user of the market data provider. The app downloads only when a customer adds a ticker that isn't stored (`CustomerService.watch` → `TickerLoader.load_new`); refreshing is the loader CLI's job.
 - `PortfolioService` builds on `CustomerService` and `TickerService`; the calculations are in `domain/portfolio.py`.
 - The UI (`adapters/streamlit_app.py`) talks only to the services. Ticker queries go through `load('<TickerService method>', symbol, ...)`, cached for 15 minutes, so anything that changes data must clear that cache. The loader is a separate process and can't clear it.
+- `TickerRepository.prices()` reads the full history with every column, which is slow in a loop over tickers. Use `daily_closes()` or `splits()` of `TickerService` when they are enough.
 - Services take a `clock`, so tests can fix "today". Tests use the in-memory adapters in `tests/fakes.py`: a change to a port may need the fakes updated too. The UI, Postgres and yfinance adapters have almost no automated tests.
 
 ### Portfolio accounting
@@ -50,6 +53,8 @@ These rules span several modules and are easy to break:
 - Dividend yields are percentages (4.35 = 4.35%); payout ratio, margins, returns and growth are fractions.
 
 ### Database
+
+The repositories share one connection pool, created in `bootstrap.py`. Connections go back to it, so don't change their settings: set `row_factory` on the cursor, for example. Without a database, each query waits about 5 s and raises `StorageUnavailable`: let it reach `main()` in the UI, so the page stops. Its message is shown to customers and must not quote `DATABASE_URL`, which holds the password.
 
 Plain SQL through psycopg, with no ORM or migration tool. `db/init/*.sql` runs in order when the database is created, and `make db-schema` runs all of it again to upgrade an existing one, so every script must be idempotent (`IF NOT EXISTS`, drop and re-add constraints). Put schema changes in a new numbered file.
 

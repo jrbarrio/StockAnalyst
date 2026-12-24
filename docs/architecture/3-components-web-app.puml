@@ -22,6 +22,8 @@ Container_Boundary(web, "Web app") {
     Component(tickerrepo, "PostgresTickerRepository", "adapters/postgres_repository.py", "Implements TickerRepository")
     Component(provider, "YFinanceProvider", "adapters/yfinance_provider.py", "Implements MarketDataProvider")
   }
+
+  Component(pool, "Connection pool", "psycopg_pool, created in bootstrap.py", "Up to 10 connections shared by both repositories, each checked before use")
 }
 
 System_Ext(google, "Google Identity", "OpenID Connect provider")
@@ -47,8 +49,9 @@ Rel(tickers, tickerrepo, "Reads ticker data")
 Rel(tickerloader, tickerrepo, "Saves snapshots")
 Rel(tickerloader, provider, "Fetches snapshots")
 
-Rel(customerrepo, db, "Reads and writes", "SQL")
-Rel(tickerrepo, db, "Reads and writes", "SQL")
+Rel(customerrepo, pool, "Takes connections from")
+Rel(tickerrepo, pool, "Takes connections from")
+Rel(pool, db, "Reads and writes", "SQL")
 Rel(provider, yahoo, "Downloads", "HTTPS")
 
 SHOW_LEGEND()
