@@ -40,5 +40,5 @@ Recording a transaction for a ticker that isn't followed also adds it.
   tickers, else the first of Observation. With no tickers, a welcome message explains how to start.
 - **WAT-14** The sidebar shows when the selected ticker's data was loaded and the date of its latest price.
 
-Code: `application/customers.py` (`watch`, `unwatch`, `watchlist_items`), `adapters/streamlit_app.py` (`page_tickers`).
-Tests: `tests/test_customers.py`.
+Code: `application/customers.py` (`watch`, `unwatch`, `watchlist_items`), `adapters/streamlit_app.py` (`page_tickers`),
+`adapters/api/watchlist.py`, `frontend/src/pages/TickerLists.tsx`. Tests: `tests/test_customers.py`, `tests/test_api.py`.

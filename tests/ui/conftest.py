@@ -17,11 +17,11 @@ SCREENSHOTS = PROJECT / 'tests' / 'ui' / 'screenshots'
 UIS = {'streamlit': (StreamlitServer, StreamlitPage), 'react': (ApiServer, ReactPage)}
 # Tests of the pages that React doesn't have yet, with the step of docs/changes/04-react-frontend that brings them.
 NOT_IN_REACT_YET = {
-    'test_open_a_ticker': 5, 'test_criteria_in_the_technical_tab': 5, 'test_criteria_without_data': 5,
-    'test_tickers.py': 5, 'test_ticker_details.py': 5, 'test_portfolio_value.py': 6,
+    'test_portfolio_value.py': 6, 'test_add_a_ticker_that_is_not_stored': 7, 'test_tickers_move_between_the_lists': 7,
+    'test_removing_a_ticker_with_transactions_asks_first': 6,
     'test_transactions.py': 7, 'test_dividends.py': 7, 'test_small_screens_and_keyboard.py': 7,
     'test_a_customer_is_recognized_by_subject_when_the_email_changes': 6, 'test_customers_do_not_see_each_others_data': 6,
-    'test_text_on_the_tags_is_dark': 5, 'test_messages_and_commands_can_be_read': 6,
+    'test_messages_and_commands_can_be_read': 6,
 }
 RULE = re.compile(r'\*\*([A-Z]+-\d+)\*\*')
 

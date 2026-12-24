@@ -49,7 +49,8 @@ Loader CLI ───┘            │                      └─ yfinance prov
 
 - **ARC-03** Ticker detail queries are cached for 15 minutes. Adding a ticker or recording a transaction clears the cache;
   the loader, a separate process, doesn't, so refreshed data can take up to 15 minutes to appear there. Portfolio and
-  alerts are computed on every page run.
+  alerts are computed on every page run. In React the browser keeps the ticker details, and any change discards them too;
+  the server caches nothing, so reloading the page shows the new data at once.
 - **ARC-04** If the database can't be reached, the page says so, with the reason, and suggests `make db-up`. If
   `DATABASE_URL` is malformed, the reason says so without quoting it, as it holds the password. The message takes about
   5 s to appear, the time a query waits for a connection, plus up to about 2 s to find out the reason if the server

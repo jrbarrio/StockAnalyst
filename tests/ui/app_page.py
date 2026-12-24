@@ -49,9 +49,12 @@ class AppPage(ABC):
         self.settle()
 
     def go_to(self, title):
-        self.sidebar.get_by_role('link', name=title).click()
+        self.go_to_link(title)
         expect(self.main.get_by_role('heading', level=1)).to_be_visible()
         self.settle()
+
+    def go_to_link(self, title):
+        self.sidebar.get_by_role('link', name=title).click()
 
     def open_tab(self, name):
         self.page.get_by_role('tab', name=name, exact=True).click()

@@ -155,16 +155,16 @@ Check: the alerts tests pass on React, including 41 tickers in one cell.
 
 ## Step 5: My tickers
 
-- [ ] The watchlist operations and those of each tab. Each tab asks for its data when it opens. A tab that fails says so
+- [x] The watchlist operations and those of each tab. Each tab asks for its data when it opens. A tab that fails says so
       without affecting the others, unless the database is down.
-- [ ] Sidebar lists, adding with its waiting message, and removing with its confirmation. Removing deletes the ticker's
+- [x] Sidebar lists, adding with its waiting message, and removing with its confirmation. Removing deletes the ticker's
       transactions: try it only on the in-memory data.
-- [ ] The selected ticker is in the address: `/stock?symbol=TEF.MC`. A symbol the customer doesn't follow shows the default
+- [x] The selected ticker is in the address: `/stock?symbol=TEF.MC`. A symbol the customer doesn't follow shows the default
       ticker, as now.
-- [ ] Charts in `src/charts/`: price, technical, dividends and ratings, with the colours of `adapters/theme.py` copied to
+- [x] Charts in `src/charts/`: price, technical, dividends and ratings, with the colours of `adapters/theme.py` copied to
       `src/theme.ts`.
-- [ ] News links only with `http` or `https`; any other is shown as text.
-- [ ] Tests: reload, back and a bookmark keep the ticker; a `javascript:` news link isn't a link; a name with HTML is shown
+- [x] News links only with `http` or `https`; any other is shown as text.
+- [x] Tests: reload, back and a bookmark keep the ticker; a `javascript:` news link isn't a link; a name with HTML is shown
       as text, also in charts.
 
 Check: the ticker tests pass on React. Measure the Technical tab with Max on the ticker with most history.
@@ -219,7 +219,7 @@ With the step that changes it:
 - [x] Step 3: `system/architecture.md`: **ARC-01**, **ARC-02**, **ARC-04**, **ARC-07**, **ARC-08**, and new rules for the
       API, its errors and changes from other addresses. `accounts/sign-in-and-profile.md`: **ACC-03**, **ACC-06**,
       **ACC-07**, and a new rule for what the cookie holds. Remove GAP-12 in step 9, as Streamlit has it until then.
-- [ ] Step 5: **ARC-03**, and a new TKD rule for the ticker in the address.
+- [x] Step 5: **ARC-03**, and a new TKD rule for the ticker in the address.
 - [ ] Step 7: a new DIV rule for the cash or scrip control.
 - [ ] Steps 3 and 9: `system/configuration-and-operations.md` (**OPS-02**, settings, commands), `docs/TECH_STACK.md`,
       `README.md`, `CLAUDE.md` and the architecture diagrams.

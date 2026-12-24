@@ -10,6 +10,7 @@ import {Message} from './components/Message';
 import {Alerts} from './pages/Alerts';
 import {Profile} from './pages/Profile';
 import {SignIn} from './pages/SignIn';
+import {Tickers} from './pages/Tickers';
 
 export function App() {
   const busy = useIsFetching() + useIsMutating() > 0;
@@ -38,7 +39,7 @@ function Pages({customer}: {customer: Schemas['Account']}) {
   return (
     <Routes>
       <Route path="/" element={<ToCome title="My portfolio" />} />
-      <Route path="/stock" element={<ToCome title="My tickers" />} />
+      <Route path="/stock" element={<Tickers />} />
       <Route path="/alerts" element={<Alerts />} />
       <Route path="/profile" element={<Profile customer={customer} />} />
       <Route path="*" element={<Navigate to="/" replace />} />

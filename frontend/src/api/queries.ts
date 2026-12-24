@@ -1,7 +1,11 @@
 /** What the pages ask for, and for how long each answer is good. */
 import {MutationCache, QueryCache, QueryClient, queryOptions, useMutation} from '@tanstack/react-query';
-import {ApiError, request} from './client';
+import type {PERIODS, PeriodLabel} from '../components/periods';
+import {ApiError, request, type Schemas} from './client';
 import {setOutage} from './outage';
+
+const MINUTE = 60 * 1000;
+type Period = (typeof PERIODS)[PeriodLabel];
 
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({onError: noticeError}),
@@ -21,6 +25,56 @@ export const sessionQuery = queryOptions({
 });
 
 export const alertsQuery = queryOptions({queryKey: ['alerts'], queryFn: () => request('get', '/api/alerts', {})});
+
+export const watchlistQuery = queryOptions({
+  queryKey: ['watchlist'], queryFn: () => request('get', '/api/watchlist', {}),
+});
+
+// The details of a ticker change only when its data is loaded again, usually once a day.
+const DETAILS = {staleTime: 15 * MINUTE, gcTime: 15 * MINUTE};
+
+export const tickerQuery = (symbol: string) => queryOptions({
+  queryKey: ['ticker', symbol], queryFn: () => request('get', '/api/tickers/{symbol}', {path: {symbol}}), ...DETAILS,
+});
+
+export const pricesQuery = (symbol: string, period: Period) => queryOptions({
+  queryKey: ['prices', symbol, period],
+  queryFn: () => request('get', '/api/tickers/{symbol}/prices', {path: {symbol}, query: {period}}), ...DETAILS,
+});
+
+export const technicalQuery = (symbol: string) => queryOptions({
+  queryKey: ['technical', symbol],
+  queryFn: () => request('get', '/api/tickers/{symbol}/technical', {path: {symbol}}), ...DETAILS,
+});
+
+export const indicatorsQuery = (symbol: string, period: Period) => queryOptions({
+  queryKey: ['indicators', symbol, period],
+  queryFn: () => request('get', '/api/tickers/{symbol}/indicators', {path: {symbol}, query: {period}}), ...DETAILS,
+});
+
+export const statementQuery = (symbol: string, statement: Schemas['Statement'], frequency: Schemas['Frequency']) => queryOptions({
+  queryKey: ['statement', symbol, statement, frequency],
+  queryFn: () => request('get', '/api/tickers/{symbol}/statements/{statement}/{frequency}',
+    {path: {symbol, statement, frequency}}),
+  ...DETAILS,
+});
+
+export const tickerDividendsQuery = (symbol: string) => queryOptions({
+  queryKey: ['ticker dividends', symbol],
+  queryFn: () => request('get', '/api/tickers/{symbol}/dividends', {path: {symbol}}), ...DETAILS,
+});
+
+export const analystsQuery = (symbol: string) => queryOptions({
+  queryKey: ['analysts', symbol], queryFn: () => request('get', '/api/tickers/{symbol}/analysts', {path: {symbol}}), ...DETAILS,
+});
+
+export const holdersQuery = (symbol: string) => queryOptions({
+  queryKey: ['holders', symbol], queryFn: () => request('get', '/api/tickers/{symbol}/holders', {path: {symbol}}), ...DETAILS,
+});
+
+export const newsQuery = (symbol: string) => queryOptions({
+  queryKey: ['news', symbol], queryFn: () => request('get', '/api/tickers/{symbol}/news', {path: {symbol}}), ...DETAILS,
+});
 
 /** A change to the customer's data. Whatever the pages keep may be wrong after it. */
 export function useChange<Input, Output>(change: (input: Input) => Promise<Output>) {

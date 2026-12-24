@@ -41,6 +41,212 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/watchlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Watchlist
+         * @description In alphabetical order.
+         */
+        get: operations["watchlist"];
+        put?: never;
+        /**
+         * Follow
+         * @description Downloads the ticker if it isn't stored.
+         */
+        post: operations["follow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/watchlist/{symbol}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unfollow
+         * @description Deletes its transactions too.
+         */
+        delete: operations["unfollow"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tickers/{symbol}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ticker */
+        get: operations["ticker"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tickers/{symbol}/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Prices
+         * @description The bars of the period, weekly if it is long. Null if there are none.
+         */
+        get: operations["prices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tickers/{symbol}/technical": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Technical
+         * @description Null if there are no prices.
+         */
+        get: operations["technical"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tickers/{symbol}/indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Indicators
+         * @description Always daily.
+         */
+        get: operations["indicators"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tickers/{symbol}/statements/{statement}/{frequency}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Financial Statement */
+        get: operations["financial_statement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tickers/{symbol}/dividends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ticker Dividends */
+        get: operations["ticker_dividends"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tickers/{symbol}/analysts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Analysts */
+        get: operations["analysts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tickers/{symbol}/holders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Holders */
+        get: operations["holders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tickers/{symbol}/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** News */
+        get: operations["news"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -57,6 +263,11 @@ export interface components {
             created_at: string | null;
             /** Last Login At */
             last_login_at: string | null;
+        };
+        /** AddedTicker */
+        AddedTicker: {
+            /** Symbol */
+            symbol: string;
         };
         /** Alert */
         Alert: {
@@ -85,6 +296,38 @@ export interface components {
             alerts: components["schemas"]["Alert"][];
             totals: components["schemas"]["AlertTotals"];
         };
+        /** Analysts */
+        Analysts: {
+            /** Consensus */
+            consensus: string | null;
+            /** Opinions */
+            opinions: number | null;
+            targets: components["schemas"]["PriceTargets"] | null;
+            /** Trends */
+            trends: components["schemas"]["RecommendationTrend"][];
+        };
+        /**
+         * AtAGlance
+         * @description Each part is null if it couldn't be worked out.
+         */
+        AtAGlance: {
+            screen: components["schemas"]["Screen"] | null;
+            /** Trend */
+            trend: string | null;
+            /** Rsi */
+            rsi: number | null;
+            /** Rsi Zone */
+            rsi_zone: string | null;
+            /** Target */
+            target: number | null;
+            /** Target Change */
+            target_change: number | null;
+            next_dividend: components["schemas"]["NextDividend"] | null;
+            /** Shares */
+            shares: number;
+            /** Value */
+            value: number | null;
+        };
         /** Criterion */
         Criterion: {
             /** Name */
@@ -99,6 +342,16 @@ export interface components {
             /** Detail */
             detail: string;
         };
+        /** DatedValue */
+        DatedValue: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Value */
+            value: number;
+        };
         /** Error */
         Error: {
             /**
@@ -108,6 +361,252 @@ export interface components {
             code: "not_signed_in" | "forbidden_origin" | "not_found" | "ticker_not_found" | "oversold" | "exchange_rate_not_loaded" | "invalid_input" | "storage_unavailable" | "internal";
             /** Message */
             message: string;
+        };
+        /** FinancialStatement */
+        FinancialStatement: {
+            /** Periods */
+            periods: string[];
+            /** Lines */
+            lines: components["schemas"]["StatementLine"][];
+        };
+        /** FollowedTicker */
+        FollowedTicker: {
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string | null;
+            /** Owned */
+            owned: boolean;
+            /** Change */
+            change: number | null;
+            /** Transactions */
+            transactions: number;
+        };
+        /**
+         * Frequency
+         * @enum {string}
+         */
+        Frequency: "annual" | "quarterly";
+        /** Holders */
+        Holders: {
+            /** Major */
+            major: components["schemas"]["MajorHolder"][];
+            /** Institutional */
+            institutional: components["schemas"]["InstitutionalHolder"][];
+        };
+        /** Indicators */
+        Indicators: {
+            /** Dates */
+            dates: string[];
+            /** Close */
+            close: (number | null)[];
+            /** Ema12 */
+            ema12: (number | null)[];
+            /** Ema26 */
+            ema26: (number | null)[];
+            /** Sma50 */
+            sma50: (number | null)[];
+            /** Sma200 */
+            sma200: (number | null)[];
+            /** Bb Upper */
+            bb_upper: (number | null)[];
+            /** Bb Lower */
+            bb_lower: (number | null)[];
+            /** Rsi */
+            rsi: (number | null)[];
+            /** Adx */
+            adx: (number | null)[];
+        };
+        /** InstitutionalHolder */
+        InstitutionalHolder: {
+            /** Holder */
+            holder: string;
+            /** Date Reported */
+            date_reported: string | null;
+            /** Pct Held */
+            pct_held: number | null;
+            /** Shares */
+            shares: number | null;
+            /** Value */
+            value: number | null;
+            /** Pct Change */
+            pct_change: number | null;
+        };
+        /** KeyFigures */
+        KeyFigures: {
+            /** Price */
+            price: number | null;
+            /** Change */
+            change: number | null;
+            /** Change Rate */
+            change_rate: number | null;
+            /** Fifty Two Week Low */
+            fifty_two_week_low: number | null;
+            /** Fifty Two Week High */
+            fifty_two_week_high: number | null;
+            /** Volume */
+            volume: number | null;
+            /** Average Volume */
+            average_volume: number | null;
+            /** Market Cap */
+            market_cap: number | null;
+            /** Dividend Yield Pct */
+            dividend_yield_pct: number | null;
+            /** Trailing Pe */
+            trailing_pe: number | null;
+            /** Forward Pe */
+            forward_pe: number | null;
+            /** Trailing Eps */
+            trailing_eps: number | null;
+            /** Price To Book */
+            price_to_book: number | null;
+            /** Beta */
+            beta: number | null;
+        };
+        /** MajorHolder */
+        MajorHolder: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: number | null;
+        };
+        /** MovingAverage */
+        MovingAverage: {
+            /** Window */
+            window: number;
+            /** Values */
+            values: (number | null)[];
+        };
+        /** MovingAverages */
+        MovingAverages: {
+            /** Dates */
+            dates: string[];
+            /** Lines */
+            lines: components["schemas"]["MovingAverage"][];
+        };
+        /** NewTicker */
+        NewTicker: {
+            /** Symbol */
+            symbol: string;
+        };
+        /** NewsArticle */
+        NewsArticle: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string | null;
+            /** Provider */
+            provider: string | null;
+            /** Published At */
+            published_at: string | null;
+        };
+        /** NextDividend */
+        NextDividend: {
+            /** Per Share */
+            per_share: number | null;
+            /** Ex Date */
+            ex_date: string | null;
+            /** Pay Date */
+            pay_date: string | null;
+            /** Estimated */
+            estimated: boolean;
+        };
+        /** PeriodSummary */
+        PeriodSummary: {
+            /** Change */
+            change: number | null;
+            /** High */
+            high: number | null;
+            /** Low */
+            low: number | null;
+            /** Last */
+            last: number | null;
+            /**
+             * Last Date
+             * Format: date
+             */
+            last_date: string;
+        };
+        /** PriceTargets */
+        PriceTargets: {
+            /** Mean */
+            mean: number | null;
+            /** Low */
+            low: number | null;
+            /** High */
+            high: number | null;
+            /** Upside */
+            upside: number | null;
+        };
+        /** Prices */
+        Prices: {
+            /** Dates */
+            dates: string[];
+            /** Open */
+            open: (number | null)[];
+            /** High */
+            high: (number | null)[];
+            /** Low */
+            low: (number | null)[];
+            /** Close */
+            close: (number | null)[];
+            /** Adj Close */
+            adj_close: (number | null)[];
+            /** Volume */
+            volume: (number | null)[];
+            averages: components["schemas"]["MovingAverages"];
+            summary: components["schemas"]["PeriodSummary"];
+        };
+        /** Profile */
+        Profile: {
+            /** Long Business Summary */
+            long_business_summary: string | null;
+            /** Website */
+            website: string | null;
+            /** Sector */
+            sector: string | null;
+            /** Industry */
+            industry: string | null;
+            /** Country */
+            country: string | null;
+            /** City */
+            city: string | null;
+            /** Full Time Employees */
+            full_time_employees: number | null;
+        };
+        /** RecommendationTrend */
+        RecommendationTrend: {
+            /** Period */
+            period: string;
+            /** Months Ago */
+            months_ago: number;
+            /** Strong Buy */
+            strong_buy: number;
+            /** Buy */
+            buy: number;
+            /** Hold */
+            hold: number;
+            /** Sell */
+            sell: number;
+            /** Strong Sell */
+            strong_sell: number;
+        };
+        /** Risk */
+        Risk: {
+            /** Annual Return */
+            annual_return: number | null;
+            /** Volatility */
+            volatility: number | null;
+            /** Sharpe */
+            sharpe: number | null;
+            /** Sortino */
+            sortino: number | null;
+            /** Max Drawdown */
+            max_drawdown: number | null;
+            /** Avg Drawdown Days */
+            avg_drawdown_days: number | null;
         };
         /** Screen */
         Screen: {
@@ -134,6 +633,164 @@ export interface components {
             /** Sign In Configured */
             sign_in_configured: boolean;
             customer: components["schemas"]["Account"] | null;
+        };
+        /** Signals */
+        Signals: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Price */
+            price: number;
+            /** Sma50 */
+            sma50: number | null;
+            /** Sma200 */
+            sma200: number | null;
+            /** Trend */
+            trend: string;
+            /** Rsi */
+            rsi: number | null;
+            /** Rsi Zone */
+            rsi_zone: string;
+            /** Adx */
+            adx: number | null;
+            /** Adx Strength */
+            adx_strength: string;
+            /** Bb Upper */
+            bb_upper: number | null;
+            /** Bb Middle */
+            bb_middle: number | null;
+            /** Bb Lower */
+            bb_lower: number | null;
+            /** Bb Position */
+            bb_position: string;
+            /** Ema Signal */
+            ema_signal: string;
+            /** Ema Cross Days */
+            ema_cross_days: number | null;
+            /** Year Low */
+            year_low: number | null;
+            /** Year High */
+            year_high: number | null;
+            /** Target */
+            target: number | null;
+            /** Target Change */
+            target_change: number | null;
+        };
+        /**
+         * Statement
+         * @enum {string}
+         */
+        Statement: "income_stmt" | "balance_sheet" | "cashflow";
+        /** StatementLine */
+        StatementLine: {
+            /** Name */
+            name: string;
+            /** Values */
+            values: (number | null)[];
+        };
+        /** Statistics */
+        Statistics: {
+            /** Enterprise Value */
+            enterprise_value: number | null;
+            /** Enterprise To Ebitda */
+            enterprise_to_ebitda: number | null;
+            /** Enterprise To Revenue */
+            enterprise_to_revenue: number | null;
+            /** Price To Sales Trailing 12M */
+            price_to_sales_trailing_12m: number | null;
+            /** Trailing Peg Ratio */
+            trailing_peg_ratio: number | null;
+            /** Profit Margins */
+            profit_margins: number | null;
+            /** Operating Margins */
+            operating_margins: number | null;
+            /** Return On Assets */
+            return_on_assets: number | null;
+            /** Return On Equity */
+            return_on_equity: number | null;
+            /** Revenue Growth */
+            revenue_growth: number | null;
+            /** Total Cash */
+            total_cash: number | null;
+            /** Total Debt */
+            total_debt: number | null;
+            /** Debt To Equity */
+            debt_to_equity: number | null;
+            /** Current Ratio */
+            current_ratio: number | null;
+            /** Free Cashflow */
+            free_cashflow: number | null;
+        };
+        /** Technical */
+        Technical: {
+            signals: components["schemas"]["Signals"];
+            risk: components["schemas"]["Risk"] | null;
+            /** Summary */
+            summary: string;
+            /** Key Risk */
+            key_risk: string | null;
+            /** Catalyst */
+            catalyst: string | null;
+            screen: components["schemas"]["Screen"] | null;
+        };
+        /** Ticker */
+        Ticker: {
+            /** Symbol */
+            symbol: string;
+            /**
+             * Loaded At
+             * Format: date-time
+             */
+            loaded_at: string;
+            /** Price Date */
+            price_date: string | null;
+            details: components["schemas"]["TickerDetails"] | null;
+        };
+        /** TickerDetails */
+        TickerDetails: {
+            /** Name */
+            name: string;
+            /** Exchange */
+            exchange: string | null;
+            /** Currency */
+            currency: string | null;
+            figures: components["schemas"]["KeyFigures"];
+            glance: components["schemas"]["AtAGlance"];
+            profile: components["schemas"]["Profile"];
+            statistics: components["schemas"]["Statistics"];
+        };
+        /** TickerDividends */
+        TickerDividends: {
+            /** Payments */
+            payments: components["schemas"]["DatedValue"][];
+            /** Last Year */
+            last_year: components["schemas"]["DatedValue"][];
+            /** Last Two Years */
+            last_two_years: components["schemas"]["DatedValue"][];
+            /** Per Year */
+            per_year: components["schemas"]["YearlyDividend"][];
+            /** This Year */
+            this_year: number;
+            /** Annual Rate */
+            annual_rate: number | null;
+            /** Five Year Avg Yield Pct */
+            five_year_avg_yield_pct: number | null;
+            /** Payout Ratio */
+            payout_ratio: number | null;
+            /** Ex Dividend Date */
+            ex_dividend_date: string | null;
+            next_dividend: components["schemas"]["NextDividend"] | null;
+            /** Splits */
+            splits: components["schemas"]["DatedValue"][];
+        };
+        /** YearlyDividend */
+        YearlyDividend: {
+            /** Year */
+            year: number;
+            /** Per Share */
+            per_share: number;
         };
     };
     responses: never;
@@ -189,6 +846,382 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Alerts"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    watchlist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowedTicker"][];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    follow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTicker"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddedTicker"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    unfollow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ticker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticker"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    prices: {
+        parameters: {
+            query?: {
+                period?: "1mo" | "3mo" | "6mo" | "ytd" | "1y" | "2y" | "5y" | "10y" | "max";
+            };
+            header?: never;
+            path: {
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Prices"] | null;
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    technical: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Technical"] | null;
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    indicators: {
+        parameters: {
+            query?: {
+                period?: "1mo" | "3mo" | "6mo" | "ytd" | "1y" | "2y" | "5y" | "10y" | "max";
+            };
+            header?: never;
+            path: {
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Indicators"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    financial_statement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                statement: components["schemas"]["Statement"];
+                frequency: components["schemas"]["Frequency"];
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialStatement"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ticker_dividends: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TickerDividends"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    analysts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Analysts"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    holders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Holders"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    news: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsArticle"][];
                 };
             };
             /** @description Default Response */

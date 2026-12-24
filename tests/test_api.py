@@ -13,7 +13,7 @@ from stockanalyst.application.portfolio import PortfolioService
 from stockanalyst.application.service import TickerService
 from stockanalyst.bootstrap import Services
 from stockanalyst.domain.errors import StorageUnavailable
-from tests.fakes import FakeCustomerRepository, FakeProvider, FakeRepository, snapshot
+from tests.fakes import FakeCustomerRepository, FakeProvider, FakeRepository, daily_prices, snapshot
 
 APP_URL = 'http://localhost:8502'
 NOW = datetime(2026, 9, 27, 12, 0, tzinfo=timezone.utc)
@@ -237,3 +237,70 @@ def test_alerts(sign_in):
     client = sign_in()
     assert client.get('/api/alerts').json() == {
         'alerts': [], 'totals': {'all_met': 0, 'entry_signals': 0, 'checked': 0}}
+
+
+# --- My tickers --------------------------------------------------------------------
+
+def follow(client, symbol):
+    return client.post('/api/watchlist', json={'symbol': symbol})
+
+
+def test_follow_and_stop_following(sign_in):
+    client = sign_in()
+    assert follow(client, ' tef.mc ').json() == {'symbol': 'TEF.MC'}
+    assert follow(client, 'SAN.MC').json() == {'symbol': 'SAN.MC'}  # downloaded
+    assert client.get('/api/watchlist').json() == [
+        {'symbol': 'SAN.MC', 'name': 'SAN.MC Inc.', 'owned': False, 'change': None, 'transactions': 0},
+        {'symbol': 'TEF.MC', 'name': 'TEF.MC Inc.', 'owned': False, 'change': None, 'transactions': 0}]
+    assert client.delete('/api/watchlist/TEF.MC').status_code == 204
+    assert [ticker['symbol'] for ticker in client.get('/api/watchlist').json()] == ['SAN.MC']
+
+
+@pytest.mark.parametrize('symbol, expected', [
+    ('NOSUCH', (404, 'ticker_not_found')), ('', (422, 'invalid_input')), ('A\x00B', (422, 'invalid_input')),
+    ('A' * 1000, (422, 'invalid_input')), (None, (422, 'invalid_input'))])
+def test_tickers_that_cannot_be_followed(sign_in, symbol, expected):
+    client = sign_in()
+    assert code(follow(client, symbol)) == expected
+    assert client.get('/api/watchlist').json() == []
+
+
+TICKER_PATHS = ['', '/prices', '/technical', '/indicators', '/statements/cashflow/annual', '/dividends', '/analysts',
+                '/holders', '/news']
+
+
+@pytest.mark.parametrize('path', TICKER_PATHS)
+def test_only_followed_tickers_can_be_seen(sign_in, path):
+    ana, luis = sign_in(ANA), sign_in(LUIS)
+    follow(ana, 'TEF.MC')
+    assert ana.get(f'/api/tickers/tef.mc{path}').status_code == 200
+    assert code(luis.get(f'/api/tickers/TEF.MC{path}')) == (404, 'ticker_not_found')
+
+
+@pytest.mark.parametrize('path', ['/prices?period=3y', '/indicators?period=', '/statements/other/annual'])
+def test_unknown_options(sign_in, path):
+    client = sign_in()
+    follow(client, 'TEF.MC')
+    assert code(client.get(f'/api/tickers/TEF.MC{path}')) == (422, 'invalid_input')
+
+
+def test_missing_values_are_null(services, sign_in):
+    prices = daily_prices()
+    prices.iloc[-1, prices.columns.get_loc('volume')] = float('nan')
+    services.tickers.repository.save(snapshot('TEF.MC', prices))
+    client = sign_in()
+    follow(client, 'TEF.MC')
+    shown = client.get('/api/tickers/TEF.MC/prices?period=max').json()
+    assert shown['averages']['lines'][2]['values'][198:200] == [None, 10.0]
+    assert client.get('/api/tickers/TEF.MC/prices?period=1mo').json()['volume'][-2:] == [1000.0, None]
+
+
+def test_a_part_that_fails_does_not_hide_the_rest_of_the_ticker(services, sign_in, monkeypatch):
+    client = sign_in()
+    follow(client, 'TEF.MC')
+
+    def dividend_screen(symbol):
+        raise RuntimeError('unexpected data')
+    monkeypatch.setattr(services.tickers, 'dividend_screen', dividend_screen)
+    details = client.get('/api/tickers/TEF.MC').json()['details']
+    assert (details['glance']['screen'], details['glance']['trend']) == (None, 'mixed')

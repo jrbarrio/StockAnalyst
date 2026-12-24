@@ -5,6 +5,9 @@ as `–`; a section without data shows a message and doesn't break the rest of t
 the whole page stops instead ([ARC-04](../system/architecture.md#behaviour-across-features)).
 
 - **TKD-01** A ticker page needs at least a price or a long name; otherwise it shows "No data found".
+- **TKD-22** In React, the address holds the ticker: `/stock?symbol=TEF.MC`. Reloading, going back or a bookmark show the same
+  one. If the customer doesn't follow it, or there is none, the default ticker is shown. Streamlit's address doesn't say
+  which ticker is shown.
 
 ## Header
 
@@ -85,7 +88,9 @@ See [Technical analysis](technical-analysis.md) and [Dividend value criteria](..
 ## News
 
 - **TKD-20** The 15 newest articles, with a link, the publisher and the date. Older articles stay stored after they
-  leave Yahoo's feed.
+  leave Yahoo's feed. In React, a link to anything but a web address (`http` or `https`) is shown as text; so is the
+  company's website.
 
-Code: `application/service.py`, `domain/prices.py`, `domain/models.py`, `adapters/streamlit_app.py` (`render_*`).
-Tests: `tests/test_prices.py`, `tests/test_service.py`.
+Code: `application/service.py`, `domain/prices.py`, `domain/models.py`, `adapters/streamlit_app.py` (`render_*`),
+`adapters/api/tickers.py`, `frontend/src/pages/ticker/`. Tests: `tests/test_prices.py`, `tests/test_service.py`,
+`tests/test_api.py`.

@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
-from stockanalyst.adapters.api import alerts, session
+from stockanalyst.adapters.api import alerts, session, tickers, watchlist
 from stockanalyst.adapters.api.dependencies import SignedInCustomer
 from stockanalyst.adapters.api.errors import HANDLERS
 from stockanalyst.adapters.api.guard import Guard
@@ -30,7 +30,8 @@ def create_app(services, settings):
     app.state.google = google_client(settings)
 
     app.include_router(session.router)
-    app.include_router(alerts.router)
+    for page in (alerts, watchlist, tickers):
+        app.include_router(page.router)
     app.include_router(pages)  # the last one: it answers whatever is left
     app.mount('/assets', ClientFiles(directory=settings.client_folder / 'assets', check_dir=False))
 
