@@ -11,6 +11,7 @@ Python 3.14 or later with `uv`, Docker with Compose, and a Google OAuth client.
 | `DATABASE_URL` | Environment of the app and the loader | `postgresql://stockanalyst:stockanalyst@localhost:5432/stockanalyst` |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | `.env`, read by Docker Compose | `stockanalyst` (all three), `5432` |
 | Google client id and secret, cookie secret, redirect URI | `.streamlit/secrets.toml` | None |
+| Theme, font and serving of `static/` | `.streamlit/config.toml`, committed | See [ARC-08](architecture.md#behaviour-across-features) |
 | `BACKUP_DIR` | Environment of the backup commands; an absolute path | `~/backups/stockanalyst` |
 | Base currency | `BASE_CURRENCY` in `stockanalyst/config.py` | `EUR` |
 

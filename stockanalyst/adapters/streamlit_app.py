@@ -9,6 +9,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
+from stockanalyst.adapters import theme
 from stockanalyst.bootstrap import build_services
 from stockanalyst.domain.customers import VerifiedIdentity
 from stockanalyst.domain.dividends import ESTIMATED
@@ -58,17 +59,8 @@ PORTFOLIO_VIEWS = {
     'Gain': 'value plus dividends collected minus net invested: what you have earned so far',
 }
 
-# Colours for portfolio holdings, largest holding first (same colour in the value chart and the allocation donut).
-HOLDING_COLORS = ['#2f7ed8', '#f28f43', '#57ab5a', '#a47fd1', '#e5534b', '#39b3c6', '#c9a227', '#d162a4']
-
-# RecommendationTrend field -> (legend label, colour).
-RECOMMENDATION_BARS = {
-    'strong_buy': ('Strong buy', '#1a7f37'),
-    'buy': ('Buy', '#57ab5a'),
-    'hold': ('Hold', '#c9a227'),
-    'sell': ('Sell', '#e5534b'),
-    'strong_sell': ('Strong sell', '#a40e26'),
-}
+# RecommendationTrend field -> legend label.
+RATINGS = {'strong_buy': 'Strong buy', 'buy': 'Buy', 'hold': 'Hold', 'sell': 'Sell', 'strong_sell': 'Strong sell'}
 
 
 # ---------------------------------------------------------------------------
@@ -178,9 +170,11 @@ def render_chart(symbol):
     if chart_type == 'Candles':
         fig.add_trace(go.Candlestick(
             x=visible.index, open=visible['open'], high=visible['high'], low=visible['low'],
-            close=visible['close'], name='Price'), row=1, col=1)
+            close=visible['close'], name='Price', increasing_line_color=theme.RISE,
+            decreasing_line_color=theme.FALL), row=1, col=1)
     else:
-        fig.add_trace(go.Scatter(x=visible.index, y=visible['close'], name='Close', mode='lines'), row=1, col=1)
+        fig.add_trace(go.Scatter(x=visible.index, y=visible['close'], name='Close', mode='lines',
+                                 line={'color': theme.VALUE}), row=1, col=1)
 
     # Averages use full daily history so long windows start at the left edge of the chart.
     closes = safe('daily_closes', symbol) if overlays else None
@@ -188,9 +182,10 @@ def render_chart(symbol):
         window = int(label.split()[1])
         sma = closes.rolling(window).mean()
         sma = sma[sma.index >= start]
-        fig.add_trace(go.Scatter(x=sma.index, y=sma, name=label, mode='lines', line={'width': 1.2}), row=1, col=1)
+        fig.add_trace(go.Scatter(x=sma.index, y=sma, name=label, mode='lines',
+                                 line={'width': 1.2, 'color': theme.AVERAGES[label]}), row=1, col=1)
 
-    fig.add_trace(go.Bar(x=visible.index, y=visible['volume'], name='Volume', marker_color='rgba(120,120,120,0.5)'),
+    fig.add_trace(go.Bar(x=visible.index, y=visible['volume'], name='Volume', marker_color=theme.VOLUME),
                   row=2, col=1)
     fig.update_layout(height=620, xaxis_rangeslider_visible=False, margin={'l': 10, 'r': 10, 't': 10, 'b': 10},
                       legend={'orientation': 'h', 'y': 1.02, 'x': 0})
@@ -249,19 +244,21 @@ def render_technical(symbol, currency):
     ind = safe('indicators', symbol, PERIODS[period_label])
     if not is_empty(ind):
         fig = make_subplots(rows=3, cols=1, shared_xaxes=True, row_heights=[0.6, 0.2, 0.2], vertical_spacing=0.04)
-        band = {'width': 0.8, 'color': 'rgba(150,150,150,0.8)'}
+        band = {'width': 0.8, 'color': theme.BAND}
         fig.add_trace(go.Scatter(x=ind.index, y=ind['bb_upper'], name='Bollinger upper', line=band), row=1, col=1)
         fig.add_trace(go.Scatter(x=ind.index, y=ind['bb_lower'], name='Bollinger lower', line=band, fill='tonexty',
-                                 fillcolor='rgba(150,150,150,0.12)'), row=1, col=1)
-        fig.add_trace(go.Scatter(x=ind.index, y=ind['close'], name='Close', line={'width': 1.6}), row=1, col=1)
+                                 fillcolor=theme.BAND_AREA), row=1, col=1)
+        fig.add_trace(go.Scatter(x=ind.index, y=ind['close'], name='Close',
+                                 line={'width': 1.6, 'color': theme.VALUE}), row=1, col=1)
         for column, label in [('ema12', 'EMA 12'), ('ema26', 'EMA 26'), ('sma50', 'SMA 50'), ('sma200', 'SMA 200')]:
-            fig.add_trace(go.Scatter(x=ind.index, y=ind[column], name=label, line={'width': 1.1}), row=1, col=1)
-        fig.add_trace(go.Scatter(x=ind.index, y=ind['rsi'], name='RSI 14', line={'color': 'orangered'}),
+            fig.add_trace(go.Scatter(x=ind.index, y=ind[column], name=label,
+                                     line={'width': 1.1, 'color': theme.AVERAGES[label]}), row=1, col=1)
+        fig.add_trace(go.Scatter(x=ind.index, y=ind['rsi'], name='RSI 14', line={'color': theme.RSI}),
                       row=2, col=1)
         for level in (30, 70):
-            fig.add_hline(y=level, line={'dash': 'dot', 'width': 1, 'color': 'gray'}, row=2, col=1)
-        fig.add_trace(go.Scatter(x=ind.index, y=ind['adx'], name='ADX 14', line={'color': 'firebrick'}), row=3, col=1)
-        fig.add_hline(y=25, line={'dash': 'dot', 'width': 1, 'color': 'gray'}, row=3, col=1)
+            fig.add_hline(y=level, line={'dash': 'dot', 'width': 1, 'color': theme.NEUTRAL}, row=2, col=1)
+        fig.add_trace(go.Scatter(x=ind.index, y=ind['adx'], name='ADX 14', line={'color': theme.ADX}), row=3, col=1)
+        fig.add_hline(y=25, line={'dash': 'dot', 'width': 1, 'color': theme.NEUTRAL}, row=3, col=1)
         fig.update_yaxes(title_text='RSI', range=[0, 100], row=2, col=1)
         fig.update_yaxes(title_text='ADX', row=3, col=1)
         fig.update_layout(height=760, margin={'l': 10, 'r': 10, 't': 10, 'b': 10},
@@ -369,7 +366,8 @@ def render_financials(symbol):
     rows = [r for r in STATEMENT_HIGHLIGHTS[statement] if r in df.index]
     if rows:
         chart_df = df.loc[rows, ::-1].T.astype(float)
-        fig = go.Figure([go.Bar(x=chart_df.index, y=chart_df[r], name=r) for r in rows])
+        fig = go.Figure([go.Bar(x=chart_df.index, y=chart_df[r], name=r, marker_color=color)
+                         for r, color in zip(rows, theme.HOLDING_COLORS)])
         fig.update_layout(barmode='group', height=380, xaxis_type='category', margin={'l': 10, 'r': 10, 't': 10, 'b': 10},
                           legend={'orientation': 'h', 'y': 1.1, 'x': 0})
         st.plotly_chart(fig, width='stretch')
@@ -442,7 +440,7 @@ def render_dividend_chart(symbol, dividends):
         if shown.empty:
             st.info(f'No dividends in the last {years} year{"s" if years > 1 else ""}.')
             return
-        fig = go.Figure(go.Bar(x=shown.index, y=shown.values, marker_color='#2f7ed8',
+        fig = go.Figure(go.Bar(x=shown.index, y=shown.values, marker_color=theme.DIVIDENDS,
                                hovertemplate='%{x|%d %b %Y}: %{y:.4f}<extra></extra>'))
         title = f'Dividends per share, each payment by ex-dividend date (last {label})'
     else:
@@ -450,7 +448,7 @@ def render_dividend_chart(symbol, dividends):
         if years is not None:
             per_year = per_year[per_year.index > this_year - years]   # this year and the previous ones
         # The current year is usually incomplete; mark it so it isn't read as a cut.
-        colors = ['#9aa5b1' if y == this_year else '#2f7ed8' for y in per_year.index]
+        colors = [theme.NEUTRAL if y == this_year else theme.DIVIDENDS for y in per_year.index]
         fig = go.Figure(go.Bar(x=per_year.index, y=per_year.values, marker_color=colors,
                                hovertemplate='%{x}: %{y:.4f}<extra></extra>'))
         fig.update_xaxes(dtick=1 if len(per_year) <= 20 else None)
@@ -480,8 +478,8 @@ def render_analysts(symbol, info):
     trends = recommendations[::-1]  # oldest first
     x = [months.get(r.months_ago, r.period) for r in trends]
     fig = go.Figure([
-        go.Bar(x=x, y=[getattr(r, name) for r in trends], name=label, marker_color=color)
-        for name, (label, color) in RECOMMENDATION_BARS.items()
+        go.Bar(x=x, y=[getattr(r, name) for r in trends], name=label, marker_color=theme.RATINGS[name])
+        for name, label in RATINGS.items()
     ])
     fig.update_layout(barmode='stack', height=360, margin={'l': 10, 'r': 10, 't': 30, 'b': 10},
                       title='Analyst recommendations', legend={'orientation': 'h', 'y': -0.15, 'x': 0})
@@ -645,7 +643,7 @@ def holding_colors(history):
     by_value = list(values.iloc[-1].sort_values(ascending=False).index) if not values.empty else []
     extra = [p.symbol for p in history.payments if p.symbol not in by_value]
     ordered = list(dict.fromkeys([*by_value, *extra]))
-    colors = {symbol: HOLDING_COLORS[i % len(HOLDING_COLORS)] for i, symbol in enumerate(ordered)}
+    colors = {symbol: theme.HOLDING_COLORS[i % len(theme.HOLDING_COLORS)] for i, symbol in enumerate(ordered)}
     names = {h.symbol: h.name or h.symbol for h in history.holdings}
     return colors, names
 
@@ -712,7 +710,7 @@ def render_current_value(history, period_label, colors, names):
         if held:
             fig = go.Figure(go.Pie(labels=[h.symbol for h in held], values=[h.base_value for h in held],
                                    hole=0.55, sort=False, textinfo='percent',
-                                   marker={'colors': [colors.get(h.symbol, 'gray') for h in held]},
+                                   marker={'colors': [colors.get(h.symbol, theme.NEUTRAL) for h in held]},
                                    hovertemplate=f'%{{label}}: %{{value:,.2f}} {currency}<extra></extra>'))
             fig.update_layout(height=420, margin={'l': 10, 'r': 10, 't': 30, 'b': 10}, title='Allocation',
                               showlegend=False)
@@ -794,13 +792,13 @@ def portfolio_figure(history, values, period, view, by_value, colors, names):
     values, total = values.loc[dates], history.total[dates]
     hover = lambda label: f'{label}: %{{y:,.2f}} {currency}<extra></extra>'
     invested = go.Scatter(x=values.index, y=history.invested_over_time[dates], name='Net invested', mode='lines',
-                          line={'width': 1.5, 'color': '#c9a227', 'dash': 'dash', 'shape': 'hv'},
+                          line={'width': 1.5, 'color': theme.NET_INVESTED, 'dash': 'dash', 'shape': 'hv'},
                           hovertemplate=hover('Net invested'))
     dividends = go.Scatter(x=values.index, y=history.dividends_over_time[dates], name='Dividends collected',
-                           mode='lines', line={'width': 1.5, 'color': '#57ab5a', 'shape': 'hv'},
+                           mode='lines', line={'width': 1.5, 'color': theme.DIVIDENDS, 'shape': 'hv'},
                            hovertemplate=hover('Dividends collected'))
     with_dividends = go.Scatter(x=values.index, y=history.value_with_dividends[dates], name='Value + dividends',
-                                mode='lines', line={'width': 2, 'color': '#a47fd1'},
+                                mode='lines', line={'width': 2, 'color': theme.VALUE_WITH_DIVIDENDS},
                                 hovertemplate=hover('Value + dividends'))
     if view == 'By stock':
         traces = [
@@ -809,24 +807,24 @@ def portfolio_figure(history, values, period, view, by_value, colors, names):
             for symbol in reversed(by_value)  # largest holding on top
         ]
         traces += [go.Scatter(x=values.index, y=total, name='Total', mode='lines',
-                              line={'width': 1.5, 'color': 'gray', 'dash': 'dot'}, hovertemplate=hover('Total')),
+                              line={'width': 1.5, 'color': theme.NEUTRAL, 'dash': 'dot'}, hovertemplate=hover('Total')),
                    with_dividends, invested, dividends]
         title = f'Value by stock ({currency})'
     elif view == 'Gain':
         gain = history.gain_over_time[dates]
         traces = [
             go.Scatter(x=gain.index, y=gain.clip(lower=0), fill='tozeroy', mode='none',
-                       fillcolor='rgba(87,171,90,0.35)', showlegend=False, hoverinfo='skip'),
+                       fillcolor=theme.GAIN_AREA, showlegend=False, hoverinfo='skip'),
             go.Scatter(x=gain.index, y=gain.clip(upper=0), fill='tozeroy', mode='none',
-                       fillcolor='rgba(229,83,75,0.35)', showlegend=False, hoverinfo='skip'),
-            go.Scatter(x=gain.index, y=gain, name='Gain', mode='lines', line={'width': 2, 'color': '#2f7ed8'},
+                       fillcolor=theme.LOSS_AREA, showlegend=False, hoverinfo='skip'),
+            go.Scatter(x=gain.index, y=gain, name='Gain', mode='lines', line={'width': 2, 'color': theme.VALUE},
                        hovertemplate=hover('Gain')),
         ]
         title = f'Gain: value + dividends - net invested ({currency})'
     else:
         traces = [go.Scatter(x=values.index, y=total, name='Value of your stocks', mode='lines',
-                             fill='tozeroy', line={'width': 2, 'color': '#2f7ed8'},
-                             fillcolor='rgba(47,126,216,0.2)', hovertemplate=hover('Value')),
+                             fill='tozeroy', line={'width': 2, 'color': theme.VALUE},
+                             fillcolor=theme.VALUE_AREA, hovertemplate=hover('Value')),
                   with_dividends, invested, dividends]
         title = f'Value of your stocks ({currency})'
     fig = go.Figure(traces)
@@ -848,7 +846,7 @@ DIVIDEND_PATTERNS = {CASH: '', SCRIP: '/'}
 
 
 # Colours of the dividend forms in the yearly totals.
-DIVIDEND_FORM_COLORS = {CASH: '#57ab5a', SCRIP: '#2f7ed8'}
+DIVIDEND_FORM_COLORS = {CASH: theme.DIVIDENDS, SCRIP: theme.SCRIP_DIVIDENDS}
 
 
 def render_dividends_by_year(history, colors, names):
@@ -885,7 +883,7 @@ def render_dividends_by_year(history, colors, names):
                 traces.append(go.Bar(
                     x=by_year.index, y=by_year[(symbol, kind)], name=symbol, legendgroup=symbol,
                     showlegend=not any(t.legendgroup == symbol for t in traces),
-                    marker={'color': colors.get(symbol, 'gray'), 'pattern': {'shape': DIVIDEND_PATTERNS[kind]}},
+                    marker={'color': colors.get(symbol, theme.NEUTRAL), 'pattern': {'shape': DIVIDEND_PATTERNS[kind]}},
                     hovertemplate=f'{names.get(symbol, symbol)} %{{x}} ({labels[kind]}): %{{y:,.2f}} {currency}'
                                   '<extra></extra>'))
         title = f'Dividends received per year ({currency})'
@@ -984,7 +982,7 @@ def render_future_dividends(history, colors, names):
     frame = frame[frame.sum().sort_values(ascending=False).index]  # largest payer at the bottom
     x = [p.strftime('%b %Y') if group_by == 'Month' else str(p.year) for p in frame.index]
     fig = go.Figure([
-        go.Bar(x=x, y=frame[symbol], name=symbol, marker_color=colors.get(symbol, 'gray'),
+        go.Bar(x=x, y=frame[symbol], name=symbol, marker_color=colors.get(symbol, theme.NEUTRAL),
                hovertemplate=f'{names.get(symbol, symbol)} %{{x}}: %{{y:,.2f}} {currency}<extra></extra>')
         for symbol in frame.columns
     ])
@@ -1328,6 +1326,7 @@ def render_transactions(customer):
 
 def main():
     st.set_page_config(page_title='StockAnalyst', page_icon=':chart_with_upwards_trend:', layout='wide')
+    st.html(f'<style>{theme.CSS}</style>')
 
     identity = current_identity()
     if identity is None:

@@ -1,4 +1,4 @@
-"""Runs a Streamlit script in a process of its own, away from the project's settings and secrets."""
+"""Runs a Streamlit script in a process of its own, with the project's theme but away from its secrets."""
 import os
 import socket
 import subprocess
@@ -28,16 +28,27 @@ def free_port():
         return s.getsockname()[1]
 
 
+def with_project_theme(folder, script):
+    """A script in `folder` that runs `script`: Streamlit looks for the theme and the font next to the main script."""
+    (folder / '.streamlit').mkdir()
+    (folder / '.streamlit' / 'config.toml').symlink_to(PROJECT / '.streamlit' / 'config.toml')
+    (folder / 'static').symlink_to(PROJECT / 'static')
+    entry_point = folder / 'main.py'
+    entry_point.write_text(f'import runpy\n\nrunpy.run_path({str(script)!r}, run_name="__main__")\n')
+    return entry_point
+
+
 class AppServer:
     def __init__(self, script, folder, client_id, metadata_url, **environment):
         port = free_port()
         self.url = f'http://localhost:{port}'
         self.log = folder / 'server.log'
+        entry_point = with_project_theme(folder, PROJECT / script)
         secrets = folder / 'secrets.toml'
         secrets.write_text(SECRETS.format(app_url=self.url, client_id=client_id, metadata_url=metadata_url))
         with self.log.open('w') as log:
             self.process = subprocess.Popen(
-                [sys.executable, '-m', 'streamlit', 'run', str(PROJECT / script), '--server.port', str(port),
+                [sys.executable, '-m', 'streamlit', 'run', str(entry_point), '--server.port', str(port),
                  '--server.address', 'localhost', '--server.headless', 'true', '--server.fileWatcherType', 'none',
                  '--browser.gatherUsageStats', 'false',
                  '--secrets.files', str(secrets)],  # else it also reads the project's, with the real Google client

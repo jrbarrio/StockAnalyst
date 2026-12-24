@@ -63,6 +63,9 @@ The `stockanalyst` package is hexagonal (ports and adapters):
 - `adapters/`: Streamlit, the loader CLI, PostgreSQL and yfinance
 - `bootstrap.py`: connects the adapters to the use cases
 
+`static/` holds the font, Red Hat Text, and its licence. Streamlit serves that folder to anyone, without signing in, so
+nothing else goes there.
+
 `tests/test_architecture.py` fails if the domain or application code imports an adapter or an I/O library.
 
 ## Configuration
@@ -72,6 +75,7 @@ The `stockanalyst` package is hexagonal (ports and adapters):
 | `.env` | PostgreSQL user, password, database and port for Docker Compose |
 | `DATABASE_URL` environment variable | Database the app and loader connect to. Defaults to the local one |
 | `.streamlit/secrets.toml` | Google OAuth client and cookie secret |
+| `.streamlit/config.toml` | Theme, font and serving of `static/`. It holds no secrets and is committed |
 | `BACKUP_DIR` environment variable | Folder for database backups, as an absolute path. Defaults to `~/backups/stockanalyst` |
 | `stockanalyst/config.py` | Base currency, EUR |
 
