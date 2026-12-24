@@ -46,9 +46,16 @@ The ticker's Technical tab shows the verdict and the detail of each criterion.
 - **ALR-06** Checks every followed ticker, owned or not. Tickers without stored prices or company info are left out.
 - **ALR-07** Order: tickers meeting all criteria first; then by timing signals met; then by fundamentals met; then by
   symbol.
-- **ALR-08** Entry signal: at least 2 timing signals, **whatever the fundamentals**. These rows are framed.
-- **ALR-09** Totals: tickers meeting all criteria, tickers with an entry signal, tickers checked.
-- **ALR-10** Each row has a button that opens the ticker.
+- **ALR-08** Entry signal: at least 2 timing signals, **whatever the fundamentals**. These tickers are framed in the
+  ranking and in the grid.
+- **ALR-09** Totals, in the sidebar: tickers meeting all criteria, tickers with an entry signal, tickers checked.
+- **ALR-10** Each ticker of the ranking has a button that opens it. Pressing it in the grid selects it instead
+  (ALR-13).
 - **ALR-11** Alerts are computed when the page is opened. Nothing is sent by email or push.
+- **ALR-12** A grid places each ticker checked by the criteria it meets: timing signals (0 to 4) across, fundamentals (0
+  to 4) up. The area where all criteria are met is highlighted. A cell grows to fit all its tickers.
+- **ALR-13** The criteria of the selected ticker are shown with their detail, as in its Technical tab. A ticker is
+  selected by pressing it in the grid or its symbol in the ranking, also with the keyboard. At first, or if the selected
+  one is no longer checked, it is the first of the ranking.
 
-Code: `domain/screening.py`, `application/customers.py` (`alerts`). Tests: `tests/test_screening.py`.
+Code: `domain/screening.py`, `application/customers.py` (`alerts`), `adapters/components/alerts_grid.*`. Tests: `tests/test_screening.py`.

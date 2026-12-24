@@ -53,6 +53,8 @@ CSS = '''
 /* The page's main figure is large, and the labels of figures break in lines instead of being cut. */
 .st-key-main_figure [data-testid="stMetricValue"] { font-size: 2rem; }
 [data-testid="stMetricLabel"] * { white-space: normal; }
+/* The frame of an entry signal, as in the alerts grid. */
+[class*="st-key-alert_entry_"] { border-color: #f0c46a; }
 /* The holdings table scrolls sideways when it doesn't fit, instead of breaking its figures or stacking its columns. */
 .st-key-holdings_table { overflow-x: auto; }
 .st-key-holdings_table > * { min-width: 960px; }

@@ -151,6 +151,7 @@ def stored_tickers():
     rates = constant(0.9)
     rates[rates.index < pd.Timestamp(trading_day(RATE_CHANGE_DAYS_AGO))] = 0.8
     five_days_behind = trading_days()[-6]
+    crowd = price_table(constant(10))
     no_prices = pd.DataFrame(columns=PRICE_COLUMNS, index=pd.DatetimeIndex([]), dtype=float)
     return [
         acme(),
@@ -167,6 +168,7 @@ def stored_tickers():
                dividend_stats=DividendStats(ex_dividend_date=TODAY + timedelta(days=20))),
         ticker('MARKUP.MC', '<b>Bold</b> & *Sons* [A] $1$', 'EUR', price_table(constant(10))),
         *(ticker(f'SMALL{n:02}.MC', f'Small Iberia {n}', 'EUR', price_table(constant(10))) for n in range(1, 13)),
+        *(ticker(f'CROWD{n:02}.MC', f'Crowd Iberia {n}', 'EUR', crowd) for n in range(1, 42)),
         ticker('VALUE.MC', 'Value Iberia', 'EUR', price_table(dipping(), yearly(1.0, 200)), **cheap()),
         ticker('PEND.MC', 'Pending Iberia', 'EUR', price_table(growing(), yearly(1.0, 200)), **cheap()),
         ticker('ADIP.MC', 'Dip Iberia', 'EUR', price_table(dipping()), **expensive()),
@@ -215,6 +217,7 @@ SCENARIOS = {
     'markup': ([], [bought('MARKUP.MC', 400, 10, 10)]),
     'many': ([], [bought('FLAT.MC', 400, 500, 10), bought('DIVI.MC', 400, 200, 20),
                   *(bought(f'SMALL{n:02}.MC', 400, n, 10) for n in range(1, 13))]),
+    'crowd': ([f'CROWD{n:02}.MC' for n in range(1, 42)], []),
     'screener': (['ADULL.MC', 'PEND.MC', 'ADIP.MC', 'UNKNOWN.MC'], [bought('VALUE.MC', 400, 10, 10)]),
 }
 

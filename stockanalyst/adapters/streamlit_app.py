@@ -12,6 +12,7 @@ import streamlit as st
 from plotly.subplots import make_subplots
 
 from stockanalyst.adapters import theme
+from stockanalyst.adapters.components.alerts_grid import Mark, alerts_grid
 from stockanalyst.adapters.components.holdings_map import Tile, holdings_map
 from stockanalyst.bootstrap import build_services
 from stockanalyst.domain.customers import VerifiedIdentity
@@ -1245,38 +1246,68 @@ def render_tabs(symbol, info):
 def page_alerts():
     customer = st.session_state.customer
     st.title('Alerts')
-    st.caption('Your tickers, owned and under observation, ordered by how well they match the entry criteria: '
-               f'first those meeting all of them, then by timing signals met (at least {MIN_TIMING} is an entry '
-               'signal), then by fundamentals met. Open a ticker for the details in its Technical tab.')
+    st.caption('Your tickers, owned and under observation, placed by the entry criteria they meet: the best matches are '
+               'at the top right. A mechanical check of your criteria, not investment advice.')
     with st.spinner('Checking your tickers…'):
         alerts = services().customers.alerts(customer)
     if not alerts:
         st.info('No tickers to check yet. Add some to your observation list in My tickers.')
         return
+    with st.sidebar:
+        st.divider()
+        st.container(key='main_figure').metric('All criteria met', sum(a.screen.verdict == ALL_MET for a in alerts))
+        cols = st.columns(2)
+        cols[0].metric('Entry signal', sum(a.entry_signal for a in alerts),
+                       help=f'At least {MIN_TIMING} timing signals met, whatever the fundamentals')
+        cols[1].metric('Tickers checked', len(alerts))
+    render_alerts(alerts)
 
-    verdict_colors = {ALL_MET: 'green', TIMING_PENDING: 'orange', NOT_MET: 'red'}
-    signals = [a for a in alerts if a.entry_signal]
-    cols = st.columns(3)
-    cols[0].metric('All criteria met', sum(a.screen.verdict == ALL_MET for a in alerts))
-    cols[1].metric('Entry signal', len(signals), help=f'At least {MIN_TIMING} timing signals met')
-    cols[2].metric('Tickers checked', len(alerts))
 
-    widths = [0.4, 1, 2.2, 1.1, 1, 3.4, 2.4, 0.8]
-    header_row(widths, ['#', 'Ticker', 'Name', 'Timing', 'Fundamentals', 'Timing signals met', 'Result', ''])
+def select_alert(symbol):
+    st.session_state.selected_alert = symbol
+
+
+@st.fragment
+def render_alerts(alerts):
+    """A fragment, so that selecting a ticker doesn't check all of them again."""
+    by_symbol = {a.symbol: a for a in alerts}
+    left, right = st.columns([1.8, 1], gap='medium')
+    with left:
+        grid = st.container()
+        details = st.container()
+    if st.session_state.get('selected_alert') not in by_symbol:
+        select_alert(alerts[0].symbol)
+    with grid:
+        marks = [Mark(a.symbol, a.name or a.symbol, a.timing_met, a.fundamentals_met, a.entry_signal) for a in alerts]
+        chosen = alerts_grid(marks, st.session_state.selected_alert, len(alerts[0].screen.group(TIMING)), MIN_TIMING,
+                             key='alerts_grid')
+    if chosen and chosen != st.session_state.selected_alert:
+        select_alert(chosen)
+        st.rerun(scope='fragment')  # the grid has already been drawn with the previous one
+    selected = by_symbol[st.session_state.selected_alert]
+    with details:
+        st.subheader(plain(f'{selected.symbol}, {selected.name}' if selected.name else selected.symbol))
+        render_screen(selected.screen)
+    with right:
+        render_ranking(alerts, selected.symbol)
+
+
+def render_ranking(alerts, selected):
+    st.subheader('Ranking')
     for i, a in enumerate(alerts, 1):
-        with st.container(border=a.entry_signal):
-            cols = st.columns(widths, vertical_alignment='center')
-            cols[0].write(f'{i}')
-            cols[1].markdown(f'**{a.symbol}**' + (' :gray[· owned]' if a.owned else ''))
-            cols[2].write(a.name or '–')
-            timing_color = 'green' if a.entry_signal else 'gray'
-            cols[3].markdown(f':{timing_color}[**{a.timing_met}/{len(a.screen.group(TIMING))}**]')
-            cols[4].write(f'{a.fundamentals_met}/{len(a.screen.group(FUNDAMENTAL))}')
-            met = [c.name for c in a.screen.group(TIMING) if c.met]
-            cols[5].write(', '.join(met) if met else '–')
-            cols[6].markdown(f':{verdict_colors[a.screen.verdict]}[{a.screen.verdict.capitalize()}]')
-            open_button(cols[7], a, f'open_alert_{a.symbol}')
-    st.caption('Framed rows have an entry signal. A mechanical check of your criteria, not investment advice.')
+        with st.container(border=a.entry_signal, key=f'alert_{"entry_" if a.entry_signal else ""}{a.symbol}'):
+            cols = st.columns([0.5, 3.4, 1.3], vertical_alignment='center', gap='xsmall')
+            cols[0].markdown(f':gray[{i}]')
+            with cols[1].container(gap=None):
+                st.button(f'**{a.symbol}**' + (' :gray[· owned]' if a.owned else ''), key=f'select_alert_{a.symbol}',
+                          type='primary' if a.symbol == selected else 'tertiary', help=a.name,
+                          on_click=select_alert, args=(a.symbol,))
+                st.markdown(f'{verdict_text(a.screen.verdict)}  \n:small[:gray[{a.timing_met}/'
+                            f'{len(a.screen.group(TIMING))} timing, {a.fundamentals_met}/'
+                            f'{len(a.screen.group(FUNDAMENTAL))} fundamentals]]')
+            open_button(cols[2], a, f'open_alert_{a.symbol}')
+    st.caption('All criteria met first, then by timing signals, then by fundamentals. Framed tickers have an entry '
+               f'signal: at least {MIN_TIMING} timing signals, whatever the fundamentals.')
 
 
 def page_profile():
