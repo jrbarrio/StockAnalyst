@@ -8,6 +8,7 @@ from stockanalyst.application.customers import CustomerService
 from stockanalyst.application.service import TickerService
 from stockanalyst.domain import portfolio as accounting
 from stockanalyst.domain.customers import Customer
+from stockanalyst.domain.errors import ExchangeRateNotLoaded
 from stockanalyst.domain.portfolio import MINOR_UNITS, Holding, PortfolioHistory
 
 log = logging.getLogger(__name__)
@@ -29,11 +30,15 @@ class PortfolioService:
         return accounting.fx_symbol(currency, self.base_currency)
 
     def fx_rates(self, currency):
-        """Daily rates from `currency` (the ticker's quotes) to the base currency; None if no conversion is needed."""
+        """Daily rates from `currency` (the ticker's quotes) to the base currency; None if no conversion is needed.
+        Raises ExchangeRateNotLoaded if the rate is needed but not stored."""
         _, factor = MINOR_UNITS.get(currency, (currency, 1.0))
         symbol = self.fx_symbol(currency)
         if symbol is not None:
-            return self.tickers.daily_closes(symbol) * factor
+            rates = self.tickers.daily_closes(symbol)
+            if rates.empty:
+                raise ExchangeRateNotLoaded(symbol)
+            return rates * factor
         # Same currency as the base, possibly quoted in minor units: a constant rate.
         return None if factor == 1.0 else pd.Series([factor], index=[pd.Timestamp('1900-01-01')])
 
@@ -56,27 +61,32 @@ class PortfolioService:
         transactions = self.customers.transactions(customer) if transactions is None else transactions
         symbols = sorted({t.symbol for t in transactions})
         currencies = self._currencies(symbols)
-        fx = {s: self.fx_rates(currencies[s]) for s in symbols}
+        return self._payments(customer, transactions, {s: self.fx_rates(currencies[s]) for s in symbols})
+
+    def _payments(self, customer, transactions, fx):
+        symbols = sorted({t.symbol for t in transactions})
         dividends = {s: accounting.unadjust(self.tickers.dividends(s), self.tickers.splits(s)) for s in symbols}
         return accounting.dividend_payments(transactions, dividends, fx, self.customers.dividend_kinds(customer))
 
     def scrip_purchase_ids(self, customer: Customer) -> set:
         """Ids of the customer's purchases that are shares received for scrip dividends."""
-        transactions = self.customers.transactions(customer)
-        return accounting.scrip_purchases(transactions, self.dividend_payments(customer, transactions))
+        return self._scrip_ids(customer, self.customers.transactions(customer))
+
+    def _scrip_ids(self, customer, transactions):
+        # Matching compares amounts in each ticker's currency, so no exchange rates are needed.
+        return accounting.scrip_purchases(transactions, self._payments(customer, transactions, fx={}))
 
     def positions(self, customer: Customer) -> dict:
         """{symbol: Position} with scrip dividend shares at no cost (they lower the average cost)."""
         transactions = self.customers.transactions(customer)
-        scrip = accounting.scrip_purchases(transactions, self.dividend_payments(customer, transactions))
-        return accounting.positions(accounting.as_free_shares(transactions, scrip))
+        return accounting.positions(accounting.as_free_shares(transactions, self._scrip_ids(customer, transactions)))
 
     def history(self, customer: Customer, period) -> PortfolioHistory | None:
         """The customer's current holdings and the portfolio's value over `period`, in the base currency.
 
         Everything is valued as of the latest date on which every holding has a price (so no stock is valued at an
         older price than the others); transactions dated after it count on that date. None if the customer has no
-        transactions."""
+        transactions. Raises ExchangeRateNotLoaded if a needed exchange rate is not stored."""
         transactions = self.customers.transactions(customer)
         if not transactions:
             return None
@@ -87,7 +97,7 @@ class PortfolioService:
 
         splits = {s: self.tickers.splits(s) for s in symbols}
         closes = {s: accounting.unadjust(self.tickers.daily_closes(s), splits[s]) for s in symbols}
-        payments = self.dividend_payments(customer, transactions)
+        payments = self._payments(customer, transactions, fx)
         dividends = accounting.payments_frame(payments, accounting.CASH)  # scrip dividends count as shares
         scrip_ids = accounting.scrip_purchases(transactions, payments)
         scrip_shares = {}

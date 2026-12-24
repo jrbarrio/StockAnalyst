@@ -33,8 +33,10 @@ Yahoo's dividend history.
 ## Shares received for scrip dividends
 
 - **DIV-09** Shares recorded as a Scrip dividend are free: they aren't money invested and add no cost.
-- **DIV-10** So is any other purchase of the same stock in the DIV-05 window of a scrip payment, if it is worth at most
-  1.5 times that dividend. See [GAP-02](../known-gaps.md).
+- **DIV-10** Any other scrip payment claims at most one purchase of the same stock as its free shares: the one worth
+  closest to the dividend, within the DIV-05 window and for 0.5 to 1.5 times its amount. If the customer marked the
+  payment as scrip, there is no lower limit, as they may have taken only part of it in shares.
+- **DIV-15** Company equity purchases are never free shares.
 
 ## What the tab shows
 

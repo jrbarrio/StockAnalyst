@@ -56,6 +56,8 @@ class FakeRepository:
         return snapshot.prices.index[-1].date() if snapshot is not None and not snapshot.prices.empty else None
 
     def prices(self, symbol):
+        if symbol not in self.saved:  # like the database: no rows
+            return pd.DataFrame(columns=PRICE_COLUMNS, index=pd.DatetimeIndex([]), dtype=float)
         return self.saved[symbol].prices
 
     def dividends(self, symbol):

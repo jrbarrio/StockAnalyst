@@ -16,6 +16,8 @@ The Value tab of My portfolio. All totals are in the base currency (EUR).
 - **CUR-02** Purchases and sales convert at the rate of their date, dividends at the rate of the ex-dividend date.
 - **CUR-03** Quotes in minor units (`GBp`, `GBX`, `ZAc`, `ILA`) are divided by 100.
 - **CUR-04** A ticker with no known currency is treated as quoted in EUR.
+- **CUR-05** If a needed exchange rate isn't stored, nothing is valued: the Value and Dividends tabs show an error with
+  the command that loads it. The Transactions tab keeps working.
 
 ## Valuation date
 

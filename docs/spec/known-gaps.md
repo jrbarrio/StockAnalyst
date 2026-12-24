@@ -7,8 +7,6 @@ Where the implementation is limited, or differs from what the app says. Found by
 
 | Id | Gap | Effect | Checked |
 |---|---|---|---|
-| GAP-01 | If an exchange rate isn't stored (its download failed), a rate of 1 is used without warning. | A USD holding is valued as if dollars were euros. For pence quotes the division by 100 is lost too. | Yes |
-| GAP-02 | Any purchase worth at most 1.5 times a scrip dividend, within its window, is treated as free scrip shares. There is no minimum, several purchases can match, and company equity purchases match too. | Real purchases can lose their cost, overstating the gain. The UI says company equity counts as a normal purchase. | Yes |
 | GAP-03 | Statements, ratings and holders are deleted on each load even if their download failed. | A temporary Yahoo failure empties those tabs until the next good load. | No |
 | GAP-06 | Yahoo reports some scrip issues as splits, such as SAN.MC on 2020-11-16. | If the customer also recorded those shares, they count twice. | Seen in stored data |
 

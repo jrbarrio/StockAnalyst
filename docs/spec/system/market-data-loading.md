@@ -32,8 +32,8 @@ the stored copy.
 ## Failures
 
 - **LOAD-10** The loader continues after a ticker fails, lists the failed ones at the end and exits with status 1.
-- **LOAD-11** When adding a ticker, a failed exchange rate is only logged and the ticker is still added; see
-  [GAP-01](../known-gaps.md).
+- **LOAD-11** When adding a ticker, a failed exchange rate is only logged and the ticker is still added. The
+  portfolio can't be valued until that rate is loaded ([CUR-05](../portfolio/valuation-and-gains.md#currency)).
 
 Code: `application/loader.py`, `adapters/cli.py`, `adapters/yfinance_provider.py`, `adapters/postgres_repository.py`.
 Tests: `tests/test_service.py`.

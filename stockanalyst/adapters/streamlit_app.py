@@ -15,7 +15,9 @@ from stockanalyst.domain.screening import ALL_MET, FUNDAMENTAL, MIN_TIMING, NOT_
 from stockanalyst.domain.portfolio import (
     BUY, CASH, EARLIEST_TRADE_DATE, SCRIP, SELL, OversoldError, group_projection, projection_end,
 )
-from stockanalyst.domain.errors import StorageUnavailable, TickerNotFound, TickerNotLoaded
+from stockanalyst.domain.errors import (
+    ExchangeRateNotLoaded, StorageUnavailable, TickerNotFound, TickerNotLoaded,
+)
 from stockanalyst.domain.models import Frequency, Statement
 
 CACHE_TTL = 15 * 60  # seconds
@@ -599,7 +601,13 @@ def page_portfolio():
     with transactions_tab:  # before the valuation, so a purchase recorded here shows up in the other tabs at once
         render_transactions_section(customer)
 
-    history = portfolio.history(customer, PERIODS[period_label])
+    try:
+        history = portfolio.history(customer, PERIODS[period_label])
+    except ExchangeRateNotLoaded as e:
+        for tab in (value_tab, dividends_tab):
+            tab.error(f'Your portfolio can\'t be valued because the exchange rate {e.symbol} is missing. '
+                      f'Load it with `make load TICKERS="{e.symbol}"` and reload the page.')
+        return
     if history is None:
         value_tab.info('Your portfolio is empty. Record the stocks you have bought in the Transactions tab.')
         dividends_tab.info('No dividends yet. Record the stocks you have bought in the Transactions tab.')
@@ -1297,8 +1305,8 @@ def render_transactions(customer):
                 else:
                     st.rerun()
         st.caption('Prices and amounts are in each ticker\'s currency, as recorded. **Scrip**: shares received as a '
-                   'scrip dividend, recorded with the Scrip dividend type, or a small purchase of the same stock around '
-                   'the ex-dividend date of a dividend marked as scrip in the Dividend history of My portfolio (change '
+                   'scrip dividend, recorded with the Scrip dividend type, or the purchase of the same stock worth closest '
+                   'to a dividend, around its ex-dividend date, if that dividend is marked as scrip in the Dividend history of My portfolio (change '
                    'it there to Cash to make it a normal purchase). They count as free shares: their amount is not '
                    'money invested and adds no cost. To correct a '
                    'transaction, delete it and record it again. **Company equity**: shares bought through a company equity plan; '

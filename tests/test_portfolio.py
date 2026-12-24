@@ -8,6 +8,7 @@ from stockanalyst.application.customers import CustomerService
 from stockanalyst.application.portfolio import PortfolioService
 from stockanalyst.application.service import TickerService
 from stockanalyst.domain.customers import VerifiedIdentity
+from stockanalyst.domain.errors import ExchangeRateNotLoaded
 from stockanalyst.domain.models import CompanyInfo, Identity, MarketData
 from stockanalyst.domain.portfolio import Holding, Position
 from stockanalyst.domain.portfolio import (
@@ -467,6 +468,46 @@ def test_scrip_purchases_are_the_small_lots_of_scrip_dividends():
     # Marked as cash: its lot is an ordinary purchase again.
     payments = dividend_payments(trades, dividends, {'A': None}, {('A', date(2026, 2, 1)): 'cash'})
     assert scrip_purchases(trades, payments) == set()
+
+
+def scrip_ids(trades, dividends, kinds=None):
+    from stockanalyst.domain.portfolio import dividend_payments, scrip_purchases
+    trades = [replace(t, id=i) for i, t in enumerate(trades, 1)]
+    return scrip_purchases(trades, dividend_payments(trades, dividends, {}, kinds))
+
+
+def test_a_scrip_dividend_claims_only_the_purchase_closest_to_its_amount():
+    trades, dividends = scrip_case()   # a 200 dividend on 2026-02-01
+    others = [tx('A', '2026-02-03', BUY, 1, 9.5),      # tiny: nearer in time, but not worth the dividend
+              tx('A', '2026-02-10', BUY, 28, 9.5)]     # also within the ratio, but further from 200 than the 190
+    assert scrip_ids([*trades, *others], dividends) == {2}
+    assert scrip_ids([*trades, *others], dividends, {('A', date(2026, 2, 1)): 'scrip'}) == {2}
+
+
+def test_company_equity_purchase_is_never_scrip_shares():
+    trades, dividends = scrip_case()
+    trades[1] = replace(trades[1], company_equity=True)
+    assert scrip_ids(trades, dividends, {('A', date(2026, 2, 1)): 'scrip'}) == set()
+
+
+def test_a_dividend_with_recorded_scrip_shares_claims_no_other_purchase():
+    trades, dividends = scrip_case()
+    recorded = tx('A', '2026-02-15', BUY, 20, 10)
+    assert scrip_ids([*trades, replace(recorded, scrip_dividend=True)], dividends) == {4}
+
+
+def test_a_missing_exchange_rate_is_an_error_not_a_rate_of_1(services):
+    customers, portfolio = services
+    ana = customers.sign_in(VerifiedIdentity('google', 'sub-ana', 'ana@example.com'))
+    customers.record(ana, 'AAPL', BUY, 2, date(2026, 9, 1), 300)
+    del portfolio.tickers.repository.saved['USDEUR=X']
+    with pytest.raises(ExchangeRateNotLoaded, match='USDEUR=X'):
+        portfolio.history(ana, '1mo')
+    with pytest.raises(ExchangeRateNotLoaded):
+        portfolio.dividend_projection(ana)
+    assert portfolio.scrip_purchase_ids(ana) == set()      # the transaction list needs no rates
+    with pytest.raises(ValueError):
+        rate_on(pd.Series(dtype=float), date(2026, 9, 1))
 
 
 def test_received_by_year_includes_cash_and_scrip():

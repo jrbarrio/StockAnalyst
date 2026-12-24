@@ -158,9 +158,12 @@ def in_base_currency(transactions, fx):
 
 
 def rate_on(fx, day):
-    """Exchange rate of `day` (or the last one before it; the first one if there is none). None means 1."""
-    if fx is None or fx.empty:
+    """Exchange rate of `day` (or the last one before it; the first one if there is none). None means 1 (no
+    conversion needed); an empty series is an error, as the rate is needed but unknown."""
+    if fx is None:
         return 1.0
+    if fx.empty:
+        raise ValueError('no exchange rates to convert with')
     known = fx[fx.index <= pd.Timestamp(day)]
     return float(known.iloc[-1] if not known.empty else fx.iloc[0])
 
@@ -195,7 +198,9 @@ def value_history(transactions, closes, fx, today):
     values = {}
     for symbol in held.columns:
         price = aligned(closes[symbol]) if not closes[symbol].empty else pd.Series(0.0, index=index)
-        rate = aligned(fx[symbol]) if fx.get(symbol) is not None and not fx[symbol].empty else 1.0
+        if fx.get(symbol) is not None and fx[symbol].empty:
+            raise ValueError(f'no exchange rates to convert {symbol} with')
+        rate = aligned(fx[symbol]) if fx.get(symbol) is not None else 1.0
         values[symbol] = held[symbol] * price * rate
     return pd.DataFrame(values, index=index).fillna(0.0)
 
@@ -344,27 +349,29 @@ def suggest_scrip(transactions, dividends, kinds=None):
 def scrip_purchases(transactions, payments):
     """Ids of the purchases that are shares received for scrip dividends.
 
-    A purchase is taken as the shares of a dividend marked SCRIP when it is of the same stock, within
-    SCRIP_WINDOW_DAYS of the ex-dividend date and worth at most SCRIP_AMOUNT_RATIO[1] times the dividend; if several
-    scrip dividends qualify, the nearest one. Shares recorded as a scrip dividend always are.
+    Shares recorded as a scrip dividend always are. Any other dividend marked SCRIP claims at most one purchase of the
+    same stock within SCRIP_WINDOW_DAYS of its ex-dividend date: the one worth closest to the dividend, up to
+    SCRIP_AMOUNT_RATIO[1] times it. The lower ratio applies too unless the customer marked the dividend (they may have
+    taken only part of it as shares). A purchase counts for the nearest dividend it qualifies for; company equity
+    purchases never count.
     """
-    scrip = [p for p in payments if p.kind == SCRIP]
-    ids = set()
+    ids = {t.id for t in transactions if t.scrip_dividend and t.id is not None}
+    scrip = [p for p in payments if p.kind == SCRIP and p.source != 'recorded' and p.local_amount]
+    claims = {}  # (symbol, ex_date) -> [(distance from the dividend's amount, days from its ex-date, purchase id)]
     for t in transactions:
-        if t.side != BUY or t.id is None or t.split:
+        if t.side != BUY or t.id is None or t.split or t.scrip_dividend or t.company_equity:
             continue
-        if t.scrip_dividend:
-            ids.add(t.id)
-            continue
-        matches = [
-            p for p in scrip
-            if p.symbol == t.symbol
-            and SCRIP_WINDOW_DAYS[0] <= (t.trade_date - p.ex_date).days <= SCRIP_WINDOW_DAYS[1]
-            and p.local_amount and t.amount / p.local_amount <= SCRIP_AMOUNT_RATIO[1]
-        ]
+        matches = []
+        for p in scrip:
+            days, ratio = (t.trade_date - p.ex_date).days, t.amount / p.local_amount
+            lowest = 0.0 if p.source == 'customer' else SCRIP_AMOUNT_RATIO[0]
+            if (p.symbol == t.symbol and SCRIP_WINDOW_DAYS[0] <= days <= SCRIP_WINDOW_DAYS[1]
+                    and lowest <= ratio <= SCRIP_AMOUNT_RATIO[1]):
+                matches.append((abs(days), p.ex_date, abs(ratio - 1)))
         if matches:
-            ids.add(t.id)
-    return ids
+            days, ex_date, distance = min(matches)
+            claims.setdefault((t.symbol, ex_date), []).append((distance, days, t.id))
+    return ids | {min(claim)[2] for claim in claims.values()}
 
 
 def as_free_shares(transactions, scrip_ids):
