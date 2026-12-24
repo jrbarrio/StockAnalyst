@@ -11,8 +11,14 @@ Deployment_Node(machine, "Local machine", "Linux") {
     Container(web, "Web app", "Streamlit, port 8501", "make app")
     Container(loader, "Loader", "Python CLI", "make load, run on demand")
   }
+  Deployment_Node(systemd, "systemd user timer", "stockanalyst-backup, optional: make db-backup-schedule") {
+    Container(backup, "Backup scripts", "Bash", "Daily at midnight or at the next login. Also run by hand, and before a reset or restore")
+  }
+  Deployment_Node(folder, "Backup folder", "backups/stockanalyst in the home folder, or BACKUP_DIR") {
+    ContainerDb(backups, "Backups", "pg_dump files", "Readable only by their owner. On the same disk as the database, unless the folder is elsewhere")
+  }
   Deployment_Node(docker, "Docker Compose", "make db-up") {
-    Deployment_Node(dbcontainer, "stockanalyst-db", "postgres:17") {
+    Deployment_Node(dbcontainer, "stockanalyst-db", "postgres:17, accepts connections only from this machine") {
       ContainerDb(db, "Database", "PostgreSQL 17", "Schema created from db/init/*.sql. Data kept in the pgdata volume")
     }
   }
@@ -24,6 +30,8 @@ System_Ext(yahoo, "Yahoo Finance", "Market data")
 Rel(page, web, "Uses", "HTTP, WebSocket, localhost:8501")
 Rel(web, db, "Reads and writes", "SQL, localhost:5432")
 Rel(loader, db, "Reads and writes", "SQL, localhost:5432")
+Rel(backup, db, "Dumps and restores", "pg_dump, pg_restore through docker compose exec")
+Rel(backup, backups, "Writes and reads", "Files")
 Rel(web, google, "Signs customers in", "OpenID Connect")
 Rel(web, yahoo, "Downloads a newly added ticker and its exchange rate", "HTTPS")
 Rel(loader, yahoo, "Downloads tickers and exchange rates", "HTTPS")

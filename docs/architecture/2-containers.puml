@@ -10,6 +10,8 @@ System_Boundary(stockanalyst, "StockAnalyst") {
   Container(web, "Web app", "Python, Streamlit, Plotly", "Portfolio, tickers, alerts and profile pages. Downloads data only when a customer adds a ticker that is not stored yet")
   Container(loader, "Loader", "Python CLI, update_db.py", "Refreshes every followed ticker and the exchange rates they need, or just the tickers given")
   ContainerDb(db, "Database", "PostgreSQL 17", "Ticker data, customers, watchlists, transactions and how dividends were received")
+  Container(backup, "Backup scripts", "Bash, scripts/", "Back up the whole database, check that each backup can be read, and restore a chosen one")
+  ContainerDb(backups, "Backups", "pg_dump files", "The latest 14 daily backups, and all those made by hand or before a reset or restore")
 }
 
 System_Ext(google, "Google Identity", "OpenID Connect provider")
@@ -17,10 +19,13 @@ System_Ext(yahoo, "Yahoo Finance", "Market data")
 
 Rel(customer, web, "Uses", "HTTP, WebSocket")
 Rel(operator, loader, "Runs", "make load")
+Rel(operator, backup, "Runs, and schedules daily", "make db-backup, db-restore, db-backup-schedule")
 Rel(web, google, "Signs customers in", "OpenID Connect")
 Rel(web, db, "Reads ticker data, stores new tickers, reads and writes customer data", "SQL, psycopg")
 Rel(web, yahoo, "Downloads a newly added ticker and its exchange rate", "HTTPS, yfinance")
 Rel(loader, db, "Reads followed tickers, saves refreshed data", "SQL, psycopg")
+Rel(backup, db, "Dumps and restores", "pg_dump, pg_restore")
+Rel(backup, backups, "Writes, reads and deletes old daily ones", "Files")
 Rel(loader, yahoo, "Downloads tickers and exchange rates", "HTTPS, yfinance")
 
 SHOW_LEGEND()

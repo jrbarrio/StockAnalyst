@@ -4,7 +4,7 @@
 title StockAnalyst - System Context (C4 level 1)
 
 Person(customer, "Customer", "Follows stocks, records purchases and sales, and tracks their portfolio and dividends")
-Person(operator, "Operator", "Runs the database and refreshes the market data")
+Person(operator, "Operator", "Runs the database, refreshes the market data and restores backups")
 
 System(stockanalyst, "StockAnalyst", "Shows prices, fundamentals, technical analysis and dividend alerts, and values each customer's portfolio in EUR")
 
@@ -12,7 +12,7 @@ System_Ext(google, "Google Identity", "OpenID Connect provider")
 System_Ext(yahoo, "Yahoo Finance", "Prices, exchange rates, company data, dividends, analyst ratings and news")
 
 Rel(customer, stockanalyst, "Browses stocks and manages their portfolio", "Browser")
-Rel(operator, stockanalyst, "Refreshes stored data", "Command line")
+Rel(operator, stockanalyst, "Refreshes stored data, backs it up and restores it", "Command line")
 Rel(stockanalyst, google, "Signs customers in", "OpenID Connect")
 Rel(stockanalyst, yahoo, "Downloads ticker data and exchange rates", "HTTPS, yfinance")
 

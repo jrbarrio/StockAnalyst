@@ -5,7 +5,7 @@
 | Diagram | Shows |
 |---|---|
 | [1-context.puml](1-context.puml) | Who uses StockAnalyst and the external systems it depends on |
-| [2-containers.puml](2-containers.puml) | Web app, loader and database |
+| [2-containers.puml](2-containers.puml) | Web app, loader, database and backups |
 | [3-components-web-app.puml](3-components-web-app.puml) | Inside the web app |
 | [3-components-loader.puml](3-components-loader.puml) | Inside the loader |
 | [deployment.puml](deployment.puml) | Where everything runs locally |
