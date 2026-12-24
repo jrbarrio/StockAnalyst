@@ -54,6 +54,21 @@ def test_figures(sign_in):
     app.capture('portfolio-value')
 
 
+@pytest.mark.spec('GAIN-01')
+def test_figures_in_the_sidebar_are_not_cut(sign_in):
+    app = sign_in('investor')
+    expect(app.side_metric('Annualized gain on invested')).to_be_visible()
+    assert app.sidebar.evaluate('''sidebar => {
+        const amounts = document.createTreeWalker(sidebar, NodeFilter.SHOW_TEXT, node =>
+            node.parentElement.closest('[data-testid="stMetricValue"]') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP);
+        while (amounts.nextNode()) amounts.currentNode.textContent = '+1,234,567.89 EUR';  // larger than the scenario's
+        return [...sidebar.querySelectorAll('[data-testid="stMetricLabel"] *, [data-testid="stMetricValue"] *')]
+            .filter(e => getComputedStyle(e).overflow === 'hidden' && !e.closest('svg') && e.scrollWidth > e.clientWidth)
+            .map(e => e.innerText);
+    }''') == []
+    app.capture('portfolio-large-amounts')
+
+
 @pytest.mark.spec('GRW-01', 'GRW-02', 'GRW-04', 'GRW-05', 'GAIN-04')
 def test_growth_rates(sign_in):
     app = sign_in('investor')

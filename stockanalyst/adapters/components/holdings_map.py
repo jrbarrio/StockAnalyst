@@ -2,9 +2,10 @@
 to Streamlit, and its tiles can't be reached with the keyboard."""
 from dataclasses import asdict, dataclass
 
+from stockanalyst.adapters import theme
 from stockanalyst.adapters.components import register
 
-_component = register('holdings_map')
+_component = register('holdings_map', tile_text=theme.MAP_TEXT)
 
 
 @dataclass(frozen=True)

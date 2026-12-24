@@ -1299,7 +1299,8 @@ def render_ranking(alerts, selected):
             cols = st.columns([0.5, 3.4, 1.3], vertical_alignment='center', gap='xsmall')
             cols[0].markdown(f':gray[{i}]')
             with cols[1].container(gap=None):
-                st.button(f'**{a.symbol}**' + (' :gray[· owned]' if a.owned else ''), key=f'select_alert_{a.symbol}',
+                notes = ' · owned' * a.owned + ' · selected' * (a.symbol == selected)
+                st.button(f'**{a.symbol}**' + (f' :gray[{notes.strip()}]' if notes else ''), key=f'select_alert_{a.symbol}',
                           type='primary' if a.symbol == selected else 'tertiary', help=a.name,
                           on_click=select_alert, args=(a.symbol,))
                 st.markdown(f'{verdict_text(a.screen.verdict)}  \n:small[:gray[{a.timing_met}/'

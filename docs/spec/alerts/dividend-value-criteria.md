@@ -56,6 +56,8 @@ The ticker's Technical tab shows the verdict and the detail of each criterion.
   to 4) up. The area where all criteria are met is highlighted. A cell grows to fit all its tickers.
 - **ALR-13** The criteria of the selected ticker are shown with their detail, as in its Technical tab. A ticker is
   selected by pressing it in the grid or its symbol in the ranking, also with the keyboard. At first, or if the selected
-  one is no longer checked, it is the first of the ranking.
+  one is no longer checked, it is the first of the ranking. The ranking says which one is
+  selected.
 
-Code: `domain/screening.py`, `application/customers.py` (`alerts`), `adapters/components/alerts_grid.*`. Tests: `tests/test_screening.py`.
+Code: `domain/screening.py`, `application/customers.py` (`alerts`), `adapters/components/alerts_grid.*`.
+Tests: `tests/test_screening.py`.

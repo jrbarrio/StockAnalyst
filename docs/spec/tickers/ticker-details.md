@@ -10,8 +10,8 @@ the whole page stops instead ([ARC-04](../system/architecture.md#behaviour-acros
 
 - **TKD-02** Title: long name, else short name, else symbol. Below it: symbol, exchange, currency, sector, industry and
   the date of the latest daily price.
-- **TKD-03** Figures, in the sidebar below the lists: price with its change on the previous close, market cap, trailing and forward P/E, dividend yield,
-  beta, 52-week low and high, volume, average volume, trailing EPS and price/book.
+- **TKD-03** Figures, in the sidebar below the lists: price with its change on the previous close, market cap, trailing and
+  forward P/E, dividend yield, beta, 52-week low and high, volume, average volume, trailing EPS and price/book.
 
 These are Yahoo's figures at the time of the last load, not live quotes.
 

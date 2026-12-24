@@ -13,14 +13,14 @@ the spec states what it does and links to [known gaps](known-gaps.md).
 |---|---|---|
 | Accounts | [Sign-in and profile](accounts/sign-in-and-profile.md) | Google sign-in, registration, profile page, data isolation |
 | Tickers | [Followed tickers](tickers/followed-tickers.md) | My tickers and Observation lists, adding and removing |
-| | [Ticker details](tickers/ticker-details.md) | Header, chart, profile, financials, dividends, analysts, holders, news |
+| | [Ticker details](tickers/ticker-details.md) | Header, At a glance, chart, profile, financials, dividends, analysts, holders, news |
 | | [Technical analysis](tickers/technical-analysis.md) | Indicators, signals, 12-month target, risk metrics |
 | Portfolio | [Transactions](portfolio/transactions.md) | Recording and deleting purchases, sales, company equity, scrip; splits |
 | | [Valuation and gains](portfolio/valuation-and-gains.md) | Average cost, currency conversion, valuation date, gains, charts |
 | | [Growth rates](portfolio/growth-rates.md) | Money-weighted return and gain on invested |
 | Dividends | [Dividends received](dividends/dividends-received.md) | Dividends earned, cash or scrip, yearly totals |
 | | [Future dividends](dividends/future-dividends.md) | Portfolio projection and a stock's next dividend |
-| Alerts | [Dividend value criteria](alerts/dividend-value-criteria.md) | The screen, its verdicts and the ranking |
+| Alerts | [Dividend value criteria](alerts/dividend-value-criteria.md) | The screen, its verdicts, the grid and the ranking |
 
 ## System
 
@@ -38,7 +38,7 @@ the spec states what it does and links to [known gaps](known-gaps.md).
 |---|---|---|
 | My portfolio (default) | `/` | Tabs: Value, Transactions, Dividends |
 | My tickers | `/stock` | Followed tickers in the sidebar, details of the selected one |
-| Alerts | `/alerts` | Followed tickers ranked by the dividend value criteria |
+| Alerts | `/alerts` | Followed tickers in a grid and ranked by the dividend value criteria, and the criteria of the selected one |
 | My profile | `/profile` | Account data |
 
 ## Conventions

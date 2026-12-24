@@ -2,9 +2,11 @@
 give cells of uneven height and stack on a phone."""
 from dataclasses import asdict, dataclass
 
+from stockanalyst.adapters import theme
 from stockanalyst.adapters.components import register
 
-_component = register('alerts_grid')
+_component = register('alerts_grid', cell=theme.GRID_CELL, entry_signal=theme.GRID_ENTRY_SIGNAL,
+                      all_met=theme.GRID_ALL_MET, ticker=theme.GRID_TICKER, ticker_hover=theme.GRID_TICKER_HOVER)
 
 
 @dataclass(frozen=True)

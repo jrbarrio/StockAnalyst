@@ -44,7 +44,7 @@ The Value tab of My portfolio. All totals are in the base currency (EUR).
 | Dividend yield | Dividends of the last 12 months / value |
 
 The figures are in the sidebar: the value first, the largest, then those of the selected period, the totals and the
-growth rates.
+growth rates. Labels and amounts that don't fit in a line continue on the next one, and are never cut.
 
 - **GAIN-02** Total gain has four parts, shown in its help text:
   1. Current value of the scrip shares
@@ -61,8 +61,8 @@ growth rates.
 
 - **VAL-10** One tile for each holding with a value, its area in proportion to it, largest first. It shows the symbol,
   name, return, value and weight, and pressing it opens the ticker, also with the keyboard. A tile too small for all of
-  it shows what fits whole, in this order: symbol, return, name, value and weight; if not even the symbol fits, no text. Its accessible name and tooltip always
-  have everything. Without holdings with a value there is no map.
+  it shows what fits whole, in this order: symbol, return, name, value and weight; if not even the symbol fits, no
+  text. Its accessible name and tooltip always have everything. Without holdings with a value there is no map.
 - **VAL-11** The colour is that of a return: Day (default), Period or Gain, the same figures as those columns of the
   table. It goes from grey at 0 to full green above or full red below at a fixed limit, shown on a scale: ±2% for Day,
   ±30% for Period and ±60% for Gain. A holding without that return is grey and shows `–`.
@@ -86,9 +86,9 @@ growth rates.
 
 ## Holdings table
 
-- **VAL-08** Largest first: ticker with the name under it, shares, average cost and price (ticker's currency), purchase value and value
-  (EUR), weight, cash dividends, scrip shares, gain, day change, return over the period, and a button that opens the
-  ticker.
+- **VAL-08** Largest first: ticker with the name under it, shares, average cost and price (ticker's currency), purchase
+  value and value (EUR), weight, cash dividends, scrip shares, gain, day change, return over the period, and a button
+  that opens the ticker.
 - **VAL-09** The Gain column is price / average cost - 1 in the ticker's currency: it leaves out currency changes and
   dividends.
 

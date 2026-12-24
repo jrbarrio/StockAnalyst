@@ -1,17 +1,17 @@
-.alerts-grid { font-family: var(--st-font); font-size: 14px; color: #aeb2cc; }
+.alerts-grid { font-family: var(--st-font); font-size: 14px; color: var(--st-gray-text-color); }
 p { margin: 0; }
 .cells { display: grid; gap: 4px; margin: 8px 0; }
 .level { display: grid; place-items: center; min-width: 20px; font-weight: 600; }
-.cell { display: flex; flex-wrap: wrap; align-content: start; gap: 5px; padding: 7px; border-radius: 6px; background: #1c1e30; }
-.cell.signal { background: #333955; }
-.cell.all, .legend .all { background: #1d5a55; }
+.cell { display: flex; flex-wrap: wrap; align-content: start; gap: 5px; padding: 7px; border-radius: 6px; background: var(--cell); }
+.cell.signal { background: var(--entry-signal); }
+.cell.all, .legend .all { background: var(--all-met); }
 .ticker {
-  max-width: 100%; padding: 4px 7px; border: 1.5px solid transparent; border-radius: 6px; background: #393e5c;
-  color: #eeeef7; font: inherit; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; cursor: pointer;
+  max-width: 100%; padding: 4px 7px; border: 1.5px solid transparent; border-radius: 6px; background: var(--ticker);
+  color: var(--st-text-color); font: inherit; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; cursor: pointer;
 }
-.ticker:hover { background: #4c5172; }
+.ticker:hover { background: var(--ticker-hover); }
 .entry { border-color: var(--st-primary-color); }
-.ticker[aria-pressed="true"] { background: #eeeef7; color: #23263b; }
+.ticker[aria-pressed="true"] { background: var(--st-text-color); color: var(--st-background-color); }
 .ticker:focus-visible { outline: 3px solid var(--st-primary-color); outline-offset: 2px; }
 .across { text-align: center; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 12px; font-size: 13px; }

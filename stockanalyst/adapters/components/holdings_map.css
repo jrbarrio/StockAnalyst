@@ -1,7 +1,7 @@
 .holdings-map { position: relative; height: 390px; font-family: var(--st-font); }
 button {
   position: absolute; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column;
-  padding: 14px 16px; border: 0; border-radius: 10px; color: #fff; font: inherit; font-size: 14px; line-height: 1.35;
+  padding: 14px 16px; border: 0; border-radius: 10px; color: var(--tile-text); font: inherit; font-size: 14px; line-height: 1.35;
   text-align: left; cursor: pointer;
 }
 button:hover { filter: brightness(1.08); }

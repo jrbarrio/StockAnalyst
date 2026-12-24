@@ -41,9 +41,10 @@ def test_select_and_open_an_alert_with_the_keyboard_only(sign_in):
     app.page.keyboard.press('Enter')
     expect(app.main.get_by_role('heading', name='PEND.MC, Pending Iberia')).to_be_visible()
     app.settle()
+    tab_to(app, 'PEND.MC')  # from the grid to its place in the ranking
     tab_to(app, 'Open')
     app.page.keyboard.press('Enter')
-    expect(app.main.get_by_role('heading', level=1)).to_have_text('Value Iberia')  # the first of the ranking
+    expect(app.main.get_by_role('heading', level=1)).to_have_text('Pending Iberia')
 
 
 def tab_to(app, name):

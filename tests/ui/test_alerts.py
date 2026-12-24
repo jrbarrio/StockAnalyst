@@ -13,7 +13,7 @@ ALL_MET, PENDING, NOT_MET = ('All criteria met', 'Fundamentals met, timing signa
 def test_ranking(sign_in):
     app = sign_in('screener', path='/alerts')
     assert ranking(app) == [
-        ('VALUE.MC · owned', ALL_MET, '3/4 timing, 4/4 fundamentals'),
+        ('VALUE.MC · owned · selected', ALL_MET, '3/4 timing, 4/4 fundamentals'),
         ('ADIP.MC', NOT_MET, '3/4 timing, 0/4 fundamentals'),
         ('PEND.MC', PENDING, '1/4 timing, 4/4 fundamentals'),
         ('ADULL.MC', NOT_MET, '1/4 timing, 0/4 fundamentals'),
@@ -63,6 +63,7 @@ def test_select_a_ticker_in_the_ranking(sign_in):
     rows(app).nth(2).get_by_role('button', name='PEND.MC').click()
     expect(criteria(app)).to_have_text('PEND.MC, Pending Iberia')
     expect(in_grid(app, 'PEND.MC')).to_have_attribute('aria-pressed', 'true')
+    assert [symbol for symbol, *_ in ranking(app) if 'selected' in symbol] == ['PEND.MC · selected']
 
 
 @pytest.mark.spec('ALR-12')

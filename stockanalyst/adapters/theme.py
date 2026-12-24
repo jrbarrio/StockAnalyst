@@ -27,7 +27,12 @@ RATINGS = {'strong_buy': '#14796a', 'buy': '#35b597', 'hold': '#d28e05', 'sell':
 
 # The map of the holdings: the return at which each choice of colour is at its strongest (VAL-11).
 MAP_FALL, MAP_ZERO, MAP_RISE = '#b8432f', '#4c5172', '#14796a'
+MAP_TEXT = '#ffffff'
 MAP_LIMITS = {'Day': 0.02, 'Period': 0.30, 'Gain': 0.60}
+
+# The alerts grid: its cells, by the criteria their tickers meet, and the tickers in them.
+GRID_CELL, GRID_ENTRY_SIGNAL, GRID_ALL_MET = '#1c1e30', '#333955', '#1d5a55'
+GRID_TICKER, GRID_TICKER_HOVER = '#393e5c', '#4c5172'
 
 
 def return_color(value, limit):
@@ -50,9 +55,11 @@ CSS = '''
     color: #23263b !important;
 }
 .stMainBlockContainer { padding-inline: 2rem; }
-/* The page's main figure is large, and the labels of figures break in lines instead of being cut. */
+/* The page's main figure is large. The others are in pairs in the sidebar: smaller, so that most amounts fit in a line. */
 .st-key-main_figure [data-testid="stMetricValue"] { font-size: 2rem; }
-[data-testid="stMetricLabel"] * { white-space: normal; }
+[data-testid="stSidebar"] [data-testid="stColumn"] [data-testid="stMetricValue"] { font-size: 1rem; }
+/* Labels and figures break in lines instead of being cut. Streamlit's own rule is more specific. */
+[data-testid="stMetricLabel"] *, [data-testid="stMetricValue"] * { white-space: normal !important; }
 /* The frame of an entry signal, as in the alerts grid. */
 [class*="st-key-alert_entry_"] { border-color: #f0c46a; }
 /* The holdings table scrolls sideways when it doesn't fit, instead of breaking its figures or stacking its columns. */
