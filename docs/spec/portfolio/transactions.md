@@ -15,7 +15,8 @@ Transactions are the only source of a customer's holdings. Shares, cost, gains a
 ## Recording
 
 - **TX-01** Fields: ticker, type, date (today by default), shares, price per share in the ticker's currency.
-- **TX-02** Shares must be more than 0; fractions are allowed.
+- **TX-02** Shares must be more than 0; fractions are allowed. Shares and prices are stored with up to 8 decimals. In a
+  number of more than 15 digits, the last ones can differ from those entered.
 - **TX-03** The date must be from 1 January 2000 to today.
 - **TX-04** The price can't be negative. If left empty, the close of that day is used, or the last one before it, as
   quoted then (not adjusted for later splits). If there is no earlier price, the customer has to enter one.

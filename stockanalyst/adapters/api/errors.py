@@ -145,9 +145,13 @@ async def copilot_rejected(request, error):
 
 
 async def copilot_unavailable(request, error):
-    return error_response(
-        502, 'copilot_unavailable', 'The AI models are busy or gave no useful answer. Try again in a moment.'
+    message = (
+        'No provider can answer with the AI model now. Try again in a moment. If it goes on, check `OPENROUTER_MODEL` in '
+        '`.env`: the model has to support tools.'
+        if error.no_provider
+        else 'The AI models are busy or gave no useful answer. Try again in a moment.'
     )
+    return error_response(502, 'copilot_unavailable', message)
 
 
 async def http_error(request, error):

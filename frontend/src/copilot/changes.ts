@@ -10,6 +10,8 @@ export interface Proposal {
   title: string;
   details: [name: string, value: string][];
   note?: string;
+  /** Why it can't be made any more, if something changed on the page while the card was waiting. */
+  obstacle?: () => Promise<string | null>;
   send: () => Promise<unknown>;
 }
 
@@ -67,23 +69,34 @@ async function following({symbol}: UseOf<'follow_ticker'>): Promise<Proposal | s
 }
 
 async function dividendKind({symbol, ex_date, kind}: UseOf<'set_dividend_kind'>): Promise<Proposal | string> {
-  const dividends = await lookUp(dividendsQuery);
-  const payment = dividends?.payments.find(paid => paid.symbol === symbol && paid.ex_date === ex_date);
-  if (!payment) return `The customer received no dividend of ${symbol} with the ex-dividend date ${ex_date}.`;
-  if (payment.recorded) {
-    return 'That dividend is recorded as a Scrip dividend transaction: the customer would have to delete it first.';
-  }
+  const found = await changeableDividend(symbol, ex_date);
+  if (typeof found === 'string') return found;
   return {
     title: 'Change how this dividend was received?',
     details: [
       ['Ticker', symbol],
       ['Ex-dividend date', ex_date],
-      ['Amount', `${number(payment.amount)} ${dividends!.base_currency}`],
+      ['Amount', `${number(found.amount)} ${found.currency}`],
       ['Received as', DIVIDEND_KINDS[kind]],
     ],
+    obstacle: async () => {
+      const still = await changeableDividend(symbol, ex_date);
+      return typeof still === 'string' ? still : null;
+    },
     send: () =>
       makeChange(() => request('put', '/api/dividends/{symbol}/{ex_date}', {path: {symbol, ex_date}, body: {kind}})),
   };
+}
+
+/** What a dividend was worth, or why how it was received can't be changed. */
+async function changeableDividend(symbol: string, date: string) {
+  const dividends = await lookUp(dividendsQuery);
+  const payment = dividends?.payments.find(paid => paid.symbol === symbol && paid.ex_date === date);
+  if (!dividends || !payment) return `No dividend of ${symbol} was received with the ex-dividend date ${date}.`;
+  if (payment.recorded) {
+    return 'That dividend is recorded as a Scrip dividend transaction, which would have to be deleted first.';
+  }
+  return {amount: payment.amount, currency: dividends.base_currency};
 }
 
 const DOWNLOAD = "If its data isn't stored yet, it will be downloaded from Yahoo Finance.";
@@ -94,5 +107,7 @@ async function follows(symbol: string) {
 
 /** Every decimal that is stored: what is confirmed has to be what is recorded. */
 function exact(value: number) {
-  return number(value, 8).replace(/\.?0+$/, '');
+  const text = value > 0 && value < 1e-6 ? value.toFixed(8) : String(value); // which would give an exponent
+  const [whole, decimals = ''] = text.split('.');
+  return `${number(Number(whole), 0)}.${decimals}`.replace(/\.?0*$/, '');
 }

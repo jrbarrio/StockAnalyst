@@ -28,8 +28,8 @@ export interface State {
   canRetry: boolean; // the last request to the model, which failed
 }
 
-// The same request would fail again, at least until the owner solves it.
-const LASTING = ['copilot_rejected', 'copilot_spent', 'copilot_not_configured'];
+// After any other error the same request would fail again, at least until somebody solves it.
+const PASSING = ['copilot_limit', 'copilot_unavailable', 'internal', 'unreachable', 'storage_unavailable'];
 const MOST_STEPS = 8; // requests to the model for a question
 const LONGEST_PAST = 60_000; // characters of earlier questions and answers
 const LONGEST_PENDING = 230_000; // the last question and what was looked up for it
@@ -105,8 +105,8 @@ export class Conversation {
     } catch (error) {
       if (signal.aborted) return;
       const text = error instanceof ApiError ? error.message : 'Something went wrong.';
-      const lasting = error instanceof ApiError && LASTING.includes(error.code);
-      this.end({kind: 'problem', text}, this.asking && !lasting);
+      const passing = error instanceof ApiError && PASSING.includes(error.code);
+      this.end({kind: 'problem', text}, this.asking && passing);
     }
   }
 
@@ -183,15 +183,20 @@ export class Conversation {
     }
     const id = this.add({kind: 'proposal', proposal, state: 'waiting'});
     if (!(await this.decision(id))) return 'The customer declined: nothing was changed.';
+    let sent = false;
     try {
+      const obstacle = await proposal.obstacle?.();
+      if (obstacle) throw new ApiError('invalid_input', obstacle);
+      sent = true;
       const result = await proposal.send();
       this.change(id, {state: 'done'});
       this.changes.push(`The customer confirmed this change and it is made: ${JSON.stringify(use)}.`);
       return `Done. The customer confirmed it and the change is made. ${JSON.stringify(result ?? {})}`;
     } catch (error) {
-      const problem = mayHaveBeenMade(error) ? UNKNOWN_RESULT : (error as Error).message;
+      const unclear = sent && mayHaveBeenMade(error);
+      const problem = unclear ? UNKNOWN_RESULT : (error as Error).message;
       this.change(id, {state: 'failed', problem});
-      if (!mayHaveBeenMade(error)) return refusal(error);
+      if (!unclear) return refusal(error);
       this.changes.push(`The customer confirmed this change, but it may or may not be made: ${JSON.stringify(use)}.`);
       throw new ApiError('internal', 'The conversation has stopped because of the change above.');
     }

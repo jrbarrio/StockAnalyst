@@ -181,6 +181,7 @@ test.each([
   ['copilot_rejected', 422],
   ['copilot_spent', 503],
   ['copilot_not_configured', 503],
+  ['invalid_input', 422],
 ])('after the error %s there is no Try again, and another question can be asked', async (code, status) => {
   const rejected = new Failure(status, {code, message: 'This is too long.'});
   const {ask, asked, log} = await openCopilot([step({tool: 'get_alerts'}), rejected, answer('Here it is.')]);
@@ -190,6 +191,15 @@ test.each([
   await ask('Something simpler');
   await within(log).findByText('Here it is.');
   expect(asked()[2]!.messages).toHaveLength(1);
+});
+
+test('after another account signs in, the page has to be reloaded: there is no Try again', async () => {
+  const changed = new Failure(409, {code: 'customer_changed', message: 'Another account has signed in.'});
+  const {ask, log} = await openCopilot([changed]);
+  await ask('How is it going?');
+  expect(await within(log).findByRole('alert')).toHaveTextContent('Another account has signed in.');
+  expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
+  expect(screen.getByRole('button', {name: 'Reload'})).toBeVisible();
 });
 
 test('an outage while looking something up stops the page and the conversation', async () => {
@@ -354,6 +364,19 @@ test('a purchase is recorded only after confirming it, and once with a double cl
   expect(results(asked()[1]!)[0]).toContain('"price":11');
 });
 
+test.each([
+  [100000000.1, 0, '100,000,000.1', '0'],
+  [0.00000001, 1200, '0.00000001', '1,200'],
+  [0.0000009, 1234567.12345678, '0.0000009', '1,234,567.12345678'],
+  [1e12, 0.5, '1,000,000,000,000', '0.5'],
+])('the card shows %d shares at %d as they are stored', async (shares, price, shownShares, shownPrice) => {
+  const {ask} = await openCopilot([step({...BUY, shares, price})]);
+  await ask('Buy');
+  const shown = within(await card());
+  expect(shown.getByText(shownShares)).toBeVisible();
+  expect(shown.getByText(`${shownPrice}, in the ticker's currency`)).toBeVisible();
+});
+
 test('cancelling changes nothing, and the model knows', async () => {
   const {ask, asked, used, user, log} = await openCopilot([step(BUY), answer('All right.')]);
   await ask('Buy');
@@ -515,8 +538,12 @@ test('the next question says that a change was made, though its question was sto
 });
 
 test.each<[string, Use, string]>([
-  ['a dividend that does not exist', {...SCRIP, ex_date: '2026-07-28'}, 'received no dividend'],
-  ['a dividend recorded as a transaction', {...SCRIP, symbol: 'FLAT.MC', ex_date: '2026-09-15'}, 'delete it first'],
+  ['a dividend that does not exist', {...SCRIP, ex_date: '2026-07-28'}, 'No dividend of DIVI.MC was received'],
+  [
+    'a dividend recorded as a transaction',
+    {...SCRIP, symbol: 'FLAT.MC', ex_date: '2026-09-15'},
+    'have to be deleted first',
+  ],
   ['a ticker already followed', {tool: 'follow_ticker', symbol: 'ACME.MC'}, 'already follows'],
 ])('there is nothing to confirm for %s', async (_, use, reason) => {
   const {ask, asked, used, log} = await openCopilot([step(use), answer('It cannot be.')]);
@@ -524,6 +551,47 @@ test.each<[string, Use, string]>([
   await within(log).findByText('It cannot be.');
   expect(results(asked()[1]!)).toEqual([expect.stringContaining(reason)]);
   expect(screen.queryByRole('group')).toBeNull();
+  expect(changesIn(used())).toEqual([]);
+});
+
+test('a dividend recorded as a transaction while its card waited is not changed', async () => {
+  const {ask, asked, used, user, log} = await openCopilot([step(SCRIP), answer('It cannot be.')]);
+  await ask('I took it in shares');
+  const shown = await card(/dividend/);
+  const api = globalThis.fetch;
+  vi.stubGlobal('fetch', async (address: string, options: RequestInit) => {
+    const response = await api(address, options);
+    if (address !== '/api/dividends') return response;
+    const dividends = (await response.json()) as Schemas['Dividends'];
+    const payments = dividends.payments.map(payment => ({...payment, recorded: true}));
+    return new Response(JSON.stringify({...dividends, payments}));
+  });
+  await user.click(within(shown).getByRole('button', {name: 'Confirm'}));
+  await within(log).findByText('It cannot be.');
+  expect(within(shown).getByRole('alert')).toHaveTextContent('recorded as a Scrip dividend transaction');
+  expect(results(asked()[1]!)[0]).toContain('It failed');
+  expect(changesIn(used())).toEqual([]);
+});
+
+test.each([
+  ['storage_unavailable', 503, 1],
+  ['internal', 500, 2],
+])('nothing is sent, nor said to be unclear, if checking the dividend again fails: %s', async (code, status, steps) => {
+  const {ask, asked, used, user, log} = await openCopilot([step(SCRIP), answer('It cannot be.')]);
+  await ask('I took it in shares');
+  const shown = await card(/dividend/);
+  const api = globalThis.fetch;
+  vi.stubGlobal('fetch', (address: string, options: RequestInit) =>
+    address === '/api/dividends'
+      ? Promise.resolve(Response.json({code, message: 'It broke.'}, {status}))
+      : api(address, options),
+  );
+  await user.click(within(shown).getByRole('button', {name: 'Confirm'}));
+  expect(await within(shown).findByRole('alert')).toHaveTextContent('It broke.');
+  await waitFor(() => expect(screen.queryByRole('button', {name: 'Stop'})).toBeNull());
+  expect(asked()).toHaveLength(steps);
+  expect(log).not.toHaveTextContent('may or may not');
+  expect(screen.queryByRole('button', {name: 'Send'})).toBeVisible();
   expect(changesIn(used())).toEqual([]);
 });
 

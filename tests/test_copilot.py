@@ -123,6 +123,10 @@ def limit(**extra):
     return {'error': {'code': 429, 'message': f'Rate limit exceeded for {KEY}', **extra}}
 
 
+def typed(code, error_type):
+    return {'error': {'code': code, 'message': KEY, 'metadata': {'error_type': error_type}}}
+
+
 def spent(source, **extra):
     return {'error': {'code': 403, 'message': KEY, 'metadata': {'limit_source': source, **extra}}}
 
@@ -141,6 +145,11 @@ def spent(source, **extra):
         (answering(429, limit()), CopilotUnavailable),
         (answering(429, limit(metadata={'headers': 'none'})), CopilotUnavailable),
         (answering(502, text='<html>Bad gateway</html>'), CopilotUnavailable),
+        (answering(408, {'error': {'code': 408, 'message': KEY}}), CopilotUnavailable),
+        (answering(412, typed(412, 'precondition_failed')), CopilotUnavailable),
+        (answering(500, typed(500, 'server')), CopilotUnavailable),
+        (answering(503, typed(503, 'provider_overloaded')), CopilotUnavailable),
+        (answering(504, typed(504, 'timeout')), CopilotUnavailable),
         (answering(200, {'error': {'code': 'overloaded'}}), CopilotUnavailable),
         (answering(200, {'choices': [{'message': {'content': 'Hal'}, 'error': {'code': 502}}]}), CopilotUnavailable),
         (answering(200, {'choices': [{'message': {'content': 'Hal'}, 'finish_reason': 'error'}]}), CopilotUnavailable),
@@ -157,6 +166,23 @@ def test_errors(model, error, caplog):
     with caplog.at_level(logging.DEBUG), pytest.raises(error) as raised:
         model.reply([QUESTION], [TOOL])
     assert KEY not in caplog.text + str(raised.value)
+
+
+@pytest.mark.parametrize(
+    'model, no_provider',
+    [
+        (answering(503, {'error': {'code': 503, 'message': KEY}}), True),
+        (answering(200, {'error': {'code': 503, 'message': KEY}}), True),
+        (answering(503, {'error': {'code': 503, 'metadata': {'error_type': 'provider_overloaded'}}}), False),
+        (answering(502, {'error': {'code': 502}}), False),
+    ],
+)
+def test_without_a_provider_the_model_may_be_the_problem(model, no_provider, caplog):
+    with pytest.raises(CopilotUnavailable) as raised:
+        model.reply([QUESTION], [TOOL])
+    assert raised.value.no_provider == no_provider
+    assert ('OPENROUTER_MODEL' in caplog.text) == no_provider
+    assert KEY not in caplog.text
 
 
 @pytest.mark.parametrize('reset, until', [(RESET, datetime(2026, 12, 23, 4, 26, 40, tzinfo=UTC)), ('soon', None)])
@@ -181,6 +207,8 @@ def test_a_spent_key_says_when_it_can_be_used_again_if_openrouter_does(reset, un
     [
         (answering(402, spent('openrouter_credits')), True),
         (answering(403, spent('openrouter_key_limit')), True),
+        (answering(403, spent('openrouter_workspace_budget')), True),
+        (answering(403, spent('openrouter_guardrail_budget')), True),
         (answering(429, limit(), {'X-RateLimit-Reset': RESET}), False),
     ],
 )
@@ -200,10 +228,6 @@ def test_a_capacity_limit_says_how_long_to_wait_if_openrouter_does(wait, known):
     assert (until is not None) == known
     if until:
         assert before <= until - timedelta(seconds=60) <= datetime.now(UTC)
-
-
-def typed(code, error_type):
-    return {'error': {'code': code, 'message': KEY, 'metadata': {'error_type': error_type}}}
 
 
 def finished(reason, **content):

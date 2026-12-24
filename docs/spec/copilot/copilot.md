@@ -52,7 +52,8 @@ confirm it, with the same requests as the pages.
   type, ticker, shares with every decimal, price or "That day's close", and date. The card says if a ticker will also be
   followed, and that it may be downloaded. The Confirm button doesn't have the focus at first.
 - **COP-20** There is no card for a dividend that wasn't received or is recorded as a transaction (DIV-07), nor to follow
-  a ticker already followed: the panel shows the change as failed, and the model is told why.
+  a ticker already followed: the panel shows the change as failed, and the model is told why. A dividend is
+  checked again on Confirm, as the transactions may have changed meanwhile.
 - **COP-21** If a change is rejected, the card and the model say why. If it isn't clear whether it was made, because there
   was no answer or the app failed, the conversation stops and the card says to check the page before trying again. While a
   change is being sent, Stop is disabled.
@@ -88,9 +89,11 @@ confirm it, with the same requests as the pages.
   another way. These five have no Try again, as the same request would fail again, and neither do a problem with the key
   or a spending limit without a date, which only the owner can solve. The log says what the owner has to solve: the key,
   its permissions, its credit or limits, or the model; without a key, when the app starts. If the models are busy, take
-  more than 60 seconds or give an answer that is empty, failed halfway or makes no sense, it says so. These messages
+  more than 60 seconds or give an answer that is empty, failed halfway or makes no sense, it says so; if no provider can
+  answer with the model, it also says to check `OPENROUTER_MODEL` if it goes on, as does the log. These messages
   never quote OpenRouter or the key, and the page goes on working. Try again repeats only the last request to the model,
-  not the tools already used or the changes made.
+  not the tools already used or the changes made. If another account has signed in, the page has to be reloaded, and there is
+  no Try again.
 
 ## Privacy and trust
 

@@ -66,3 +66,7 @@ class CopilotRejected(Exception):
 
 class CopilotUnavailable(Exception):
     """The language model doesn't answer, or its answer makes no sense."""
+
+    def __init__(self, detail='', no_provider=False):
+        super().__init__(detail)
+        self.no_provider = no_provider  # nobody offers the model now: it is busy, or it can't use tools

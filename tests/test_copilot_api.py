@@ -124,6 +124,7 @@ def test_the_longest_texts_are_accepted(sign_in):
         (CopilotRejected('not_allowed'), (422, 'copilot_rejected'), 'Check the key'),
         (CopilotRejected('refused'), (422, 'copilot_rejected'), 'another way'),
         (CopilotUnavailable('SECRET'), (502, 'copilot_unavailable'), 'busy'),
+        (CopilotUnavailable('SECRET', no_provider=True), (502, 'copilot_unavailable'), 'OPENROUTER_MODEL'),
         (RuntimeError('SECRET'), (500, 'internal'), 'Something went wrong'),
     ],
 )

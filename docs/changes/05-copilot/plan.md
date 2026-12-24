@@ -95,7 +95,8 @@ pages, added after the reviews. An error can also come inside an answer with sta
 | 400 `invalid_prompt`; 403 `content_policy_violation`, `refusal` or with `patterns`; `message.refusal`; `finish_reason` `content_filter` | `copilot_rejected` | Asking in another way |
 | 403 `permission_denied` | `copilot_rejected` | The owner checks the key's permissions and guardrails |
 | 404, and any other 400 or 422 | `copilot_rejected` | The owner checks the model |
-| 402 of the in-flight budget, any other 429, 408, 412, 5xx, no network, over 60 s, an answer that is empty, too large, failed halfway or of another shape | `copilot_unavailable` | Trying again in a moment |
+| 503 without the `error_type` `provider_overloaded`: no provider meets the requirements of the request, such as tools. OpenRouter doesn't say if it is temporary | `copilot_unavailable` | Trying again in a moment or, if it goes on, the owner checks the model |
+| 402 of the in-flight budget, any other 429, 408, 412, any other 5xx, no network, over 60 s, an answer that is empty, too large, failed halfway or of another shape | `copilot_unavailable` | Trying again in a moment |
 
 None of them stops the page. "Try again" repeats only the last request to the model, so a change already made isn't made
 twice.

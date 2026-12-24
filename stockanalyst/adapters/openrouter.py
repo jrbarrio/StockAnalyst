@@ -28,6 +28,7 @@ TOO_LONG = (
     'string_too_long',
     'payload_too_large',
 )
+OVERLOADED = 'provider_overloaded'  # any other 503 can also be that no provider meets `require_parameters`
 RESET = 'x-ratelimit-reset'  # when a limit of the key ends; a provider that is busy doesn't send it
 
 
@@ -188,7 +189,10 @@ def failure(code, headers, metadata):
         return CopilotLimitReached(moment(reset))
     if code == '429' and source == CAPACITY:
         return CopilotLimitReached(after(headers.get('retry-after')))
-    return CopilotUnavailable(f'error {code}')
+    no_provider = code == '503' and metadata.get('error_type') != OVERLOADED
+    if no_provider:
+        log.warning('No provider can answer with this model now: if it goes on, check OPENROUTER_MODEL')
+    return CopilotUnavailable(f'error {code}', no_provider)
 
 
 def reset_in(metadata):
