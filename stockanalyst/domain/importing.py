@@ -123,15 +123,18 @@ def already_recorded(read, recorded):
     once the prices are loaded again."""
     left = {}
     for transaction in recorded:
-        left.setdefault(tuple(described(transaction)[:-1]), []).append(transaction)
+        *but_price, price = described(transaction)
+        left.setdefault(tuple(but_price), {}).setdefault(price, []).append(transaction)
     found = {}
     for number, new in sorted(enumerate(read), key=lambda numbered: numbered[1].at_close):  # those with a price first
         *but_price, price = described(new.transaction)
-        alike = left.get(tuple(but_price), [])
-        same = [t for t in alike if rounded_as_stored(t.price) == price]
-        if match := next(iter(same or (alike if new.at_close else [])), None):
-            alike.remove(match)
-            found[number] = match
+        by_price = left.get(tuple(but_price), {})
+        if new.at_close and price not in by_price:
+            price = next(iter(by_price), None)
+        if price in by_price:
+            found[number] = by_price[price].pop()
+            if not by_price[price]:
+                del by_price[price]
     return found
 
 

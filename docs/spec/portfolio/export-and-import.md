@@ -67,8 +67,9 @@ them.
   last one, as a small file could otherwise take all the memory. Over them, the message says to divide the file and
   import the oldest rows first. Excel files are opened in a process of their own, two at once at most, which is stopped
   if it needs more than 1 GB or 20 seconds.
-- **IMP-28** The app works with four files at once at most, of all the customers, so that the pages still answer. Another
-  one isn't checked or recorded: the page says that the app is busy, and offers to check it again.
+- **IMP-28** The app works with four files at once at most, exported or imported, of all the customers, so that the pages
+  still answer. Another one isn't exported, checked or recorded: the page says that the app is busy, and it can be tried
+  again.
 - **IMP-05** The columns are found by their names, in any order and without regard to upper case. Name isn't needed. If
   another one is missing or repeated, the file is rejected; those that aren't of the format are named and not used. Amount
   is only needed in a CSV.
@@ -122,7 +123,7 @@ All the rows are checked, and each one tells its first problem:
   downloaded too.
 - **IMP-18** The rows of a ticker that Yahoo doesn't know are wrong. If it can't be known now, trying again goes on with
   the tickers that are left. Without its exchange rate a ticker is imported, with a warning that the portfolio can't be
-  valued until it is loaded (CUR-05).
+  valued until it is loaded (CUR-05). With wrong rows nothing is downloaded, so the rate isn't mentioned.
 
 ### Recording
 

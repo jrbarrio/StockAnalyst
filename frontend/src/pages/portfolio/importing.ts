@@ -112,7 +112,7 @@ class Importing {
       if (codeOf(error) === 'import_changed') await this.check(file, signal, CHANGED);
       else if (forgets(error)) this.close();
       else if (codeOf(error) === 'file_rejected') this.show({step: 'choosing', notice: problem(error)});
-      else if (codeOf(error) === 'imports_busy') this.show({step: 'chosen', file, notice: problem(error)});
+      else if (codeOf(error) === 'files_busy') this.show({step: 'chosen', file, notice: problem(error)});
       else this.show({step: 'chosen', file, notice: UNCERTAIN});
     }
   }

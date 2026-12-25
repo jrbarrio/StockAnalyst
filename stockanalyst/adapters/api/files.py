@@ -10,7 +10,7 @@ from stockanalyst.adapters.api import schemas
 from stockanalyst.adapters.api.dependencies import Services, SignedInCustomer
 from stockanalyst.adapters.api.errors import sentence
 from stockanalyst.adapters.api.transactions import type_of
-from stockanalyst.domain.errors import FileRejected, ImportsBusy
+from stockanalyst.domain.errors import FileRejected, FilesBusy
 
 MEDIA_TYPES = {
     'csv': 'text/csv',
@@ -24,13 +24,25 @@ FILES_AT_ONCE = BoundedSemaphore(4)  # each takes a thread of the server for sec
 router = APIRouter(prefix='/api')
 
 
+@contextmanager
+def turn():
+    """For the work with a file, without sending or receiving it: a slow connection takes no turn."""
+    if not FILES_AT_ONCE.acquire(blocking=False):
+        raise FilesBusy
+    try:
+        yield
+    finally:
+        FILES_AT_ONCE.release()
+
+
 @router.get(
     '/export/{extension}',
     response_class=Response,
     responses={200: {'content': {media_type: {} for media_type in MEDIA_TYPES.values()}}},
 )
 def export(extension: Literal['csv', 'xlsx', 'pdf'], customer: SignedInCustomer, services: Services):
-    file = services.exporting.export(customer, extension)
+    with turn():
+        file = services.exporting.export(customer, extension)
     return Response(
         file.content,
         media_type=MEDIA_TYPES[extension],
@@ -49,17 +61,6 @@ async def uploaded_file(request: Request, customer: SignedInCustomer):
                 'oldest rows first.'
             )
     return bytes(content)
-
-
-@contextmanager
-def turn():
-    """For the work with a file, once received: a slow connection takes no turn."""
-    if not FILES_AT_ONCE.acquire(blocking=False):
-        raise ImportsBusy
-    try:
-        yield
-    finally:
-        FILES_AT_ONCE.release()
 
 
 UploadedFile = Annotated[bytes, Depends(uploaded_file)]

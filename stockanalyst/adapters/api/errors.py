@@ -17,8 +17,8 @@ from stockanalyst.domain.errors import (
     CopilotUnavailable,
     ExchangeRateNotLoaded,
     FileRejected,
+    FilesBusy,
     ImportChanged,
-    ImportsBusy,
     InvalidInput,
     MarketDataUnavailable,
     StorageUnavailable,
@@ -106,9 +106,9 @@ async def import_changed(request, error):
     )
 
 
-async def imports_busy(request, error):
+async def files_busy(request, error):
     return error_response(
-        503, 'imports_busy', 'The app is busy with other files, so nothing was imported. Check it again in a moment.'
+        503, 'files_busy', 'The app is busy with other files, so nothing was done with yours. Try again in a moment.'
     )
 
 
@@ -208,7 +208,7 @@ HANDLERS: dict[int | type[Exception], Callable[[Request, Any], Coroutine[Any, An
     TransactionsChanged: transactions_changed,
     MarketDataUnavailable: market_data_unavailable,
     ImportChanged: import_changed,
-    ImportsBusy: imports_busy,
+    FilesBusy: files_busy,
     ExchangeRateNotLoaded: exchange_rate_not_loaded,
     FileRejected: file_rejected,
     InvalidInput: invalid_input,

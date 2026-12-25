@@ -11,7 +11,7 @@ Built with Python, FastAPI, React and PostgreSQL. Market data comes from Yahoo F
 
 ## Quick start
 
-You need [uv](https://docs.astral.sh/uv/), Node 22.22 or later, Docker with Compose 2.24 or later, and Make.
+You need Linux, [uv](https://docs.astral.sh/uv/), Node 22.22 or later, Docker with Compose 2.24 or later, and Make.
 
 ```bash
 uv sync

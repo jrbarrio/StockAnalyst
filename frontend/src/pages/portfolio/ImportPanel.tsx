@@ -209,7 +209,7 @@ function Verdict({preview, unknown}: {preview: Preview; unknown: Preview['missin
       {preview.unused_columns.length > 0 && (
         <Message kind="warning">{`These columns are not used: ${preview.unused_columns.join(', ')}.`}</Message>
       )}
-      {preview.missing_rates.length > 0 && (
+      {!problems.length && preview.missing_rates.length > 0 && (
         <Message kind="warning">
           {`An exchange rate could not be downloaded. After importing, your portfolio can't be valued until it is loaded with \`make load TICKERS="${preview.missing_rates.join(' ')}"\`.`}
         </Message>

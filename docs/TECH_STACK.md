@@ -112,7 +112,8 @@ would apply to the app but not to the loader.
 
 ## Run the app
 
-You need [uv](https://docs.astral.sh/uv/), Node 22.22 or later, Docker with Compose 2.24 or later, and Make. Run every command from the
+You need Linux, whose limits of memory protect the app from the Excel files that are imported,
+[uv](https://docs.astral.sh/uv/), Node 22.22 or later, Docker with Compose 2.24 or later, and Make. Run every command from the
 project root.
 
 ### First-time setup

@@ -51,7 +51,7 @@ storage, an expiry and a rule for two tabs.
 | `domain/treemap.py` | The layout of the map, for the PDF. The same as `treemap.ts`, checked with shared cases like `format.cases.json` |
 | `application/ports.py` | `PortfolioFileReader` and `PortfolioFileWriter`; in `CustomerRepository`, `add_import` |
 | `application/exporting.py`, `application/importing.py` | `ExportService` and `ImportService` |
-| `adapters/files/` | `csv_file.py`, `excel_reader.py`, `excel_writer.py`, `pdf_writer.py`, and the two fonts |
+| `adapters/files/` | `csv_file.py`, `excel_tables.py`, `excel_reader.py`, `excel_writer.py`, `pdf_writer.py`, and the two fonts |
 | `adapters/api/files.py` | The operations |
 | `frontend/src/pages/portfolio/` | `ExportButtons.tsx`, `ImportPanel.tsx` and `importing.ts` (its states) |
 
@@ -352,6 +352,7 @@ Found by a later review, and fixed:
 - Excel files of the kind Strict Open XML were rejected as damaged (IMP-25). Tried with a converted file, not with one that
   Excel saved.
 - 50 uploads of 23 KB at once made any page wait for 19 s. Now four files at once are accepted (IMP-28).
+- That limit didn't cover exports: 50 PDF files of 5,000 transactions at once made any page wait for 50 s. They share it now.
 
 Not fixed:
 

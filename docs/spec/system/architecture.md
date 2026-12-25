@@ -3,7 +3,8 @@
 A web app and a loader command, both over one Postgres database. Hexagonal: the core knows nothing about the web, Postgres,
 Yahoo Finance, OpenRouter or the formats of files.
 
-The web app is an HTTP API with a React client in the browser. One process serves both.
+The web app is an HTTP API with a React client in the browser. One process serves both, and starts another
+for a moment to open each Excel file that is imported (IMP-04).
 
 ```
 React client ─► HTTP API ─┐                                  ┌─ Postgres repositories ── Postgres
@@ -87,7 +88,7 @@ React client ─► HTTP API ─┐                                  ┌─ Post
   (403), `not_found` and `ticker_not_found` (404), `oversold`, `transactions_changed`, `import_changed`,
   `customer_changed` and `exchange_rate_not_loaded` (409), `invalid_input`, `file_rejected` and `copilot_rejected`
   (422), `copilot_limit` (429), `copilot_unavailable` and `market_data_unavailable` (502), `copilot_not_configured`,
-  `copilot_spent`, `imports_busy` and `storage_unavailable` (503), and `internal` (500), whose details are only in the log.
+  `copilot_spent`, `files_busy` and `storage_unavailable` (503), and `internal` (500), whose details are only in the log.
 - **ARC-13** The API answers only at its own address (`APP_URL`), and accepts changes only from its own pages, as the
   browser says in `Origin`. Otherwise other sites, or other apps on this machine, could make changes for whoever is signed
   in. Its pages run no scripts from elsewhere and can't be shown inside other sites.

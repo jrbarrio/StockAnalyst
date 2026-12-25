@@ -593,20 +593,25 @@ def test_import_a_file(services, sign_in):
     assert len(client.get('/api/watchlist').json()) == 2
 
 
-def test_only_some_files_are_imported_at_once(services, sign_in, monkeypatch):
+def test_the_app_works_with_only_some_files_at_once(services, sign_in, monkeypatch):
     client = sign_in()
     check, answers = services.importing.check, []
+    exports = []
 
     def check_while_another_asks(*args):  # and during that one another, until one is refused
         answers.append(check_file(client, PURCHASE))
+        exports.append(client.get('/api/export/csv'))
         return check(*args)
 
     monkeypatch.setattr(services.importing, 'check', check_while_another_asks)
     for _ in range(2):  # the second time, every turn has been given back
         answers.clear()
+        exports.clear()
         assert check_file(client, PURCHASE).status_code == 200
-        assert code(answers[0]) == (503, 'imports_busy')
+        assert code(answers[0]) == (503, 'files_busy')
         assert [answer.status_code for answer in answers[1:]] == [200] * 3
+        assert code(exports[0]) == (503, 'files_busy')  # they share the turns
+        assert code(exports[1]) == (422, 'invalid_input')  # there is nothing to export
 
 
 @pytest.mark.parametrize(

@@ -159,6 +159,14 @@ test('the exchange rate of a stored ticker is downloaded, and without it the fil
   expect(sent('/api/imports/tickers').map(({body}) => body)).toEqual([{symbol: 'CADEUR=X'}]);
 });
 
+test('with wrong rows no rate is downloaded, nor told as failed', async () => {
+  const problems = [{sheet: null, row: 4, message: 'The date is missing.'}];
+  const {sent} = await importFile({[CHECK]: {...nothing, problems, missing_rates: ['CADEUR=X']}});
+  expect(await panel().findByText('The date is missing.')).toBeVisible();
+  expect(panel().queryByText(/exchange rate/)).toBeNull();
+  expect(sent('/api/imports/tickers')).toEqual([]);
+});
+
 test('an outage while downloading a rate is not taken for a missing rate', async () => {
   const lacking = {...ready, missing_rates: ['CADEUR=X']};
   const outage = failure(503, 'storage_unavailable', 'No database.');
@@ -423,7 +431,7 @@ test.each([
 });
 
 test('a busy app says that nothing was imported, and the file can be checked again', async () => {
-  const busy = failure(503, 'imports_busy', 'The app is busy, so nothing was imported.');
+  const busy = failure(503, 'files_busy', 'The app is busy, so nothing was imported.');
   const {user} = await importFile({[CHECK]: ready, [IMPORT]: inTurn(busy, {transactions: 1, dividends: 2})});
   await user.click(await button(/^Add/));
   expect(await panel().findByRole('alert')).toHaveTextContent('The app is busy, so nothing was imported.');

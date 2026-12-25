@@ -18,8 +18,8 @@ class PortfolioChanged(Exception):
     """The customer's transactions are no longer those with which a change was checked: it has to be checked again."""
 
 
-class ImportsBusy(Exception):
-    """Too many files are being imported at this moment."""
+class FilesBusy(Exception):
+    """Too many files are being exported or imported at this moment."""
 
 
 class TransactionsChanged(Exception):
