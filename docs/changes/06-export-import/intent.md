@@ -1,6 +1,6 @@
 # 06 Export and import the portfolio: intent
 
-Status: decided, 2026-12-25. The plan is still to be written.
+Status: decided, 2026-12-25. See the [plan](plan.md).
 
 ## Problem
 

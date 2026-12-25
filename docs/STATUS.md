@@ -12,11 +12,11 @@ the intent and plan of each one.
 | 03 Map redesign | Implemented, one check not done | Merged into `main` | [intent](changes/03-map-redesign/intent.md), [plan](changes/03-map-redesign/plan.md) |
 | 04 React frontend | Implemented | Merged into `main` | [intent](changes/04-react-frontend/intent.md), [plan](changes/04-react-frontend/plan.md) |
 | 05 Copilot | Implemented | Merged into `main` | [intent](changes/05-copilot/intent.md), [plan](changes/05-copilot/plan.md) |
-| 06 Export and import the portfolio | Decided, plan to be written | None yet | [intent](changes/06-export-import/intent.md) |
+| 06 Export and import the portfolio | Plan agreed, not started | `export-import-data` | [intent](changes/06-export-import/intent.md), [plan](changes/06-export-import/plan.md) |
 
 ## Pending
 
-The plan of [change 06](changes/06-export-import/intent.md).
+Implementing [change 06](changes/06-export-import/plan.md), when the owner says so.
 
 The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
 
