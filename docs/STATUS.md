@@ -13,11 +13,11 @@ the intent and plan of each one.
 | 04 React frontend | Implemented | Merged into `main` | [intent](changes/04-react-frontend/intent.md), [plan](changes/04-react-frontend/plan.md) |
 | 05 Copilot | Implemented | Merged into `main` | [intent](changes/05-copilot/intent.md), [plan](changes/05-copilot/plan.md) |
 | 06 Export and import the portfolio | Implemented | Merged into `main` | [intent](changes/06-export-import/intent.md), [plan](changes/06-export-import/plan.md) |
-| 07 Change the type of a transaction | Implemented, to be tried by the owner | `update-existing-transactions` | [intent](changes/07-transaction-type/intent.md), [plan](changes/07-transaction-type/plan.md) |
+| 07 Change the type of a transaction | Implemented, to be merged | `update-existing-transactions` | [intent](changes/07-transaction-type/intent.md), [plan](changes/07-transaction-type/plan.md) |
 
 ## Pending
 
-The owner has to try [change 07](changes/07-transaction-type/plan.md#step-4-finish) with a scrip dividend of their own, and merge it. The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
+Merging [change 07](changes/07-transaction-type/plan.md) into `main`. The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
 
 Known defects are in [known gaps](spec/known-gaps.md).
 

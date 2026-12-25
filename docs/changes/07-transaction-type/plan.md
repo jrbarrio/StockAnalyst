@@ -3,7 +3,7 @@
 Implements the [intent](intent.md). There are four steps, each in its own commit. Each one updates its specs first, and
 ends with `npm run check` passing.
 
-Status: agreed on 2026-12-25.
+Status: agreed on 2026-12-25. All the steps are done.
 
 ## Before starting
 
@@ -215,7 +215,7 @@ Check: success criterion 7.
 
 - [x] "Editing transactions" in `known-gaps.md` becomes editing anything but the type. `STATUS.md`, and the diagrams if
       something in them changed.
-- [ ] The owner tries it with a scrip dividend of their own that was recorded as a Buy, after `make db-backup`.
+- [x] The owner tries it with a scrip dividend of their own that was recorded as a Buy, after `make db-backup`.
 - [x] A security review, and a review against `docs/REVIEW.md`, by an agent that didn't write the change.
 - [x] `docs/IMPROVE.md`.
 
@@ -247,6 +247,8 @@ Another request during 50 changes at once, with the real server and a temporary 
 
 With 5,000 it waits for about 5 s, and the same when only looking at the transactions: GAP-18 in
 [known gaps](../../spec/known-gaps.md).
+
+The owner tried it on 2026-12-25, and reports that all looks right.
 
 Not tried: Safari and iOS.
 
