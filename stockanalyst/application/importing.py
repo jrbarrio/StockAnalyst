@@ -86,14 +86,13 @@ class ImportService:
 
     def _stored_stocks(self, read: ReadFile):
         symbols = {row.symbol for row in [*read.transactions, *read.choices]}
-        without_price = {t.symbol for t in read.transactions if t.price is None}
         stored = [symbol for symbol in sorted(symbols) if self.tickers.last_updated(symbol) is not None]
         return {
             symbol: StoredStock(
                 stock.currency,
                 self.tickers.dividends(symbol),
                 self.tickers.splits(symbol),
-                self.tickers.quoted_closes(symbol) if symbol in without_price else None,
+                self.tickers.quoted_closes(symbol),
             )
             for symbol, stock in self.portfolio.stocks(stored).items()
         }

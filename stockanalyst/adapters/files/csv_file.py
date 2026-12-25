@@ -3,7 +3,7 @@ commas, and read as any of them saves it."""
 
 import csv
 import io
-from decimal import Decimal
+from decimal import Context, Decimal
 
 from stockanalyst.adapters.files.tables import UNREADABLE, WITHOUT_ROWS, Header, check_number_of_rows
 from stockanalyst.domain.errors import FileRejected
@@ -26,6 +26,7 @@ COLUMNS = (DATE, TICKER, NAME, TYPE, SHARES, PRICE, CURRENCY, AMOUNT)
 DELIMITERS = ';,\t'
 FORMULA_STARTS = ('=', '+', '-', '@', '\t', '\r', '\n')
 DECIMALS = Decimal('1e-8')  # those that are stored
+EXACT = Context(prec=60)  # more digits than any amount has
 
 
 class CsvWriter:
@@ -63,8 +64,10 @@ class CsvWriter:
 
 
 def amount(shares, price):
-    exact = shares * price
-    return exact.quantize(DECIMALS) or exact  # a tiny one keeps every decimal: as 0, it couldn't be imported
+    exact = EXACT.multiply(shares, price)
+    return (
+        exact.quantize(DECIMALS, context=EXACT) or exact
+    )  # a tiny one keeps every decimal: as 0, it couldn't be imported
 
 
 def number(value):

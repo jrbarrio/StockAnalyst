@@ -782,6 +782,8 @@ export interface components {
       currency: string;
       /** At Close */
       at_close: boolean;
+      /** Far Close */
+      far_close: number | null;
     };
     /** FinancialStatement */
     FinancialStatement: {

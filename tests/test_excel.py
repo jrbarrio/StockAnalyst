@@ -10,6 +10,7 @@ import pytest
 import xlsxwriter
 from python_calamine import CalamineWorkbook
 
+from stockanalyst.adapters.files import excel_tables
 from stockanalyst.adapters.files.reader import FileReader
 from stockanalyst.domain.errors import ExchangeRateNotLoaded, FileRejected
 from stockanalyst.domain.portfolio import BUY, SELL
@@ -205,7 +206,10 @@ def test_rows_left_empty_are_ignored(check):
         ([45000, *PURCHASE[1:]], 'the date is the number 45000.0: give the cell the format of a date'),
         ([DAY, 'TEF.MC', '', 'Buy', DAY, 4.5, 'EUR'], 'Shares: "2025-03-03" is not a number'),
         ([DAY, 'TEF.MC', '', 'Buy', 10, True, 'EUR'], 'Price: "TRUE" is not a number'),
-        ([DAY, 'TEF.MC', '', 'Buy', 10, '=1/0', 'EUR'], 'Price: "a formula without a value" is not a number'),
+        (
+            [DAY, 'TEF.MC', '', 'Buy', 10, '=1/0', 'EUR'],
+            'Price: "an error, or a formula without a value" is not a number',
+        ),
         ([DAY, 'TEF.MC', '', 'Buy', 10, 4.5, ''], 'the currency is missing'),
     ],
 )
@@ -221,8 +225,16 @@ def test_an_error_is_not_an_empty_price(check):
         return xml.replace(b'<c r="F2"><v>4.5</v></c>', b'<c r="F2" t="e"><f>1/0</f><v>#DIV/0!</v></c>')
 
     [(_, message)] = problems(check(changed(workbook([PURCHASE]), SHEET, as_error)))
-    assert message == 'Price: "a formula without a value" is not a number'
+    assert message == 'Price: "an error, or a formula without a value" is not a number'
     assert check(workbook([[*PURCHASE[:5], '', 'EUR']])).added[0].at_close
+
+
+def test_a_last_row_without_values_is_not_left_out(check):
+    formulas = [f'={value}' for value in range(1, 9)]
+    content = workbook([PURCHASE, formulas])
+    uncalculated = changed(content, SHEET, lambda xml: xml.replace(b'</f><v>0</v>', b'</f>'))
+    [(place, _)] = problems(check(uncalculated))
+    assert place == 'row 3 of Transactions'
 
 
 @pytest.mark.parametrize(
@@ -262,6 +274,20 @@ def far_cell(reference):
     return changed(workbook([PURCHASE]), SHEET, lambda xml: xml.replace(b'</sheetData>', cell.encode()))
 
 
+def cell_with(attributes):
+    cell = f'<row r="3"><c {attributes} xmlns:z="z"><v>1</v></c></row></sheetData>'
+    return changed(workbook([PURCHASE]), SHEET, lambda xml: xml.replace(b'</sheetData>', cell.encode()))
+
+
+def sheet_hidden_from_the_scan():
+    """It reads the usual sheet, and python-calamine another one, with a cell so far that it takes 3 GB."""
+    with zipfile.ZipFile(io.BytesIO(far_cell('CP1048576'))) as archive:
+        far = archive.read(SHEET)
+    path = b'../xl/worksheets/sheet1.xml'
+    content = with_entry(f'xl/{path.decode()}', far)
+    return changed(content, 'xl/_rels/workbook.xml.rels', lambda xml: xml.replace(b'worksheets/sheet1.xml', path))
+
+
 ENTITIES = b'<!DOCTYPE x [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;">]>'
 HARMFUL = {
     'sheets missing': (workbook(Transactions=None), 'no sheet called Transactions'),
@@ -284,6 +310,15 @@ HARMFUL = {
         changed(workbook([['x']] * 4000), TEXTS, lambda xml: xml.replace(b'<t>x<', b'<t>' + b'x' * 200_000 + b'<')),
         'too large inside',
     ),
+    'a far cell with another reference': (cell_with('r="CP1048576" z:r="A3"'), 'too large inside'),
+    'a sheet hidden from the scan': (sheet_hidden_from_the_scan(), 'too large inside'),
+    'a reference of many letters': (cell_with(f'r="{"A" * 1_000_000}3"'), 'damaged or of another kind'),
+    'two sheets with a name': (
+        changed(
+            workbook([PURCHASE], Other=[]), 'xl/workbook.xml', lambda xml: xml.replace(b'"Other"', b'"Transactions"')
+        ),
+        'damaged or of another kind',
+    ),
     'entities': (
         changed(workbook([PURCHASE]), TEXTS, lambda xml: xml.replace(b'<sst', ENTITIES + b'<sst', 1)),
         'damaged or of another kind',
@@ -296,6 +331,12 @@ HARMFUL = {
 def test_files_that_are_rejected(check, content, reason):
     with pytest.raises(FileRejected, match=reason):
         check(content)
+
+
+def test_a_file_that_takes_too_long_is_stopped(check, monkeypatch):
+    monkeypatch.setattr(excel_tables, 'MOST_SECONDS', 0.01)
+    with pytest.raises(FileRejected, match='too large inside'):
+        check(workbook([PURCHASE]))
 
 
 READ_IN_LITTLE_MEMORY = """

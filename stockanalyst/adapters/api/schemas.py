@@ -534,6 +534,7 @@ class FileTransaction(Model):
     price: float  # in the ticker's currency
     currency: str
     at_close: bool  # the file has no price, and this is the close of that day
+    far_close: float | None  # the close of that day, if the price is so far from it that it may be wrong
 
 
 class FileDividend(Model):

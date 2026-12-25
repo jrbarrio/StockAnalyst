@@ -1,6 +1,7 @@
-import {screen, waitFor, within} from '@testing-library/react';
+import {act, screen, waitFor, within} from '@testing-library/react';
 import {expect, test} from 'vitest';
 import type {Schemas} from '../../api/client';
+import {queryClient, sessionQuery} from '../../api/queries';
 import {Failure, openApp} from '../../testing/app';
 import {session} from '../../testing/data';
 
@@ -22,6 +23,7 @@ const purchase: Schemas['FileTransaction'] = {
   price: 8.5,
   currency: 'EUR',
   at_close: false,
+  far_close: null,
 };
 const dividend: Schemas['FileDividend'] = {
   row: 3,
@@ -135,6 +137,43 @@ test('everything that the customer should know is shown', async () => {
   expect(screen.getByRole('table', {name: /choices already recorded/})).toHaveTextContent('6');
   expect(panel().getByText('These columns are not used: Broker, <b>x</b>.')).toBeVisible();
   expect(panel().getByText('make load TICKERS="CHFEUR=X"')).toBeVisible();
+});
+
+test('a price far from the close of its day is told', async () => {
+  const added = [
+    {...purchase, price: 1727, far_close: 1.72},
+    {...purchase, row: 3, price: 0.00001234},
+  ];
+  await importFile({[CHECK]: {...ready, added}});
+  expect(await panel().findByText(/^Check the price in row 2: it is very far/)).toBeVisible();
+  const table = screen.getByRole('table', {name: 'To add (2)'});
+  expect(table).toHaveTextContent('1,727.0000 EUR (that day it closed at 1.7200)');
+  expect(table).toHaveTextContent('0.00001234 EUR');
+});
+
+test('the exchange rate of a stored ticker is downloaded, and without it the file can be imported', async () => {
+  const lacking = {...ready, missing_rates: ['CADEUR=X']};
+  const {sent} = await importFile({[CHECK]: lacking, [TICKERS]: LIMIT});
+  expect(await button(/^Add 1 transaction/)).toBeEnabled();
+  expect(panel().getByText(/An exchange rate could not be downloaded/)).toBeVisible();
+  expect(sent('/api/imports/tickers').map(({body}) => body)).toEqual([{symbol: 'CADEUR=X'}]);
+});
+
+test('an outage while downloading a rate is not taken for a missing rate', async () => {
+  const lacking = {...ready, missing_rates: ['CADEUR=X']};
+  const outage = failure(503, 'storage_unavailable', 'No database.');
+  await importFile({[CHECK]: lacking, [TICKERS]: outage});
+  expect(await screen.findByText('No database.')).toBeVisible();
+  expect(screen.queryByRole('button', {name: /^Add/})).toBeNull();
+});
+
+test('the file is forgotten when the session becomes that of another customer', async () => {
+  const {user} = await importFile({[CHECK]: ready});
+  await button(/^Add/);
+  act(() => queryClient.setQueryData(sessionQuery.queryKey, {...session, customer: {...session.customer!, id: 99}}));
+  await waitFor(() => expect(screen.queryByRole('region', {name: 'Import transactions'})).toBeNull());
+  await user.click(screen.getByRole('button', {name: 'Import'}));
+  expect(screen.queryByText('mine.csv')).toBeNull();
 });
 
 test('a file with nothing new cannot be added', async () => {

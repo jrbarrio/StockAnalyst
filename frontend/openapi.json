@@ -2341,10 +2341,21 @@
           "at_close": {
             "type": "boolean",
             "title": "At Close"
+          },
+          "far_close": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Far Close"
           }
         },
         "type": "object",
-        "required": ["row", "symbol", "type", "date", "shares", "price", "currency", "at_close"],
+        "required": ["row", "symbol", "type", "date", "shares", "price", "currency", "at_close", "far_close"],
         "title": "FileTransaction"
       },
       "FinancialStatement": {

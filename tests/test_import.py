@@ -292,6 +292,35 @@ def test_an_empty_price_is_the_close_quoted_that_day(services, check, amount):
     assert [(new.transaction.price, new.at_close) for new in plan.added] == [(30, True), (30, False)]
 
 
+def test_an_empty_price_is_recorded_once_although_the_close_changes(services, ana, check):
+    unpriced = row(price='', amount='')
+    [new] = check(unpriced).added
+    services.customers.record(ana, 'TEF.MC', BUY, 10, DAY, new.transaction.price)
+    services.tickers.repository.save(stock('TEF.MC', close=10.5))
+    plan = check(unpriced)
+    assert (plan.added, [(n.transaction.price, n.at_close) for n in plan.skipped]) == ([], [(10, False)])
+    plan = check(unpriced, row(price='10', amount='100'))  # the one with the price is the recorded one
+    assert ([n.written.place.row for n in plan.skipped], [n.written.place.row for n in plan.added]) == ([3], [2])
+
+
+@pytest.mark.parametrize(
+    'price, amount, far_close', [('1727', '5181', 10), ('0,05', '0,15', 10), ('0', '0', None), ('30', '90', None)]
+)
+def test_a_price_far_from_the_close_is_told(check, price, amount, far_close):
+    [new] = check(row(shares='3', price=price, amount=amount)).added
+    assert new.far_close == far_close
+
+
+def test_repeated_columns_are_told_quickly(check):
+    with pytest.raises(FileRejected, match='more than one column called Date'):
+        check(titles=TITLES + ';Date' * 100_000)
+
+
+def test_the_largest_amounts_can_be_exported(services, ana):
+    services.customers.record(ana, 'TEF.MC', BUY, 1e10, DAY, 1e10)
+    assert b';100000000000000000000\r\n' in services.exporting.export(ana, 'csv').content
+
+
 def test_equal_transactions_are_counted(services, ana, check):
     services.customers.record(ana, 'TEF.MC', BUY, 10, DAY, 4.5)
     plan = check(row(), row())

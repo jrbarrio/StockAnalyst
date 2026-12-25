@@ -8,7 +8,8 @@ from datetime import UTC, datetime, time
 
 import xlsxwriter
 
-from stockanalyst.adapters.files.excel_reader import DIVIDENDS, EX_DATE, TRANSACTIONS
+from stockanalyst.adapters.files.excel_reader import EX_DATE
+from stockanalyst.adapters.files.excel_tables import DIVIDENDS, TRANSACTIONS
 from stockanalyst.domain.file_reading import AMOUNT, CURRENCY, DATE, NAME, PRICE, RECEIVED_AS, SHARES, TICKER, TYPE
 from stockanalyst.domain.portfolio_file import CHOICE_TYPES, RECEIVED, RowType, type_of
 

@@ -32,7 +32,7 @@ function History({transactions}: {transactions: Transaction[]}) {
     <>
       <div className="history-title">
         <h4>Transaction history ({transactions.length})</h4>
-        {transactions.length > 0 && <ExportButtons />}
+        <ExportButtons empty={!transactions.length} />
         <ImportButton />
       </div>
       <ImportPanel />

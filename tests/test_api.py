@@ -535,6 +535,7 @@ def test_check_a_file(sign_in):
         'price': 8.0,
         'currency': 'EUR',
         'at_close': False,
+        'far_close': None,
     }
     dividend = {'row': 4, 'symbol': 'TEF.MC', 'ex_date': '2026-03-02', 'kind': 'cash', 'has_dividend': False}
     assert preview.json() == {

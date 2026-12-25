@@ -324,10 +324,31 @@ of hundreds of thousands of millions, and of a portfolio bought today. 5,000 tra
       out of the repository and are deleted afterwards.
 - [ ] The owner opens the CSV and the Excel file in the spreadsheet they use, set to Spanish, changes a row, saves and
       imports them (criterion 5). Microsoft Excel hasn't been tried so far.
-- [ ] A security review, and a review against `docs/REVIEW.md`, by an agent that didn't write the change.
+- [x] A security review, and a review against `docs/REVIEW.md`, by an agent that didn't write the change.
 - [ ] `docs/IMPROVE.md`, and the status in `docs/STATUS.md`.
 
 Check: the six success criteria.
+
+Result of the two reviews on 2026-12-25, by agents that didn't write the change. Fixed, each with a test:
+
+- An Excel file of 6 KB could end the server: python-calamine read cells that the check before it didn't see. Excel files
+  are now opened in a process of their own, with limits of memory and time (IMP-04). A cell reference of many letters, and
+  a CSV title repeated 100,000 times, took minutes or hours.
+- A price multiplied by 1,000 passed if the amount was too, as LibreOffice in English does with `3;1,727;5,181`. The preview
+  marks prices far from the close of their day (IMP-27).
+- A row without a price was added again once the close of its day had changed (IMP-14).
+- Last rows of an Excel file with only uncalculated formulas disappeared without a warning (IMP-26).
+- The missing exchange rate of a stored ticker was told as failed without asking for it (IMP-17).
+- The file of a customer stayed for the next one if the session changed after an outage (IMP-21).
+- The reason why nothing could be exported went away with the buttons (EXP-06).
+
+Not fixed:
+
+- A purchase deleted, or a sale recorded, in the instant in which an import is saved could leave more shares sold than held:
+  those operations don't take the lock of the import. It comes from reading the code; two connections to a test database
+  would confirm it. Two sales recorded at once already had this problem.
+- A name such as `Foo,=1+1,bar` could be a formula in a CSV opened with commas between columns. It would have to come from
+  Yahoo.
 
 ## Documentation
 

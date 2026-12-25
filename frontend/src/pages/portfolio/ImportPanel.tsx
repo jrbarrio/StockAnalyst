@@ -171,6 +171,7 @@ function Verdict({preview, unknown}: {preview: Preview; unknown: Preview['missin
     })),
   ];
   const later = preview.missing.length - unknown.length;
+  const far = preview.added.filter(({far_close: close}) => close !== null).map(({row}) => row);
   return (
     <>
       {problems.length > 0 && (
@@ -194,7 +195,16 @@ function Verdict({preview, unknown}: {preview: Preview; unknown: Preview['missin
         </>
       )}
       {!problems.length && !preview.agreed && (
-        <Message>Everything in the file is already recorded: there is nothing to add.</Message>
+        <Message>
+          {preview.dividends_kept.length
+            ? 'There is nothing to add: everything in the file is already recorded, or marked the other way.'
+            : 'Everything in the file is already recorded: there is nothing to add.'}
+        </Message>
+      )}
+      {!problems.length && far.length > 0 && (
+        <Message kind="warning">
+          {`Check the price in row${far.length > 1 ? 's' : ''} ${shortened(far)}: it is very far from that day's close. A spreadsheet may have taken a decimal comma for one of thousands.`}
+        </Message>
       )}
       {preview.unused_columns.length > 0 && (
         <Message kind="warning">{`These columns are not used: ${preview.unused_columns.join(', ')}.`}</Message>
@@ -228,21 +238,24 @@ function PreviewLists({preview}: {preview: Preview}) {
 function TransactionList({title, transactions}: {title: string; transactions: Schemas['FileTransaction'][]}) {
   return (
     <LongTable title={title} columns={['Row', 'Date', 'Ticker', 'Type', 'Shares', 'Price']}>
-      {transactions.map(({row, date, symbol, type, shares, price, currency, at_close: atClose}) => (
-        <tr key={row}>
-          <td>{row}</td>
-          <td>{date}</td>
-          <td>
-            <strong>{symbol}</strong>
-          </td>
-          <td>{TRANSACTION_TYPES[type]}</td>
-          <td>{general(shares)}</td>
-          <td>
-            {number(price, 4)} {currency}
-            {atClose && " (day's close)"}
-          </td>
-        </tr>
-      ))}
+      {transactions.map(
+        ({row, date, symbol, type, shares, price, currency, at_close: atClose, far_close: farClose}) => (
+          <tr key={row}>
+            <td>{row}</td>
+            <td>{date}</td>
+            <td>
+              <strong>{symbol}</strong>
+            </td>
+            <td>{TRANSACTION_TYPES[type]}</td>
+            <td>{general(shares)}</td>
+            <td>
+              {wholePrice(price)} {currency}
+              {atClose && " (day's close)"}
+              {farClose !== null && ` (that day it closed at ${wholePrice(farClose)})`}
+            </td>
+          </tr>
+        ),
+      )}
     </LongTable>
   );
 }
@@ -339,6 +352,11 @@ function CancelButton() {
 function described({transactions, dividends}: Schemas['Imported']) {
   const parts = [transactions && plural(transactions, 'transaction'), dividends && plural(dividends, 'choice')];
   return parts.filter(Boolean).join(' and ');
+}
+
+/** With the 8 decimals that are recorded, and at least 4. */
+function wholePrice(price: number) {
+  return number(price, 8).replace(/0{1,4}$/, '');
 }
 
 function plural(count: number, noun: string) {

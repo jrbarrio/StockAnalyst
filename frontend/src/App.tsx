@@ -1,4 +1,5 @@
 import {useIsFetching, useIsMutating, useQuery} from '@tanstack/react-query';
+import {useEffect} from 'react';
 import {Navigate, Route, Routes, useLocation} from 'react-router';
 import {ApiError, type Schemas} from './api/client';
 import {setOutage, useOutage} from './api/outage';
@@ -7,6 +8,7 @@ import {ErrorBoundary} from './components/ErrorBoundary';
 import {Layout} from './components/Layout';
 import {Message} from './components/Message';
 import {Alerts} from './pages/Alerts';
+import {importing} from './pages/portfolio/importing';
 import {Portfolio} from './pages/portfolio/Portfolio';
 import {Profile} from './pages/Profile';
 import {SignIn} from './pages/SignIn';
@@ -26,6 +28,8 @@ function Page() {
   const outage = useOutage();
   const {data: session, error} = useQuery(sessionQuery);
   const problem = outage ?? error;
+  const customerId = session?.customer?.id;
+  useEffect(() => () => importing.close(), [customerId]); // the file is of the customer who chose it
   if (session?.customer) {
     return (
       <Layout customer={session.customer} copilotConfigured={session.copilot_configured}>

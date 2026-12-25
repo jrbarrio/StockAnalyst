@@ -1,6 +1,7 @@
 import {screen, waitFor, within} from '@testing-library/react';
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 import {Attachment, Failure, openApp} from '../../testing/app';
+import {transactions} from '../../testing/data';
 
 const saved: {name: string; content: Blob}[] = [];
 
@@ -47,6 +48,20 @@ test('a file that cannot be prepared is not saved, and the history is read again
   expect(await screen.findByRole('alert')).toHaveTextContent('There are no transactions to export.');
   await waitFor(() => expect(requests.filter(({address}) => address === '/api/transactions')).toHaveLength(2));
   expect(saved).toEqual([]);
+});
+
+test('the reason stays when the history turns out to be empty', async () => {
+  const empty = new Failure(422, {code: 'invalid_input', message: 'There are no transactions to export.'});
+  let asked = 0;
+  const {user} = openApp('/', {
+    'GET /api/transactions': () => (asked++ ? [] : transactions),
+    'GET /api/export/csv': empty,
+  });
+  await user.click(await screen.findByRole('tab', {name: 'Transactions'}));
+  await user.click(await screen.findByRole('button', {name: 'CSV'}));
+  expect(await screen.findByText('No transactions yet.')).toBeVisible();
+  expect(screen.getByRole('alert')).toHaveTextContent('There are no transactions to export.');
+  expect(screen.queryByRole('button', {name: 'CSV'})).toBeNull();
 });
 
 test('a file that does not arrive whole is not saved', async () => {

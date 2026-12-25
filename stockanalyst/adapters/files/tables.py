@@ -1,5 +1,7 @@
 """What the files that are read have in common: columns found by their names, and a limit of rows."""
 
+from collections import Counter
+
 from stockanalyst.domain.errors import FileRejected
 
 MOST_ROWS = 5_000  # transactions and marked dividends together
@@ -16,13 +18,13 @@ class Header:
         written = [str(title or '').strip() for title in titles]
         self.columns = [names.get(title.casefold()) for title in written]
         self.unused = [title for title, column in zip(written, self.columns, strict=True) if title and not column]
-        found = [column for column in self.columns if column]
+        found = Counter(column for column in self.columns if column)
         if missing := [name for name in needed if name not in found]:
             raise FileRejected(
                 f'{table} lacks these columns: {", ".join(missing)}. Only files with the columns of the export can be '
                 'imported.'
             )
-        if repeated := sorted({name for name in found if found.count(name) > 1}):
+        if repeated := sorted(name for name, times in found.items() if times > 1):
             raise FileRejected(f'{table} has more than one column called {", ".join(repeated)}. Leave only one.')
 
     def cells(self, values):

@@ -16,7 +16,7 @@ them.
 - **EXP-04** The customer's name and email aren't in the file, nor the tickers without transactions.
 - **EXP-05** A stock without a known currency is exported in EUR (CUR-04).
 - **EXP-06** Without transactions there are no buttons. If they were deleted in another tab, exporting says so and the
-  history is read again. If the file can't be prepared or doesn't arrive whole, there is an error and nothing is saved.
+  history is read again, and the message stays although the buttons go. If the file can't be prepared or doesn't arrive whole, there is an error and nothing is saved.
 
 ## CSV
 
@@ -65,7 +65,8 @@ them.
 - **IMP-04** Limits: 5 MB, 5,000 rows, transactions and marked dividends together, and 50 tickers whose data has to be
   downloaded. An Excel file can't have more than 20 MB once uncompressed, nor a sheet more than a million cells up to the
   last one, as a small file could otherwise take all the memory. Over them, the message says to divide the file and
-  import the oldest rows first.
+  import the oldest rows first. Excel files are opened in a process of their own, two at once at most, which is stopped
+  if it needs more than 1 GB or 20 seconds.
 - **IMP-05** The columns are found by their names, in any order and without regard to upper case. Name isn't needed. If
   another one is missing or repeated, the file is rejected; those that aren't of the format are named and not used. Amount
   is only needed in a CSV.
@@ -88,7 +89,9 @@ They are written as each spreadsheet does, and one that can be read in two ways 
 - **IMP-09** A number in scientific notation is wrong, as it has lost digits.
 - **IMP-10** In a CSV, a row with a price needs its amount, which has to be shares × price as far as its decimals go. An
   amount of 0 is wrong unless the price is 0. This notices a price that a spreadsheet in another language has multiplied
-  by 1,000.
+  by 1,000, unless it has done the same to the amount.
+- **IMP-27** A price 100 times or more above or below the close of its day is marked in the preview, which says to check
+  it. It can be imported, as it may be right. One of 0 isn't marked.
 
 ### Checking each row
 
@@ -101,6 +104,8 @@ All the rows are checked, and each one tells its first problem:
 - **IMP-13** An empty price is the close of that day (TX-04), and the page says so.
 - **IMP-14** A transaction already recorded, with the same ticker, date, type, shares and price, is skipped. Equal ones are
   counted: with two in the file and one recorded, one is added. So importing a file twice adds nothing the second time.
+  A row without a price is the recorded one with everything else equal, whatever its price: the close of a day can change
+  when prices are loaded again.
 - **IMP-15** Sales are checked over what is recorded and what would be added, with the shares of splits, so the order of
   the rows doesn't matter. A ticker without enough shares gives one problem, with the date of the sale that lacks them,
   which can be one already recorded. It is checked once all the rows of the ticker are right.
@@ -111,7 +116,8 @@ All the rows are checked, and each one tells its first problem:
 ### Downloading what is missing
 
 - **IMP-17** The tickers that aren't stored are downloaded one by one, with their exchange rates, before the rest of the
-  file is checked. Their currency has to be known (LOAD-13). Nothing is followed yet.
+  file is checked. Their currency has to be known (LOAD-13). Nothing is followed yet. A missing exchange rate of a stored ticker is
+  downloaded too.
 - **IMP-18** The rows of a ticker that Yahoo doesn't know are wrong. If it can't be known now, trying again goes on with
   the tickers that are left. Without its exchange rate a ticker is imported, with a warning that the portfolio can't be
   valued until it is loaded (CUR-05).

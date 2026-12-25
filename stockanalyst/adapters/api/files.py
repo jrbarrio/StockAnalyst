@@ -111,6 +111,7 @@ def transaction(new):
         price=new.transaction.price,
         currency=new.written.currency,
         at_close=new.at_close,
+        far_close=new.far_close,
     )
 
 

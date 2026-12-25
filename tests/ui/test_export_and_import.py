@@ -49,6 +49,7 @@ def test_transactions_deleted_in_another_tab_cannot_be_exported(transactions):
     }""")
     app.export_buttons.first.click()
     expect(app.panel).to_contain_text('No transactions yet')
+    expect(app.panel.get_by_role('alert')).to_contain_text('no transactions to export')
 
 
 @pytest.mark.spec('EXP-11', 'EXP-15', 'CUR-05')
@@ -113,6 +114,14 @@ def test_wrong_rows(transactions):
     app.choose_file(file_of(bought('FLAT.MC')))
     app.confirm_import()
     expect(app.panel).to_contain_text('Transaction history (1)')
+
+
+@pytest.mark.spec('IMP-27')
+def test_a_price_a_thousand_times_too_large(transactions):
+    app = transactions('newcomer')
+    app.choose_file(file_of(f'{trading_day(100)};FLAT.MC;;Buy;3;10125;EUR;30375'))
+    expect(app.import_panel).to_contain_text('Check the price in row 2')
+    expect(app.import_panel).to_contain_text('that day it closed at 10.0000')
 
 
 @pytest.mark.spec('IMP-17', 'IMP-18', 'IMP-20')

@@ -1,6 +1,6 @@
 /** The import of a file: checking it, downloading the tickers it needs and recording it. It goes on while the customer
  * is on other pages, and forgets the file when the page is reloaded. */
-import {ApiError, request, type Schemas} from '../../api/client';
+import {ApiError, request, type Schemas, stopsThePage} from '../../api/client';
 import {makeChange, noticeError} from '../../api/queries';
 
 export type Preview = Schemas['ImportPreview'];
@@ -41,7 +41,7 @@ class Importing {
   private state: State = {step: 'closed'};
   private readonly listeners = new Set<() => void>();
   private running = new AbortController(); // aborted when its answers no longer matter
-  private asked = new Set<string>(); // the tickers whose download has an answer, also those that Yahoo doesn't know
+  private asked = new Set<string>(); // the tickers and rates already asked for, also those that Yahoo doesn't have
 
   readonly subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -121,9 +121,10 @@ class Importing {
     this.show({step: 'checking', file});
     try {
       let preview = await request('post', '/api/imports/check', {body: file.content}, signal);
-      const left = preview.missing.filter(({symbol}) => !this.asked.has(symbol));
+      const needed = [...preview.missing.map(({symbol}) => symbol), ...preview.missing_rates];
+      const left = needed.filter(symbol => !this.asked.has(symbol));
       if (left.length && !preview.problems.length && !signal.aborted) {
-        await this.download(left, file, signal);
+        await this.download(left, new Set(preview.missing_rates), file, signal);
         if (signal.aborted) return;
         this.show({step: 'checking', file});
         preview = await request('post', '/api/imports/check', {body: file.content}, signal);
@@ -141,13 +142,14 @@ class Importing {
     }
   }
 
-  private async download(missing: Preview['missing'], file: ChosenFile, signal: AbortSignal) {
-    for (const [index, {symbol}] of missing.entries()) {
-      this.show({step: 'downloading', file, symbol, number: index + 1, total: missing.length});
+  private async download(symbols: string[], rates: Set<string>, file: ChosenFile, signal: AbortSignal) {
+    for (const [index, symbol] of symbols.entries()) {
+      this.show({step: 'downloading', file, symbol, number: index + 1, total: symbols.length});
       try {
         await request('post', '/api/imports/tickers', {body: {symbol}}, signal);
       } catch (error) {
-        if (codeOf(error) !== 'ticker_not_found') throw error;
+        const goesOn = codeOf(error) === 'ticker_not_found' || (rates.has(symbol) && !concernsThePage(error));
+        if (!goesOn) throw error; // without a rate the file can be imported, and the preview says so
       }
       if (signal.aborted) return;
       this.asked.add(symbol);
@@ -177,6 +179,10 @@ function codeOf(error: unknown) {
 /** Whether the page is no longer that of the customer who chose the file. */
 function forgets(error: unknown) {
   return ['customer_changed', 'not_signed_in'].includes(codeOf(error) ?? '');
+}
+
+function concernsThePage(error: unknown) {
+  return forgets(error) || (error instanceof ApiError && stopsThePage(error));
 }
 
 function problem(error: unknown): Notice {

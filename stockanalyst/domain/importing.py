@@ -3,8 +3,7 @@ or removes what is recorded."""
 
 import hashlib
 import json
-from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import pandas as pd
 
@@ -21,6 +20,8 @@ from stockanalyst.domain.portfolio import (
 from stockanalyst.domain.portfolio_file import transaction_of, type_of
 from stockanalyst.domain.written_values import quoted
 
+FAR = 100  # times: a decimal mark read as one of thousands makes a price 1,000 times larger
+
 
 @dataclass(frozen=True)
 class StoredStock:
@@ -29,18 +30,15 @@ class StoredStock:
     currency: str
     dividends: pd.Series
     splits: pd.Series
-    closes: pd.Series | None = None  # as quoted each day; only needed for transactions without a price
+    closes: pd.Series | None = None  # as quoted each day
 
 
 @dataclass(frozen=True)
 class NewTransaction:
     written: FileTransaction
     transaction: Transaction
-
-    @property
-    def at_close(self):
-        """Whether the file has no price, and this is the close of that day."""
-        return self.written.price is None
+    at_close: bool = False  # the file has no price, and this is the close of that day
+    far_close: float | None = None  # the close of that day, if the price is so far from it that it may be wrong
 
 
 @dataclass(frozen=True)
@@ -97,28 +95,53 @@ def plan_import(file: ReadFile, stocks: dict[str, StoredStock], recorded, kinds)
     splits, and `kinds` how they said that they received each dividend."""
     plan = ImportPlan(problems=list(file.problems))
     troubled = set(file.troubled)
-    unmatched = Counter(tuple(described(t)) for t in recorded)
+    read = []
     for written in file.transactions:
         stock = stocks.get(written.symbol)
         if stock is None:
             plan.missing.setdefault(written.symbol, []).append(written)
             continue
         try:
-            new = NewTransaction(written, as_transaction(written, stock))
+            read.append(as_new(written, stock))
         except InvalidInput as error:
             plan.problems.append(Problem(str(error), written.place))
             troubled.add(written.symbol)
-            continue
-        # Equal ones are counted: with two in the file and one recorded, one is added.
-        same = tuple(described(new.transaction))
-        if unmatched[same]:
-            unmatched[same] -= 1
-            plan.skipped.append(new)
+    already = already_recorded(read, recorded)
+    for number, new in enumerate(read):
+        if number in already:
+            plan.skipped.append(replace(new, transaction=already[number], at_close=False, far_close=None))
         else:
             plan.added.append(new)
     check_sales(plan, stocks, recorded, troubled)
     plan_choices(plan, file, stocks, {t.symbol for t in recorded} | file.traded, kinds)
     return plan
+
+
+def already_recorded(read, recorded):
+    """{position in `read`: the recorded transaction that it is}. Equal ones are counted: with two in the file and one
+    recorded, one is new. Without a price, it is the one with everything else equal: the close of a day can be another
+    once the prices are loaded again."""
+    left = {}
+    for transaction in recorded:
+        left.setdefault(tuple(described(transaction)[:-1]), []).append(transaction)
+    found = {}
+    for number, new in sorted(enumerate(read), key=lambda numbered: numbered[1].at_close):  # those with a price first
+        *but_price, price = described(new.transaction)
+        alike = left.get(tuple(but_price), [])
+        same = [t for t in alike if rounded_as_stored(t.price) == price]
+        if match := next(iter(same or (alike if new.at_close else [])), None):
+            alike.remove(match)
+            found[number] = match
+    return found
+
+
+def as_new(written, stock):
+    transaction = as_transaction(written, stock)
+    close, _ = close_on(stock.closes, written.date)
+    if written.price is None:
+        return NewTransaction(written, transaction, at_close=True)
+    is_far = written.price and close and not 1 / FAR < written.price / close < FAR
+    return NewTransaction(written, transaction, far_close=close if is_far else None)
 
 
 def as_transaction(written, stock):
