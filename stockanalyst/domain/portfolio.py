@@ -506,19 +506,21 @@ def type_change(changed, previous, transactions, dividends, kinds):
     """`transactions` are those there will be, splits included, with `changed`, whose type was `previous`.
 
     With a scrip dividend that becomes a normal purchase, the customer says that it isn't the shares of its dividend.
-    That dividend is marked as cash if it would still count as scrip: usually this same purchase would be recognized."""
+    That dividend is marked as cash if this same purchase would be recognized as its shares. If it is another one, nothing
+    is marked: that other purchase counts as if this one had always been a Buy."""
     if changed.type is not TransactionType.BUY:
         return TypeChange(changed)
-    symbol, marked = changed.symbol, None
-    payments = dividend_payments(transactions, dividends, {}, kinds)
-    if previous is TransactionType.SCRIP:
-        own = nearest_dividend(changed, dividends_earned(symbol, transactions, dividends))
-        if any(
-            p.ex_date == own and p.symbol == symbol and p.kind == SCRIP and p.source != 'recorded' for p in payments
-        ):
-            marked = own
-            payments = dividend_payments(transactions, dividends, {}, {**kinds, (symbol, own): CASH})
-    return TypeChange(changed, marked, recognized_scrip(transactions, payments).get(changed.id))
+
+    def recognized_with(kinds):
+        payments = dividend_payments(transactions, dividends, {}, kinds)
+        return recognized_scrip(transactions, payments).get(changed.id)
+
+    recognized = recognized_with(kinds)
+    if previous is TransactionType.SCRIP and recognized is not None:
+        own = nearest_dividend(changed, dividends_earned(changed.symbol, transactions, dividends))
+        if recognized == own:
+            return TypeChange(changed, own, recognized_with({**kinds, (changed.symbol, own): CASH}))
+    return TypeChange(changed, recognized_for=recognized)
 
 
 def as_free_shares(transactions, scrip_ids):

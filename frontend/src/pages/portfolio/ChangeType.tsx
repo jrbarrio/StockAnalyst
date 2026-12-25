@@ -36,6 +36,11 @@ export function ChangeType({transaction, recorded, disabled, onChange}: Props) {
   }, [open]);
 
   useEffect(() => {
+    // Changed in another tab, the type that had the focus can have gone, and without it nothing would close the list.
+    if (open && !list.current!.contains(document.activeElement)) list.current!.focus({preventScroll: true});
+  }, [open, recorded]);
+
+  useEffect(() => {
     if (disabled || !chosen.current) return;
     chosen.current = false;
     // Being disabled took the focus from the button, and with it the place of who uses the keyboard.

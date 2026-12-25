@@ -16,7 +16,7 @@ Copy every name of the documentation into the cases of one test, with what the a
 request settles what the documentation doesn't, write the result in the plan.
 
 For anything that takes time or can fail, test past the error: press the button that it offers, and check what is left on
-the page. Test also what else the customer can do then, such as asking something new instead, and that nothing already done
+the page, also while it is still reading the data again. Test also what else the customer can do then, such as asking something new instead, and that nothing already done
 is forgotten. For each thing that can be waiting, a request or a question to the customer, test Stop, an answer that
 arrives late, and a change made elsewhere on the page that makes it out of date. A fix that adds a request adds its
 failures too. The stand-in has to change as the server would: if it still has transactions after the error that says there
@@ -27,8 +27,11 @@ When fixing a problem, look for its cause in the rest of the app before finishin
 for import, the others that use the same thing, and what else is kept in the same way. Prefer one place that covers them
 all, and say which ones you looked at.
 
-The server has 40 threads for all the customers. For an operation that works or waits for more than a second, measure how
-long another request takes during 50 of them at once, and limit how many run if it is more than about 2 seconds. Time what
+The server has 40 threads for all the customers. For an operation that works or waits for more than a second, or that
+starts again when something changes, measure how long another request takes during 50 of them at once, and limit how many
+run if it is more than about 2 seconds. Measure it with the real server and a temporary Postgres, once with 50 customers and
+once with one, whose changes get in each other's way; the in-memory adapters give times that are too good. Anything that
+tries again by itself has a limit. Time what
 reads data from outside with the largest that is accepted, also with the same value repeated: the time has to grow with
 the size, not with its square.
 

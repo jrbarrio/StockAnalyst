@@ -40,6 +40,9 @@ Transactions are the only source of a customer's holdings. Shares, cost, gains a
 - **TX-16** A change is checked again if the transactions have changed meanwhile, such as in another tab or by an import, so
   that a sale never lacks shares. It holds for recording, deleting, changing a type, and removing a ticker with its
   transactions. A type that has changed counts as a change, and so does how a dividend was received.
+- **TX-25** The changes of one customer are made one after another: these, and how a dividend was received. With four being
+  made or waiting, another one isn't made, and the message says to try again in a moment. So does one that has been checked
+  five times because an import, or another process, kept changing what is recorded.
 
 ### Changing the type
 
@@ -58,7 +61,7 @@ Transactions are the only source of a customer's holdings. Shares, cost, gains a
 - **TX-23** Change type, in each row but those of splits, opens a list with the type recorded and the other three. Pressing
   one makes the change at once, without confirmation. Escape, or pressing elsewhere, closes the list.
 - **TX-24** Meanwhile, and until the history has been read again, no other row can be changed or deleted. Then one message
-  says what the last change did, or why it wasn't made: the new type, the dividend marked as cash (TX-19) and the
+  above the history says what the last change or deletion did, or why it wasn't made: the new type, the dividend marked as cash (TX-19) and the
   dividend for which a Buy is shown as Scrip (TX-21). If the answer doesn't arrive, the page stops (ARC-04), and once it is
   back the history shows the type that it has.
 

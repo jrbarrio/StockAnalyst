@@ -28,6 +28,7 @@ Where the implementation is limited, or differs from what the app says. Found by
 | GAP-07 | Any Google account can sign in, unless the OAuth client itself restricts it. | If the app is reachable by others, they can register and trigger downloads. They can't see other customers' data. |
 | GAP-13 | Every customer uses the same key of the Copilot, and nothing limits how much each one asks, nor how many answers are awaited at once. | Any of them can use up its requests for the day, and the others can't use the Copilot until the next. Each answer also holds one of the server's 40 threads for up to 60 seconds, even after Stop, so many at once delay every page. |
 | GAP-17 | Nothing limits how many tickers are downloaded at once, when following them or importing. | Each download holds one of the server's 40 threads. With 90 at once of 5 seconds each, any other request waited for 9 seconds. |
+| GAP-18 | Nothing limits how many customers read or change thousands of transactions of one ticker at once. | With 50 at once of 5,000 each, which is the most that a file can add, any other request waits for about 5 seconds. With 1,000, 1.4 seconds. |
 | GAP-08 | The default database password is written in the code. | Any user or program on the same machine can read, change or delete all the data. Other machines can't connect. |
 
 ## Not covered

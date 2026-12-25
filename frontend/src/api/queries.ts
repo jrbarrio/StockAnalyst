@@ -158,9 +158,7 @@ export function useChange<Input, Output>(change: (input: Input) => Promise<Outpu
   return useMutation({
     mutationFn: change,
     onSuccess: discardKeptData,
-    onError: error => {
-      if (!(error instanceof ApiError && stopsThePage(error))) void discardKeptData();
-    },
+    onError: error => (error instanceof ApiError && stopsThePage(error) ? undefined : discardKeptData()),
   });
 }
 

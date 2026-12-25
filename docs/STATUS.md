@@ -13,11 +13,11 @@ the intent and plan of each one.
 | 04 React frontend | Implemented | Merged into `main` | [intent](changes/04-react-frontend/intent.md), [plan](changes/04-react-frontend/plan.md) |
 | 05 Copilot | Implemented | Merged into `main` | [intent](changes/05-copilot/intent.md), [plan](changes/05-copilot/plan.md) |
 | 06 Export and import the portfolio | Implemented | Merged into `main` | [intent](changes/06-export-import/intent.md), [plan](changes/06-export-import/plan.md) |
-| 07 Change the type of a transaction | Step 3 of 4 done | `update-existing-transactions` | [intent](changes/07-transaction-type/intent.md), [plan](changes/07-transaction-type/plan.md) |
+| 07 Change the type of a transaction | Implemented, to be tried by the owner | `update-existing-transactions` | [intent](changes/07-transaction-type/intent.md), [plan](changes/07-transaction-type/plan.md) |
 
 ## Pending
 
-Carrying out the [plan of change 07](changes/07-transaction-type/plan.md). The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
+The owner has to try [change 07](changes/07-transaction-type/plan.md#step-4-finish) with a scrip dividend of their own, and merge it. The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
 
 Known defects are in [known gaps](spec/known-gaps.md).
 
@@ -33,3 +33,4 @@ What each change altered in the [diagrams](architecture/README.md):
 | 04 | Web app components, containers, deployment | The HTTP API, with its guard and session, and the React client, in place of the previous UI, its components and its theme |
 | 05 | Context, containers, web app components, deployment | OpenRouter, the Copilot panel in the client, and its operation, service and adapter in the API |
 | 06 | All | The files that the browser downloads and sends, their operations, services and adapter in the API, the process that opens Excel files, and the lock on a customer's changes |
+| 07 | None | No new components |

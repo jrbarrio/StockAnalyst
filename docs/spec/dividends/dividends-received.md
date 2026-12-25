@@ -29,12 +29,11 @@ Yahoo's dividend history.
   these, the scrip transaction has to be deleted or [changed to another type](../portfolio/transactions.md).
 - **DIV-08** Only cash dividends count as dividends collected. Scrip dividends count as the shares received, so nothing is
   counted twice.
-
-- **DIV-17** When a Scrip dividend transaction is changed to Buy, the dividend that it marked (DIV-05) is recorded as cash if
-  it would still count as scrip, whether the customer had chosen it, or that purchase or another one suggested it. It
-  isn't if another Scrip dividend transaction marks it. No other change of type records how a dividend was received,
-  and a dividend recorded as cash stays so if the transaction becomes a Scrip dividend again, without effect (rule 1).
 - **DIV-16** "Received as" is a menu in each row, disabled for the payments of rule 1 with an explanation beside it.
+- **DIV-17** When a Scrip dividend transaction is changed to Buy, the dividend that it marked (DIV-05) is recorded as cash if
+  that same purchase would be recognized as its shares (DIV-10), also over an earlier choice of the customer. If another
+  purchase would be, or none, nothing is recorded. No other change of type records how a dividend was received, and a
+  dividend recorded as cash stays so if the transaction becomes a Scrip dividend again, without effect (rule 1).
 
 ## Shares received for scrip dividends
 

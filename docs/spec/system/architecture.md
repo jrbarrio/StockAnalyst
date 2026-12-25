@@ -55,7 +55,7 @@ React client ─► HTTP API ─┐                                  ┌─ Post
 ## Behaviour across features
 
 - **ARC-03** The browser keeps ticker details for 15 minutes; any change the customer makes discards them, also one that
-  fails, as something changed in another tab can be the reason. It asks for the
+  fails, as something changed in another tab can be the reason, unless the page stops (ARC-04). It asks for the
   portfolio, transactions, followed tickers and alerts again each time their page opens. The server caches nothing, so
   reloading the page shows at once what the loader has stored.
 - **ARC-04** If the database can't be reached, the page says so, with the reason, and suggests `make db-up`. If
@@ -92,7 +92,7 @@ React client ─► HTTP API ─┐                                  ┌─ Post
   (403), `not_found`, `ticker_not_found` and `transaction_not_found` (404), `oversold`, `transactions_changed`, `import_changed`,
   `customer_changed` and `exchange_rate_not_loaded` (409), `invalid_input`, `file_rejected` and `copilot_rejected`
   (422), `copilot_limit` (429), `copilot_unavailable` and `market_data_unavailable` (502), `copilot_not_configured`,
-  `copilot_spent`, `files_busy` and `storage_unavailable` (503), and `internal` (500), whose details are only in the log.
+  `copilot_spent`, `files_busy`, `changes_busy` and `storage_unavailable` (503), and `internal` (500), whose details are only in the log.
 - **ARC-13** The API answers only at its own address (`APP_URL`), and accepts changes only from its own pages, as the
   browser says in `Origin`. Otherwise other sites, or other apps on this machine, could make changes for whoever is signed
   in. Its pages run no scripts from elsewhere and can't be shown inside other sites.

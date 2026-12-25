@@ -15,7 +15,7 @@ from stockanalyst.application.loader import TickerLoader
 from stockanalyst.application.portfolio import PortfolioService
 from stockanalyst.application.service import TickerService
 from stockanalyst.bootstrap import Services, export_service, import_service
-from stockanalyst.domain.errors import MarketDataUnavailable, StorageUnavailable
+from stockanalyst.domain.errors import ChangesBusy, MarketDataUnavailable, StorageUnavailable
 from stockanalyst.domain.models import CompanyInfo, Identity
 from tests.fakes import FakeChatModel, FakeCustomerRepository, FakeProvider, FakeRepository, daily_prices, snapshot
 
@@ -706,3 +706,13 @@ def test_types_that_cannot_be_changed(sign_in):
     assert refused.json()['message'].startswith("Can't change the type: there wouldn't be enough shares (selling 10")
     assert code(luis.put(address, json={'type': 'scrip'})) == (404, 'transaction_not_found')
     assert ana.get('/api/transactions').json() == before
+
+
+def test_too_many_changes_at_once(services, sign_in, monkeypatch):
+    def busy(customer_id):
+        raise ChangesBusy
+
+    client = sign_in()
+    monkeypatch.setattr(services.customers.turns, 'turn', busy)
+    response = record(client)
+    assert code(response) == (503, 'changes_busy') and 'Try again in a moment' in response.json()['message']

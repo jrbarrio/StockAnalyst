@@ -746,6 +746,7 @@ export interface components {
         | 'file_rejected'
         | 'import_changed'
         | 'files_busy'
+        | 'changes_busy'
         | 'market_data_unavailable'
         | 'copilot_not_configured'
         | 'copilot_limit'

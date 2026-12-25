@@ -38,9 +38,10 @@ were chosen to be worth about a dividend, so in real portfolios the 198 will be 
 
 1. A change gives the transaction one of the other three types, and keeps its id, ticker, date, shares and price.
 2. The sales of the ticker are checked with the new type, splits included. If one lacks shares, nothing changes.
-3. **Scrip dividend to Buy**: if its own dividend would still count as scrip, it is marked as Cash, also over an earlier
-   choice of the customer, as this one is later. If another Scrip dividend transaction has the same dividend, it isn't
-   marked: it would have no effect (DIV-04).
+3. **Scrip dividend to Buy**: if this same purchase would be recognized for its own dividend, that dividend is marked as
+   Cash, also over an earlier choice of the customer, as this one is later. If another purchase would be recognized, or
+   another Scrip dividend transaction has the same dividend, it isn't marked. This rule was narrowed after the review: see
+   step 4.
 4. **No other change marks anything**, and changing back doesn't remove the mark. It has no effect while the transaction is
    a Scrip dividend, and is there if it is changed to Buy again.
 5. **If a Buy is shown as Scrip after the change**, the page says for which dividend, and that choosing Cash for it in the
@@ -101,8 +102,8 @@ still `import_changed`.
 - Pressing a type sends it at once, without a confirmation. Escape, or pressing elsewhere, closes the list.
 - **A recognized purchase** says "Recorded as Buy" in the list, so Scrip dividend is offered and Buy isn't. The help beside
   its label says that it was recognized, for which reason, and how to make it a normal purchase.
-- The list is a `popover`, as the help is, so the table doesn't cut it on a phone. It opens above the button if it doesn't
-  fit below.
+- The list is a `popover`, as the help is, so the table doesn't cut it on a phone. It opens above the button, or
+  below if it doesn't fit.
 - While a change is being sent, and until the history has been read again, the buttons of every row are disabled. Then the
   focus goes back to the button of the same row, also if the row has moved.
 - Above the table there is one message, that of the last change or deletion:
@@ -145,6 +146,7 @@ No outside service is called.
 | The history can't be read again after the change | Its error, in place of the table |
 | The list of types is open and the row changes or goes | The list shows the new type, or closes |
 | Pressed twice | The buttons are disabled |
+| More than four changes of the customer at once, such as from many tabs | `changes_busy` (503), new: nothing is changed, and it says to try again in a moment |
 | Another tab of the page is opened meanwhile | The change is made, and the message isn't shown. The history and the Dividend history show the result |
 | Another customer has signed in, or the session has ended | As everywhere |
 
@@ -182,8 +184,8 @@ sale at the same moment as another change:
 A scrip dividend changed to Buy while its dividend was marked as scrip: both were made, and the last one stayed. With a
 failure between the type and the mark, neither was saved.
 
-Another request during 50 changes at once waited 0.3 s with 100 purchases of one ticker, 0.5 s with 1,000 and 2.1 s with
-5,000. So they aren't limited. Calculating the labels of 1,000 purchases now takes 0.01 s.
+Calculating the labels of 1,000 purchases now takes 0.01 s. The first measurement of 50 changes at once was wrong: it was in
+memory, and no change made another start again. The right one is in step 4.
 
 ## Step 2: the page
 
@@ -211,13 +213,42 @@ Check: success criterion 7.
 
 ## Step 4: finish
 
-- [ ] "Editing transactions" in `known-gaps.md` becomes editing anything but the type. `STATUS.md`, and the diagrams if
+- [x] "Editing transactions" in `known-gaps.md` becomes editing anything but the type. `STATUS.md`, and the diagrams if
       something in them changed.
 - [ ] The owner tries it with a scrip dividend of their own that was recorded as a Buy, after `make db-backup`.
-- [ ] A security review, and a review against `docs/REVIEW.md`, by an agent that didn't write the change.
-- [ ] `docs/IMPROVE.md`.
+- [x] A security review, and a review against `docs/REVIEW.md`, by an agent that didn't write the change.
+- [x] `docs/IMPROVE.md`.
 
 Check: the eight success criteria.
+
+No diagram changed: there are no new components.
+
+Result of the two reviews on 2026-12-25, by agents that didn't write the change. Fixed, each with a test:
+
+- A Buy changed to Scrip dividend by accident, and back, marked its dividend as Cash although another purchase was the one
+  recognized for it. That one stopped being scrip, and a choice of the customer could be lost. Rule 3 marked every dividend
+  that would still count as scrip; now only one for which the same purchase would be recognized, as decision 2 of the
+  intent says.
+- 50 changes at once of one customer made each other start again: with 1,000 purchases, another customer waited 13.5 s. While
+  how the dividends were received kept changing, a change could never end. Now the changes of a customer take turns, four at
+  most, and a change is checked five times at most (TX-25).
+- After an error, the rows could be used before the history had been read again, and the list of types could stay open.
+- On a very low screen, the list of types was cut.
+
+They also confirmed that no customer reaches the transactions of another, that nothing was left without shares with changes
+at once in a real Postgres, and that the calculation of scrip gives the same as before in 6,000 random portfolios.
+
+Another request during 50 changes at once, with the real server and a temporary Postgres 17:
+
+| | 100 purchases of one ticker | 1,000 |
+|---|---|---|
+| Of one customer: 4 are made and 46 get `changes_busy` | 0.02 s | 0.02 s |
+| Of 50 customers | 0.9 s | 1.2 s |
+
+With 5,000 it waits for about 5 s, and the same when only looking at the transactions: GAP-18 in
+[known gaps](../../spec/known-gaps.md).
+
+Not tried: Safari and iOS.
 
 ## Agreed by the owner
 

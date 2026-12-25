@@ -1,12 +1,22 @@
 """Changing the type of a recorded transaction."""
 
 import random
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import astuple
 from datetime import date, timedelta
+from threading import Event
+from time import sleep
 
 import pytest
 
-from stockanalyst.domain.errors import ImportChanged, TransactionNotFound, TransactionsChanged
+from stockanalyst.application.turns import MOST_AT_ONCE
+from stockanalyst.domain.errors import (
+    ChangesBusy,
+    ImportChanged,
+    PortfolioChanged,
+    TransactionNotFound,
+    TransactionsChanged,
+)
 from stockanalyst.domain.portfolio import BUY, CASH, SCRIP, SELL, OversoldError, TransactionType
 from tests.portfolios import ANA, LUIS, in_memory_services, stock
 
@@ -94,6 +104,20 @@ def test_a_scrip_dividend_changed_to_buy_leaves_its_dividend_in_cash(services, a
     assert change.recognized_for is None
     after = figures(services, ana)
     assert after['payments'] == [(EX_DATE, 50, CASH)] and after['scrip'] == set()
+
+
+@pytest.mark.parametrize('chosen', [None, SCRIP])
+def test_changing_a_purchase_by_accident_leaves_that_of_the_dividend_as_it_was(services, ana, chosen):
+    shares = record(services, ana, TransactionType.BUY)
+    if chosen:
+        services.customers.set_dividend_kind(ana, 'TEF.MC', EX_DATE, chosen)
+    other = record(services, ana, TransactionType.BUY, shares=200, day=date(2025, 6, 12))
+    before, kinds = figures(services, ana), services.customers.dividend_kinds(ana)
+    assert before['scrip'] == {shares.id}
+    services.customers.change_type(ana, other.id, TransactionType.SCRIP)
+    change = services.customers.change_type(ana, other.id, TransactionType.BUY)
+    assert (change.marked_as_cash, change.recognized_for) == (None, None)
+    assert (figures(services, ana), services.customers.dividend_kinds(ana)) == (before, kinds)
 
 
 def test_a_dividend_of_another_scrip_transaction_is_not_marked(services, ana):
@@ -259,6 +283,55 @@ def test_the_dividend_is_decided_with_the_choices_there_are(services, ana, meanw
     assert services.customers.dividend_kinds(ana) == {('TEF.MC', EX_DATE): CASH}
 
 
+# --- Many at once -----------------------------------------------------------------------------------
+
+
+def test_the_changes_of_a_customer_take_turns_and_too_many_are_refused(services, ana, monkeypatch):
+    recorded = [record(services, ana, TransactionType.BUY, day=date(2025, 8, n)) for n in range(1, MOST_AT_ONCE + 2)]
+    luis = services.customers.sign_in(LUIS)
+    started, go_on, preparations = Event(), Event(), []
+    read = services.customers.repository.transactions
+
+    def slow(customer_id):
+        if customer_id == ana.id:
+            preparations.append(1)
+            started.set()
+            go_on.wait(5)
+        return read(customer_id)
+
+    monkeypatch.setattr(services.customers.repository, 'transactions', slow)
+    with ThreadPoolExecutor() as pool:
+        changes = [
+            pool.submit(services.customers.change_type, ana, t.id, TransactionType.COMPANY_EQUITY)
+            for t in recorded[:MOST_AT_ONCE]
+        ]
+        started.wait(5)
+        while sum(count for _, count in services.customers.turns._turns.values()) < MOST_AT_ONCE:
+            sleep(0.001)
+        for refused in (
+            lambda: services.customers.change_type(ana, recorded[-1].id, TransactionType.SELL),
+            lambda: services.customers.delete_transaction(ana, recorded[-1].id),
+            lambda: record(services, ana, TransactionType.BUY),
+            lambda: services.customers.set_dividend_kind(ana, 'TEF.MC', EX_DATE, CASH),
+        ):
+            with pytest.raises(ChangesBusy):
+                refused()
+        assert record(services, luis, TransactionType.BUY).id  # another customer doesn't wait
+        go_on.set()
+        assert all(change.result().transaction.company_equity for change in changes)
+    assert len(preparations) == MOST_AT_ONCE  # none started again
+    services.customers.delete_transaction(ana, recorded[-1].id)
+
+
+def test_a_change_gives_up_if_what_is_recorded_does_not_stop_changing(services, ana, monkeypatch):
+    def changed(*args, **checked):
+        raise PortfolioChanged
+
+    monkeypatch.setattr(services.customers.repository, 'delete_transaction', changed)
+    with pytest.raises(ChangesBusy):
+        services.customers.delete_transaction(ana, 1)
+
+
 # --- Random portfolios ------------------------------------------------------------------------------
 
 
@@ -295,3 +368,11 @@ def test_any_scrip_dividend_can_become_a_purchase_and_go_back(days_between_divid
             assert (scrip.id in services.portfolio.scrip_purchase_ids(ana)) == (change.recognized_for is not None)
             services.customers.change_type(ana, scrip.id, TransactionType.SCRIP)
             assert figures(services, ana) == before
+        for bought in [t for t in services.customers.transactions(ana) if t.type is TransactionType.BUY]:
+            before = figures(services, ana)
+            services.customers.change_type(ana, bought.id, TransactionType.SCRIP)
+            change = services.customers.change_type(ana, bought.id, TransactionType.BUY)
+            if change.marked_as_cash:
+                assert bought.id in before['scrip']  # the customer has said that it isn't
+            else:
+                assert figures(services, ana) == before

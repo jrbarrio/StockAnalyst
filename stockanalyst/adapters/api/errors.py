@@ -11,6 +11,7 @@ from starlette.exceptions import HTTPException
 
 from stockanalyst.adapters.api.schemas import Error
 from stockanalyst.domain.errors import (
+    ChangesBusy,
     CopilotLimitReached,
     CopilotNotConfigured,
     CopilotRejected,
@@ -121,6 +122,12 @@ async def import_changed(request, error):
     )
 
 
+async def changes_busy(request, error):
+    return error_response(
+        503, 'changes_busy', 'Other changes of yours are still being made, so this one was not. Try again in a moment.'
+    )
+
+
 async def files_busy(request, error):
     return error_response(
         503, 'files_busy', 'The app is busy with other files, so nothing was done with yours. Try again in a moment.'
@@ -226,6 +233,7 @@ HANDLERS: dict[int | type[Exception], Callable[[Request, Any], Coroutine[Any, An
     MarketDataUnavailable: market_data_unavailable,
     ImportChanged: import_changed,
     FilesBusy: files_busy,
+    ChangesBusy: changes_busy,
     ExchangeRateNotLoaded: exchange_rate_not_loaded,
     FileRejected: file_rejected,
     InvalidInput: invalid_input,

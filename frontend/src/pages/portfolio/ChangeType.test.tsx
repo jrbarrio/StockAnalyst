@@ -1,5 +1,6 @@
-import {screen, waitFor, within} from '@testing-library/react';
+import {act, screen, waitFor, within} from '@testing-library/react';
 import {expect, test} from 'vitest';
+import {queryClient} from '../../api/queries';
 import {Failure, openApp} from '../../testing/app';
 import {transactions} from '../../testing/data';
 
@@ -192,4 +193,36 @@ test('a change goes on if another tab of the page is opened', async () => {
   change.answer(changed);
   await user.click(screen.getByRole('tab', {name: 'Transactions'}));
   expect(await screen.findByRole('cell', {name: 'Buy'})).toBeVisible();
+});
+
+test.each([
+  ['Change type', CHANGE],
+  ['Delete', 'DELETE /api/transactions/2'],
+])('after an error of %s nothing can be changed until the history has been read again', async (action, request) => {
+  const reading = later<unknown>();
+  let readings = 0;
+  const {user, changeTo} = await openHistory({
+    [request]: new Failure(404, {code: 'transaction_not_found', message: 'No longer recorded.'}),
+    [LIST]: () => (readings++ ? reading.promise : transactions),
+  });
+  if (action === 'Delete') await user.click(screen.getAllByRole('button', {name: 'Delete'})[0]!);
+  else await changeTo('Buy');
+  await waitFor(() => expect(readings).toBe(2));
+  changeButtons().forEach(button => expect(button).toBeDisabled());
+  reading.answer(transactions.slice(1));
+  expect(await screen.findByRole('alert')).toHaveTextContent('No longer recorded.');
+  changeButtons().forEach(button => expect(button).toBeEnabled());
+  expect(screen.queryByRole('cell', {name: '2026-09-20'})).toBeNull();
+});
+
+test('the list still closes if the type that had the focus is recorded in another tab', async () => {
+  let type = 'scrip';
+  const {user} = await openHistory({[LIST]: () => [{...recorded, type, recorded_type: type}]});
+  await user.click(changeButtons()[0]!);
+  expect(within(list()).getByRole('button', {name: 'Buy'})).toHaveFocus();
+  type = 'buy';
+  await act(() => queryClient.invalidateQueries());
+  expect(await within(list()).findByText(/Recorded as Buy/)).toBeVisible();
+  await user.keyboard('{Escape}');
+  expect(isListOpen()).toBe(false);
 });

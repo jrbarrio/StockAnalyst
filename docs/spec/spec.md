@@ -15,7 +15,7 @@ the spec states what it does and links to [known gaps](known-gaps.md).
 | Tickers | [Followed tickers](tickers/followed-tickers.md) | My tickers and Observation lists, adding and removing |
 | | [Ticker details](tickers/ticker-details.md) | Header, At a glance, chart, profile, financials, dividends, analysts, holders, news |
 | | [Technical analysis](tickers/technical-analysis.md) | Indicators, signals, 12-month target, risk metrics |
-| Portfolio | [Transactions](portfolio/transactions.md) | Recording and deleting purchases, sales, company equity, scrip; splits |
+| Portfolio | [Transactions](portfolio/transactions.md) | Recording, changing the type of and deleting purchases, sales, company equity, scrip; splits |
 | | [Export and import](portfolio/export-and-import.md) | The portfolio as a file, and adding the transactions of one |
 | | [Valuation and gains](portfolio/valuation-and-gains.md) | Average cost, currency conversion, valuation date, gains, charts |
 | | [Growth rates](portfolio/growth-rates.md) | Money-weighted return and gain on invested |

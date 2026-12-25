@@ -6,9 +6,11 @@ from functools import partial
 from stockanalyst.application.loader import TickerLoader
 from stockanalyst.application.ports import CustomerRepository
 from stockanalyst.application.service import TickerService
+from stockanalyst.application.turns import CustomerTurns
 from stockanalyst.domain import portfolio, screening
 from stockanalyst.domain.customers import Customer, VerifiedIdentity, WatchlistItem, normalize_symbol
 from stockanalyst.domain.errors import (
+    ChangesBusy,
     InvalidInput,
     PortfolioChanged,
     TickerNotLoaded,
@@ -17,11 +19,14 @@ from stockanalyst.domain.errors import (
 )
 from stockanalyst.domain.portfolio import Recorded, Transaction, TransactionType, TypeChange
 
+MOST_ATTEMPTS = 5
+
 
 class CustomerService:
     def __init__(self, repository: CustomerRepository, tickers: TickerService, loader: TickerLoader | None = None):
         self.repository = repository
         self.tickers = tickers
+        self.turns = CustomerTurns()
         self.loader = loader  # downloads a ticker the first time it is added; without one, only stored tickers can be
 
     def sign_in(self, identity: VerifiedIdentity) -> Customer:
@@ -216,15 +221,18 @@ class CustomerService:
 
     def _change(self, customer, prepare):
         """Make the change that `prepare` gives for the transactions and dividend choices recorded, unless it raises. If
-        they change meanwhile, such as in another tab, it is prepared again with the new ones."""
-        while True:
-            recorded = self.repository.transactions(customer.id)
-            kinds = self.repository.dividend_kinds(customer.id)
-            change = prepare(recorded, kinds)
-            try:
-                return change(checked=Recorded.of(recorded, kinds))
-            except PortfolioChanged:
-                continue
+        they change meanwhile, by an import or another process, it is prepared again with the new ones. Raises ChangesBusy
+        if they don't stop changing."""
+        with self.turns.turn(customer.id):
+            for _ in range(MOST_ATTEMPTS):
+                recorded = self.repository.transactions(customer.id)
+                kinds = self.repository.dividend_kinds(customer.id)
+                change = prepare(recorded, kinds)
+                try:
+                    return change(checked=Recorded.of(recorded, kinds))
+                except PortfolioChanged:
+                    continue
+            raise ChangesBusy
 
     # --- Dividends -------------------------------------------------------------
 
@@ -240,7 +248,8 @@ class CustomerService:
         symbol = normalize_symbol(symbol)
         if symbol not in self.watchlist(customer):
             raise InvalidInput(f'{symbol} is not one of your tickers')
-        self.repository.set_dividend_kind(customer.id, symbol, ex_date, kind)
+        with self.turns.turn(customer.id):  # it makes a change being prepared start again
+            self.repository.set_dividend_kind(customer.id, symbol, ex_date, kind)
 
     def symbols_to_load(self) -> list[str]:
         """What the loader refreshes by default: every ticker at least one customer follows."""

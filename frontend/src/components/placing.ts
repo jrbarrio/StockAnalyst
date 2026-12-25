@@ -5,7 +5,8 @@ export function placeBy(button: HTMLElement, floating: HTMLElement) {
   const by = button.getBoundingClientRect(),
     {width, height} = floating.getBoundingClientRect();
   const left = Math.min(Math.max(by.left + by.width / 2 - width / 2, MARGIN), window.innerWidth - width - MARGIN);
-  const top = by.top - height - MARGIN;
+  const above = by.top - height - MARGIN;
+  const top = above < MARGIN ? Math.min(by.bottom + MARGIN, window.innerHeight - height - MARGIN) : above;
   floating.style.left = `${left}px`;
-  floating.style.top = `${top < MARGIN ? by.bottom + MARGIN : top}px`;
+  floating.style.top = `${Math.max(top, 0)}px`;
 }
