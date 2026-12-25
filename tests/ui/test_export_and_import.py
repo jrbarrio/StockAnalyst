@@ -196,3 +196,19 @@ def test_importing_only_with_the_keyboard(transactions):
     keyboard.press('Tab')
     keyboard.press('Enter')
     expect(app.panel.get_by_role('button', name='Import', exact=True)).to_be_focused()
+
+
+@pytest.mark.spec('IMP-29', 'IMP-14')
+def test_a_file_exported_before_a_type_was_changed(transactions):
+    app = transactions('scrip')
+    content = app.export('CSV').read_bytes()
+    app.change_type(3, 'Buy')
+    app.panel.get_by_role('button', name='Import').click()
+    app.choose_file(content)
+    expect(app.import_panel).to_contain_text('already recorded with another type')
+    expect(app.import_panel).to_contain_text('Scrip dividend (already recorded as Buy)')
+    expect(app.import_panel).to_contain_text('Already recorded, and skipped (3)')
+    app.capture('import-recorded-with-another-type')
+    expect(app.import_panel.get_by_role('button', name='Add 1 transaction')).to_be_enabled()
+    app.import_panel.get_by_role('button', name='Cancel').click()
+    expect(app.panel).to_contain_text('Transaction history (4)')

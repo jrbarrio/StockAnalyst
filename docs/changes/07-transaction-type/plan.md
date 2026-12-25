@@ -202,9 +202,9 @@ own button is pressed. After an error that stops the page, `useChange` discards 
 
 ## Step 3: the import
 
-- [ ] Specs: a new IMP-29, and IMP-14 and IMP-19.
-- [ ] The marks in `plan_import`, in `agreed` and in the preview.
-- [ ] Tests: each type; equal transactions counted; a row without a price; a mark that appears after the preview; a file
+- [x] Specs: a new IMP-29, and IMP-14 and IMP-19.
+- [x] The marks in `plan_import`, in `agreed` and in the preview.
+- [x] Tests: each type; equal transactions counted; a row without a price; a mark that appears after the preview; a file
       exported, a type changed and the file imported, in the browser.
 
 Check: success criterion 7.

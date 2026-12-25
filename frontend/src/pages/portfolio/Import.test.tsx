@@ -24,6 +24,7 @@ const purchase: Schemas['FileTransaction'] = {
   currency: 'EUR',
   at_close: false,
   far_close: null,
+  recorded_as: null,
 };
 const dividend: Schemas['FileDividend'] = {
   row: 3,
@@ -447,4 +448,16 @@ test('when the session has ended, the sign-in page appears', async () => {
     [CHECK]: failure(401, 'not_signed_in'),
   });
   expect(await screen.findByRole('button', {name: /Google/})).toBeVisible();
+});
+
+test.each([
+  [1, 'Check row 2: already recorded with another type', 'it is added as well'],
+  [2, 'Check rows 2, 3: already recorded with another type', 'they are added as well'],
+])('%i recorded with another type is told, and can be added', async (count, warning, effect) => {
+  const added = [2, 3].slice(0, count).map(row => ({...purchase, row, recorded_as: 'scrip'}));
+  await importFile({[CHECK]: {...ready, added}});
+  const message = await panel().findByText(new RegExp(warning));
+  expect(message).toHaveTextContent(effect);
+  expect(panel().getAllByRole('cell', {name: 'Buy (already recorded as Scrip dividend)'})).toHaveLength(count);
+  expect(await button(new RegExp(`^Add ${count} transaction`))).toBeEnabled();
 });

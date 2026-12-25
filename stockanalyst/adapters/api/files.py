@@ -130,6 +130,7 @@ def transaction(new):
         currency=new.written.currency,
         at_close=new.at_close,
         far_close=new.far_close,
+        recorded_as=new.recorded_as and new.recorded_as.value,
     )
 
 

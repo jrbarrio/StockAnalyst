@@ -12,6 +12,7 @@ from stockanalyst.domain.file_reading import SAME_CURRENCY, FileChoice, FileTran
 from stockanalyst.domain.portfolio import (
     OversoldError,
     Transaction,
+    TransactionType,
     close_on,
     position,
     rounded_as_stored,
@@ -39,6 +40,7 @@ class NewTransaction:
     transaction: Transaction
     at_close: bool = False  # the file has no price, and this is the close of that day
     far_close: float | None = None  # the close of that day, if the price is so far from it that it may be wrong
+    recorded_as: TransactionType | None = None  # that of a recorded one equal in all but its type
 
 
 @dataclass(frozen=True)
@@ -72,6 +74,7 @@ class ImportPlan:
         """The same for two plans only if the customer would be told the same."""
         shown = [
             *([sorted(described(n.transaction) for n in listed)] for listed in (self.added, self.skipped)),
+            sorted([*described(n.transaction), n.recorded_as.value] for n in self.added if n.recorded_as),
             *(
                 sorted([n.written.symbol, n.written.ex_date.isoformat(), n.written.kind] for n in listed)
                 for listed in (self.choices_added, self.choices_skipped, self.choices_kept)
@@ -88,6 +91,11 @@ def described(transaction):
         rounded_as_stored(transaction.shares),
         rounded_as_stored(transaction.price),
     ]
+
+
+def described_without_type(transaction):
+    symbol, day, _, shares, price = described(transaction)
+    return [symbol, day, shares, price]
 
 
 def plan_import(file: ReadFile, stocks: dict[str, StoredStock], recorded, kinds) -> ImportPlan:
@@ -112,13 +120,27 @@ def plan_import(file: ReadFile, stocks: dict[str, StoredStock], recorded, kinds)
             plan.skipped.append(replace(new, transaction=already[number], at_close=False, far_close=None))
         else:
             plan.added.append(new)
+    plan.added = with_recorded_types(plan.added, without(recorded, plan.skipped))
     check_sales(plan, stocks, recorded, troubled)
     plan_choices(plan, file, stocks, {t.symbol for t in recorded} | file.traded, kinds)
     return plan
 
 
-def already_recorded(read, recorded):
-    """{position in `read`: the recorded transaction that it is}. Equal ones are counted: with two in the file and one
+def without(recorded, skipped):
+    ids = {new.transaction.id for new in skipped}
+    return [t for t in recorded if t.id not in ids]
+
+
+def with_recorded_types(added, recorded):
+    """Says of which ones there is a recorded transaction, among those that aren't in the file, equal in all but its type:
+    it may be the same one, whose type was changed after the file was exported."""
+    alike = already_recorded(added, recorded, described_without_type)
+    return [replace(new, recorded_as=alike[n].type) if n in alike else new for n, new in enumerate(added)]
+
+
+def already_recorded(read, recorded, described=described):
+    """{position in `read`: the recorded transaction that it is}, comparing what `described` gives, which ends with the
+    price. Equal ones are counted: with two in the file and one
     recorded, one is new. Without a price, it is the one with everything else equal: the close of a day can be another
     once the prices are loaded again."""
     left = {}

@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import pytest
 
 from stockanalyst.domain.errors import FileRejected, ImportChanged, MarketDataUnavailable, TickerNotFound
-from stockanalyst.domain.portfolio import BUY, CASH, SCRIP, SELL, Transaction
+from stockanalyst.domain.portfolio import BUY, CASH, SCRIP, SELL, Transaction, TransactionType
 from tests.portfolios import (
     ANA,
     LUIS,
@@ -411,6 +411,57 @@ def test_marked_dividends(services, ana, check):
 def test_two_opposite_marks_of_a_dividend(check):
     plan = check(row(), marked(), marked(type_='Dividend in shares'))
     assert problems(plan) == [(4, 'row 3 says the opposite of this dividend')]
+
+
+# --- Recorded with another type --------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    'type_, written',
+    [
+        (TransactionType.COMPANY_EQUITY, 'Buy'),
+        (TransactionType.SCRIP, 'Buy'),
+        (TransactionType.BUY, 'Scrip dividend'),
+        (TransactionType.BUY, 'Company equity'),
+    ],
+)
+def test_one_recorded_with_another_type_is_told_and_added(services, ana, check, type_, written):
+    recorded = services.customers.record(ana, 'TEF.MC', BUY, 10, DAY, 4.5)
+    services.customers.change_type(ana, recorded.id, type_)
+    plan = check(row(type_=written))
+    assert [new.recorded_as for new in plan.added] == [type_]
+    assert plan.ready and not plan.skipped
+
+
+def test_those_recorded_with_another_type_are_counted(services, ana, check):
+    services.customers.record(ana, 'TEF.MC', BUY, 10, DAY, 4.5)
+    services.customers.record(ana, 'TEF.MC', BUY, 10, DAY, 4.5, scrip_dividend=True)
+    plan = check(row(), row(), row())  # one is the recorded purchase and another may be the scrip dividend
+    assert len(plan.skipped) == 1
+    assert [new.recorded_as for new in plan.added] == [TransactionType.SCRIP, None]
+
+
+@pytest.mark.parametrize('changes', [{'day': '2025-03-04'}, {'shares': '9', 'amount': '40,5'}, {'ticker': 'NORT.MC'}])
+def test_one_that_differs_in_something_else_is_only_new(services, ana, check, changes):
+    services.customers.record(ana, 'TEF.MC', BUY, 10, DAY, 4.5, scrip_dividend=True)
+    assert [new.recorded_as for new in check(row(**changes)).added] == [None]
+
+
+def test_without_a_price_it_is_compared_without_it(services, ana, check):
+    services.customers.record(ana, 'TEF.MC', BUY, 10, DAY, 4.5, scrip_dividend=True)
+    [new] = check(row(price='', amount='')).added
+    assert (new.recorded_as, new.transaction.price) == (TransactionType.SCRIP, 10)
+
+
+def test_a_type_changed_after_the_preview_stops_the_import(services, ana):
+    recorded = services.customers.record(ana, 'TEF.MC', BUY, 10, DAY, 4.5, company_equity=True)
+    content = content_of(row())
+    agreed = services.importing.check(ana, content).plan.fingerprint
+    services.customers.change_type(ana, recorded.id, TransactionType.SCRIP)
+    with pytest.raises(ImportChanged):
+        services.importing.record(ana, content, agreed)
+    services.importing.record(ana, content, services.importing.check(ana, content).plan.fingerprint)
+    assert len(services.customers.transactions(ana)) == 2
 
 
 # --- What the customer agrees to -------------------------------------------------

@@ -551,6 +551,9 @@ class FileTransaction(Model):
     currency: str
     at_close: bool  # the file has no price, and this is the close of that day
     far_close: float | None  # the close of that day, if the price is so far from it that it may be wrong
+    recorded_as: (
+        RecordedType | None
+    )  # to add: the type of a recorded one equal in everything else, perhaps the same one
 
 
 class FileDividend(Model):

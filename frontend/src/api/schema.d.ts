@@ -827,6 +827,8 @@ export interface components {
       at_close: boolean;
       /** Far Close */
       far_close: number | null;
+      /** Recorded As */
+      recorded_as: ('buy' | 'company_equity' | 'scrip' | 'sell') | null;
     };
     /** FinancialStatement */
     FinancialStatement: {

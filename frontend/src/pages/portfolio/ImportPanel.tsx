@@ -171,7 +171,6 @@ function Verdict({preview, unknown}: {preview: Preview; unknown: Preview['missin
     })),
   ];
   const later = preview.missing.length - unknown.length;
-  const far = preview.added.filter(({far_close: close}) => close !== null).map(({row}) => row);
   return (
     <>
       {problems.length > 0 && (
@@ -201,17 +200,33 @@ function Verdict({preview, unknown}: {preview: Preview; unknown: Preview['missin
             : 'Everything in the file is already recorded: there is nothing to add.'}
         </Message>
       )}
-      {!problems.length && far.length > 0 && (
-        <Message kind="warning">
-          {`Check the price in row${far.length > 1 ? 's' : ''} ${shortened(far)}: it is very far from that day's close. A spreadsheet may have taken a decimal comma for one of thousands.`}
-        </Message>
-      )}
+      {!problems.length && <RowsToCheck added={preview.added} />}
       {preview.unused_columns.length > 0 && (
         <Message kind="warning">{`These columns are not used: ${preview.unused_columns.join(', ')}.`}</Message>
       )}
       {!problems.length && preview.missing_rates.length > 0 && (
         <Message kind="warning">
           {`An exchange rate could not be downloaded. After importing, your portfolio can't be valued until it is loaded with \`make load TICKERS="${preview.missing_rates.join(' ')}"\`.`}
+        </Message>
+      )}
+    </>
+  );
+}
+
+/** What can be imported, but may be a mistake. */
+function RowsToCheck({added}: {added: Preview['added']}) {
+  const far = added.filter(({far_close: close}) => close !== null).map(({row}) => row);
+  const retyped = added.filter(({recorded_as: recorded}) => recorded !== null).map(({row}) => row);
+  return (
+    <>
+      {far.length > 0 && (
+        <Message kind="warning">
+          {`Check the price in row${far.length > 1 ? 's' : ''} ${shortened(far)}: it is very far from that day's close. A spreadsheet may have taken a decimal comma for one of thousands.`}
+        </Message>
+      )}
+      {retyped.length > 0 && (
+        <Message kind="warning">
+          {`Check row${retyped.length > 1 ? 's' : ''} ${shortened(retyped)}: already recorded with another type, perhaps because you changed it after exporting the file. If you confirm, ${retyped.length > 1 ? 'they are' : 'it is'} added as well.`}
         </Message>
       )}
     </>
@@ -239,14 +254,28 @@ function TransactionList({title, transactions}: {title: string; transactions: Sc
   return (
     <LongTable title={title} columns={['Row', 'Date', 'Ticker', 'Type', 'Shares', 'Price']}>
       {transactions.map(
-        ({row, date, symbol, type, shares, price, currency, at_close: atClose, far_close: farClose}) => (
+        ({
+          row,
+          date,
+          symbol,
+          type,
+          shares,
+          price,
+          currency,
+          at_close: atClose,
+          far_close: farClose,
+          recorded_as: recorded,
+        }) => (
           <tr key={row}>
             <td>{row}</td>
             <td>{date}</td>
             <td>
               <strong>{symbol}</strong>
             </td>
-            <td>{TRANSACTION_TYPES[type]}</td>
+            <td>
+              {TRANSACTION_TYPES[type]}
+              {recorded && ` (already recorded as ${TRANSACTION_TYPES[recorded]})`}
+            </td>
             <td>{general(shares)}</td>
             <td>
               {wholePrice(price)} {currency}

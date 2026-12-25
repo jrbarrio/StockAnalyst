@@ -2471,10 +2471,33 @@
               }
             ],
             "title": "Far Close"
+          },
+          "recorded_as": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["buy", "company_equity", "scrip", "sell"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded As"
           }
         },
         "type": "object",
-        "required": ["row", "symbol", "type", "date", "shares", "price", "currency", "at_close", "far_close"],
+        "required": [
+          "row",
+          "symbol",
+          "type",
+          "date",
+          "shares",
+          "price",
+          "currency",
+          "at_close",
+          "far_close",
+          "recorded_as"
+        ],
         "title": "FileTransaction"
       },
       "FinancialStatement": {
