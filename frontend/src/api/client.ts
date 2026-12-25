@@ -36,8 +36,11 @@ export function stopsThePage({code}: ApiError) {
 
 let shownCustomer: number | undefined;
 
-/** Every request says whose page this is: another tab may have changed who is signed in. */
+/** Every request says whose page this is: another tab may have changed who is signed in. The page can't become that of
+ * another customer without loading it again, as it keeps answers, the conversation and the file to import. */
 export function setShownCustomer(id: number) {
+  if (shownCustomer !== undefined && shownCustomer !== id)
+    throw new ApiError('customer_changed', 'Another account has signed in to StockAnalyst in this browser.');
   shownCustomer = id;
 }
 

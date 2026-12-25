@@ -176,6 +176,7 @@ def test_importing_on_a_phone(transactions):
 @pytest.mark.spec('IMP-21')
 def test_importing_only_with_the_keyboard(transactions):
     app = transactions('newcomer')
+    app.page.on('filechooser', lambda _: None)  # from now on: started just before the key, it can be late and miss it
     keyboard = app.page.keyboard
     app.panel.get_by_role('button', name='Import', exact=True).focus()
     keyboard.press('Enter')

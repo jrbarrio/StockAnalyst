@@ -16,7 +16,7 @@ the intent and plan of each one.
 
 ## Pending
 
-Of [change 06](changes/06-export-import/plan.md#step-7-try-it-for-real-and-finish), `docs/IMPROVE.md` before the merge.
+Of [change 06](changes/06-export-import/plan.md#step-7-try-it-for-real-and-finish), only the merge.
 
 The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
 

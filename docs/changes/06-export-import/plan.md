@@ -4,7 +4,7 @@ Implements the [intent](intent.md). There are seven steps, each in its own commi
 importing it, and Excel and PDF are added to what already works. Each step updates its specs first, and ends with
 `npm run check` passing.
 
-Status: agreed on 2026-12-25. Steps 1 to 6 done; of step 7, `docs/IMPROVE.md` is left.
+Status: agreed on 2026-12-25. All the steps are done; the merge is left.
 
 ## Before starting
 
@@ -325,7 +325,7 @@ of hundreds of thousands of millions, and of a portfolio bought today. 5,000 tra
 - [x] The owner opens the CSV and the Excel file in the spreadsheet they use, set to Spanish, changes a row, saves and
       imports them (criterion 5). Microsoft Excel hasn't been tried so far.
 - [x] A security review, and a review against `docs/REVIEW.md`, by an agent that didn't write the change.
-- [ ] `docs/IMPROVE.md`, and the status in `docs/STATUS.md`.
+- [x] `docs/IMPROVE.md`, and the status in `docs/STATUS.md`.
 
 Check: the six success criteria.
 
@@ -354,10 +354,15 @@ Found by a later review, and fixed:
 - 50 uploads of 23 KB at once made any page wait for 19 s. Now four files at once are accepted (IMP-28).
 - That limit didn't cover exports: 50 PDF files of 5,000 transactions at once made any page wait for 50 s. They share it now.
 
+Found while following `docs/IMPROVE.md`, and fixed: closing the file when the customer changed (IMP-21) left the Copilot's
+conversation and the answers kept by the page. The page now asks to be reloaded instead (ACC-13).
+
 Not fixed:
 
 - A name such as `Foo,=1+1,bar` could be a formula in a CSV opened with commas between columns. It would have to come from
   Yahoo.
+- Dates with the year first and two digits, and the number of tickers downloaded at once: GAP-14 and GAP-17 in
+  [known gaps](../../spec/known-gaps.md).
 
 ## Documentation
 

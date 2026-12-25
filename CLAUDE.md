@@ -57,7 +57,7 @@ Hexagonal: `domain/` (pure logic) ← `application/` (use cases and `ports.py` P
 - The server caches nothing. The client keeps ticker details for 15 minutes, and any change to data discards everything it keeps (`src/api/queries.ts`).
 - The colours of the page are in `frontend/src/styles.css`, and those of the charts and the map in `theme.ts`. Names come from Yahoo: show them as text, also in Plotly, which reads some HTML.
 - `TickerRepository.prices()` reads the full history with every column, which is slow in a loop over tickers. Use `daily_closes()` or `splits()` of `TickerService` when they are enough.
-- Services take a `clock`, so tests can fix "today". Tests use the in-memory adapters in `tests/fakes.py`: a change to a port may need the fakes updated too. The Postgres and yfinance adapters have almost no automated tests.
+- Services take a `clock`, so tests can fix "today". Tests use the in-memory adapters in `tests/fakes.py`: a change to a port may need the fakes updated too. The Postgres adapters have almost no automated tests, and of the yfinance one only how it tells errors apart is tested.
 - `tests/ui/` runs the app in a browser over those in-memory adapters, with local stand-ins for Google and for the Copilot's model (`conversations.py`). Each test names the rules it checks with `@pytest.mark.spec('TX-03')`; the run ends with the rules that fail or aren't checked. Tests of a known defect are `xfail` with its `GAP-xx`: remove the mark when fixing it. Tests act through `AppPage`, which knows the HTML. Screenshots go to `tests/ui/screenshots/`: look at them after changing a page.
 
 ### Portfolio accounting

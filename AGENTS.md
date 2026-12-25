@@ -19,7 +19,22 @@ For anything that takes time or can fail, test past the error: press the button 
 the page. Test also what else the customer can do then, such as asking something new instead, and that nothing already done
 is forgotten. For each thing that can be waiting, a request or a question to the customer, test Stop, an answer that
 arrives late, and a change made elsewhere on the page that makes it out of date. A fix that adds a request adds its
-failures too.
+failures too. The stand-in has to change as the server would: if it still has transactions after the error that says there
+are none, the test doesn't see the message go away. A message says only what was tried, not that something could not be
+downloaded when nobody asked for it.
+
+When fixing a problem, look for its cause in the rest of the app before finishing: the opposite operation, such as export
+for import, the others that use the same thing, and what else is kept in the same way. Prefer one place that covers them
+all, and say which ones you looked at.
+
+The server has 40 threads for all the customers. For an operation that works or waits for more than a second, measure how
+long another request takes during 50 of them at once, and limit how many run if it is more than about 2 seconds. Time what
+reads data from outside with the largest that is accepted, also with the same value repeated: the time has to grow with
+the size, not with its square.
+
+What is checked before saving can change before it is saved. Check it again in the same database transaction, with the
+customer's row locked, as `add_import` does. The in-memory adapters can't show this: try it with two connections to a
+temporary Postgres, never the owner's.
 
 A language model reads figures only by their names and the instructions. When one that it gets isn't what its name
 suggests, such as a percentage without `_pct` or a rate that is an amount, say so in its schema and in the instructions.

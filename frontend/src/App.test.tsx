@@ -75,6 +75,17 @@ test('another customer signed in from another tab: the page has to be loaded aga
   expect(await screen.findByRole('button', {name: 'Reload'})).toBeVisible();
 });
 
+test('the page of a customer never becomes that of another one, as it keeps what the first one saw', async () => {
+  const ended = new Failure(401, {code: 'not_signed_in', message: 'Sign in to continue.'});
+  const luis = {...session, customer: {...customer, id: customer.id + 1, display_name: 'Luis'}};
+  const sessions = [session, luis];
+  const {user} = openApp('/', {'GET /api/session': () => sessions.shift(), 'GET /api/alerts': ended});
+  await user.click(await screen.findByRole('link', {name: 'Alerts'}));
+  expect(await screen.findByRole('button', {name: 'Reload'})).toBeVisible();
+  expect(screen.getByRole('alert')).toHaveTextContent('Another account has signed in');
+  expect(screen.queryByText('Signed in as Luis')).toBeNull();
+});
+
 test('a session that has ended asks for the sign-in again', async () => {
   const ended = new Failure(401, {code: 'not_signed_in', message: 'Sign in to continue.'});
   const {requests} = openApp('/alerts', {'GET /api/alerts': ended});

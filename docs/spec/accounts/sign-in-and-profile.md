@@ -20,7 +20,8 @@
   the browser; there is no list of sessions, so a copy of the cookie would still work. Changing the cookie secret ends all.
 - **ACC-13** The tabs of a browser share the session. If another account signs in from another tab, a page of the previous
   customer shows and changes nothing more: its next request is refused, and a message says that the account has changed,
-  with a button to reload the page. The client says whose page it is in the header `X-Customer`.
+  with a button to reload the page. The same happens if the page reads the session again and it is of another customer,
+  so nothing that the page keeps passes to them. The client says whose page it is in the header `X-Customer`.
 
 The app itself has no list of allowed users: see [GAP-07](../known-gaps.md).
 

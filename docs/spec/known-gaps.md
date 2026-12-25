@@ -16,6 +16,9 @@ Where the implementation is limited, or differs from what the app says. Found by
 |---|---|---|
 | GAP-04 | The transaction form uses the local date, but the service compares it with today's date in UTC. | East of UTC, just after midnight, today's date is rejected as being in the future. |
 | GAP-05 | A transaction's ticker is followed before the oversold and missing-price checks. | A rejected transaction can leave a new ticker in Observation. |
+| GAP-14 | A two-digit year is always taken as the last part of a date in an imported file (IMP-08), so `21-02-15` is 2015-02-21 even if it was meant as 2021-02-15. | A file with the year first and two digits is recorded with wrong dates, without a warning. The preview shows them. |
+| GAP-15 | The Copilot's card for a transaction says that the ticker will be followed only if it wasn't when the card appeared. | If the customer stops following it while the card waits, Confirm follows it again without saying so. |
+| GAP-16 | When OpenRouter answers 503, the message and the log suggest checking `OPENROUTER_MODEL`. A model without tools gave a 404 in a real request, not a 503. | The owner can be sent to check a setting that is right. |
 | GAP-11 | A ticker's Dividends tab shows the next dividend only if the stock has paid one before. | The announced first dividend of a company isn't shown. |
 
 ## Security
@@ -24,6 +27,7 @@ Where the implementation is limited, or differs from what the app says. Found by
 |---|---|---|
 | GAP-07 | Any Google account can sign in, unless the OAuth client itself restricts it. | If the app is reachable by others, they can register and trigger downloads. They can't see other customers' data. |
 | GAP-13 | Every customer uses the same key of the Copilot, and nothing limits how much each one asks, nor how many answers are awaited at once. | Any of them can use up its requests for the day, and the others can't use the Copilot until the next. Each answer also holds one of the server's 40 threads for up to 60 seconds, even after Stop, so many at once delay every page. |
+| GAP-17 | Nothing limits how many tickers are downloaded at once, when following them or importing. | Each download holds one of the server's 40 threads. With 90 at once of 5 seconds each, any other request waited for 9 seconds. |
 | GAP-08 | The default database password is written in the code. | Any user or program on the same machine can read, change or delete all the data. Other machines can't connect. |
 
 ## Not covered
