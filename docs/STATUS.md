@@ -33,4 +33,4 @@ What each change altered in the [diagrams](architecture/README.md):
 | 04 | Web app components, containers, deployment | The HTTP API, with its guard and session, and the React client, in place of the previous UI, its components and its theme |
 | 05 | Context, containers, web app components, deployment | OpenRouter, the Copilot panel in the client, and its operation, service and adapter in the API |
 | 06 | All | The files that the browser downloads and sends, their operations, services and adapter in the API, the process that opens Excel files, and the lock on a customer's changes |
-| 07 | None | No new components |
+| 07 | Web app components | The turns that the changes of each customer take |

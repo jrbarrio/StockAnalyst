@@ -24,7 +24,7 @@ Container_Boundary(web, "HTTP API, stockanalyst/") {
 
   Boundary(application, "Application", "use cases and ports") {
     Component(portfolio, "PortfolioService", "application/portfolio.py", "Portfolio value, growth, dividends received and projected, in the base currency")
-    Component(customers, "CustomerService", "application/customers.py", "Sign-in, watchlist, transactions, alerts and dividend types")
+    Component(customers, "CustomerService", "application/customers.py, turns.py", "Sign-in, watchlist, transactions, alerts and dividend types. Makes the changes of each customer one by one, and refuses more than four at once")
     Component(transfer, "ExportService, ImportService", "application/exporting.py, importing.py", "The portfolio as a file, and what a file adds to it: all of it or nothing")
     Component(tickers, "TickerService", "application/service.py", "Read-only queries and analysis of stored tickers")
     Component(copilot, "CopilotService", "application/copilot.py", "Gives the model its instructions and gets the next step")

@@ -221,7 +221,7 @@ Check: success criterion 7.
 
 Check: the eight success criteria.
 
-No diagram changed: there are no new components.
+There are no new components. The diagram of the web app says that the changes of each customer take turns.
 
 Result of the two reviews on 2026-12-25, by agents that didn't write the change. Fixed, each with a test:
 
