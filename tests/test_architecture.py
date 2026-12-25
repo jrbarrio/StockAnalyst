@@ -15,6 +15,9 @@ FORBIDDEN = {
     'httpx2',
     'psycopg',
     'yfinance',
+    'python_calamine',
+    'xlsxwriter',
+    'fpdf',
 }
 
 

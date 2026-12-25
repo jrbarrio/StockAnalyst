@@ -1,0 +1,188 @@
+"""docs/spec/portfolio/export-and-import.md"""
+
+import pytest
+from playwright.sync_api import expect
+
+from tests.ui.market import TODAY, trading_day
+
+PHONE = {'width': 390, 'height': 844}
+TITLES = 'Date;Ticker;Name;Type;Shares;Price;Currency;Amount'
+
+
+@pytest.fixture
+def transactions(sign_in):
+    """Opens the Transactions tab for a scenario."""
+
+    def opened(scenario, **options):
+        app = sign_in(scenario, **options)
+        app.open_tab('Transactions')
+        return app
+
+    return opened
+
+
+@pytest.mark.spec('EXP-01', 'EXP-02', 'EXP-07', 'EXP-08')
+def test_export_to_csv(transactions):
+    app = transactions('scrip')
+    file = app.export('CSV')
+    assert file.name == f'stockanalyst-{TODAY}.csv'
+    lines = file.read_bytes().decode('utf-8-sig').splitlines()
+    assert lines[0] == 'Date;Ticker;Name;Type;Shares;Price;Currency;Amount'
+    assert f'{trading_day(95)};FLAT.MC;Flat Iberia;Scrip dividend;5;10;EUR;50' in lines
+    assert f'{trading_day(500)};DIVI.MC;Dividend Iberia;Buy;2;20;EUR;40' in lines
+    expect(app.panel).to_contain_text("aren't protected")
+
+
+@pytest.mark.spec('EXP-06')
+def test_there_is_nothing_to_export_without_transactions(transactions):
+    app = transactions('watcher')
+    expect(app.panel).to_contain_text('No transactions yet')
+    expect(app.export_buttons).to_have_count(0)
+
+
+@pytest.mark.spec('EXP-06')
+def test_transactions_deleted_in_another_tab_cannot_be_exported(transactions):
+    app = transactions('beginner')
+    app.page.evaluate("""async () => {
+        const [{id}] = await (await fetch('/api/transactions')).json();
+        await fetch(`/api/transactions/${id}`, {method: 'DELETE'});
+    }""")
+    app.export_buttons.first.click()
+    expect(app.panel).to_contain_text('No transactions yet')
+
+
+@pytest.mark.spec('EXP-11', 'EXP-15', 'CUR-05')
+def test_only_the_csv_does_not_need_the_exchange_rates(transactions):
+    app = transactions('rateless')
+    app.export_buttons.filter(has_text='Excel').click()
+    expect(app.panel.get_by_role('alert')).to_contain_text('make load TICKERS=')
+    lines = app.export('CSV').read_text('utf-8-sig').splitlines()
+    assert lines[1].endswith(';SWISS.SW;Rateless AG;Buy;10;90;CHF;900')
+
+
+# --- Importing -------------------------------------------------------------------
+
+
+def file_of(*rows):
+    return '\n'.join([TITLES, *rows]).encode()
+
+
+def bought(symbol, shares=10, days=100):
+    return f'{trading_day(days)};{symbol};;Buy;{shares};5;EUR;{shares * 5}'
+
+
+@pytest.mark.spec('EXP-12', 'EXP-13', 'IMP-01', 'IMP-02', 'IMP-14', 'IMP-21', 'IMP-23', 'IMP-25')
+@pytest.mark.parametrize('format_', ['CSV', 'Excel'])
+def test_an_exported_portfolio_is_the_same_once_imported(sign_in, format_):
+    app = sign_in('scrip')
+    figures = shown_figures(app)
+    app.open_tab('Transactions')
+    content = app.export(format_).read_bytes()
+    rows = app.export('CSV').read_bytes()
+    app.page.context.clear_cookies()
+
+    app = sign_in('newcomer')
+    app.open_tab('Transactions')
+    app.choose_file(content)
+    expect(app.import_panel.get_by_role('button', name='Add ')).to_be_visible()
+    app.capture('import_preview')
+    app.confirm_import()
+    assert app.export('CSV').read_bytes() == rows
+    app.choose_file(content, 'the same file')
+    expect(app.import_panel).to_contain_text('there is nothing to add')
+    app.open()
+    assert shown_figures(app) == figures
+
+
+def shown_figures(app):
+    app.open_tab('Dividends')
+    dividends = app.panel.inner_text()
+    app.open_tab('Value')
+    return dividends, app.sidebar.inner_text().partition('Log out')[2], app.panel.inner_text()
+
+
+@pytest.mark.spec('IMP-02', 'IMP-11', 'IMP-23')
+def test_wrong_rows(transactions):
+    app = transactions('newcomer')
+    app.choose_file(file_of(bought('FLAT.MC'), bought('FLAT.MC', 0), bought('FLAT.MC').replace('Buy', 'Gift')))
+    wrong = app.import_panel.get_by_role('table', name='What is wrong (2)')
+    expect(wrong).to_contain_text('Row 3')
+    expect(wrong).to_contain_text('"Gift" is not a type')
+    expect(app.import_panel.get_by_role('button', name='Add ')).to_have_count(0)
+    app.capture('import_wrong_rows')
+    app.choose_file(file_of(bought('FLAT.MC')))
+    app.confirm_import()
+    expect(app.panel).to_contain_text('Transaction history (1)')
+
+
+@pytest.mark.spec('IMP-17', 'IMP-18', 'IMP-20')
+def test_tickers_that_are_not_stored(transactions):
+    app = transactions('newcomer')
+    app.choose_file(file_of(bought('FILED.MC'), bought('NOWHERE.MC')))
+    expect(app.import_panel).to_contain_text('Yahoo Finance has no data for "NOWHERE.MC"')
+    app.choose_file(file_of(bought('FILED.MC')))
+    app.confirm_import()
+    app.go_to('My tickers')
+    expect(app.sidebar).to_contain_text('FILED.MC')
+
+
+@pytest.mark.spec('IMP-19', 'IMP-24')
+def test_a_change_while_the_preview_is_open(transactions):
+    app = transactions('newcomer')
+    app.choose_file(file_of(bought('FLAT.MC'), bought('ACME.MC')))
+    expect(app.import_panel.get_by_role('button', name='Add 2 transactions')).to_be_visible()
+    app.record('FLAT.MC', 'Buy', 10, 5, trading_day(100))
+    app.import_panel.get_by_role('button', name='Add 2 transactions').click()
+    expect(app.import_panel).to_contain_text('has changed since the file was checked')
+    app.import_panel.get_by_role('button', name='Add 1 transaction').click()
+    expect(app.panel).to_contain_text('Transaction history (2)')
+
+
+@pytest.mark.spec('EXP-16')
+def test_the_pdf_is_only_for_reading(transactions):
+    app = transactions('scrip')
+    file = app.export('PDF')
+    assert file.name == f'stockanalyst-{TODAY}.pdf'
+    app.choose_file(file.read_bytes(), file.name)
+    expect(app.import_panel.get_by_role('alert')).to_contain_text("A PDF can't be imported")
+
+
+@pytest.mark.spec('IMP-03')
+def test_a_file_of_another_kind(transactions):
+    app = transactions('newcomer')
+    app.choose_file(b'%PDF-1.7', 'portfolio.csv')
+    expect(app.import_panel.get_by_role('alert')).to_contain_text("A PDF can't be imported")
+
+
+@pytest.mark.spec('IMP-21', 'IMP-23')
+def test_importing_on_a_phone(transactions):
+    app = transactions('investor')
+    app.page.set_viewport_size(PHONE)
+    app.choose_file(file_of(bought('FLAT.MC'), bought('ACME.MC', days=90)))
+    expect(app.import_panel.get_by_role('button', name='Add 2 transactions')).to_be_visible()
+    assert app.main.evaluate('main => main.scrollWidth <= main.clientWidth')
+    app.page.screenshot(path=app.screenshots / 'import_phone.png')
+
+
+@pytest.mark.spec('IMP-21')
+def test_importing_only_with_the_keyboard(transactions):
+    app = transactions('newcomer')
+    keyboard = app.page.keyboard
+    app.panel.get_by_role('button', name='Import', exact=True).focus()
+    keyboard.press('Enter')
+    expect(app.import_panel).to_be_focused()
+    keyboard.press('Tab')
+    with app.page.expect_file_chooser() as choosing:
+        keyboard.press('Enter')
+    choosing.value.set_files({'name': 'mine.csv', 'mimeType': 'text/csv', 'buffer': file_of(bought('FLAT.MC'))})
+    confirm = app.import_panel.get_by_role('button', name='Add 1 transaction')
+    expect(confirm).to_be_visible()
+    for _ in range(6):
+        if confirm.evaluate('button => button === document.activeElement'):
+            break
+        keyboard.press('Tab')
+    keyboard.press('Enter')
+    expect(app.import_panel).to_contain_text('Added 1 transaction.')
+    keyboard.press('Tab')
+    keyboard.press('Enter')
+    expect(app.panel.get_by_role('button', name='Import', exact=True)).to_be_focused()

@@ -5,6 +5,8 @@ import {Help} from '../../components/Help';
 import {Loaded} from '../../components/Loaded';
 import {Message} from '../../components/Message';
 import {general, NOTHING, number, signedGeneral, splitRatio} from '../../format';
+import {ExportButtons} from './ExportButtons';
+import {ImportButton, ImportPanel} from './ImportPanel';
 import {TransactionForm} from './TransactionForm';
 
 type Transaction = Schemas['Transaction'];
@@ -26,17 +28,28 @@ function History({transactions}: {transactions: Transaction[]}) {
   const remove = useChange((id: number) =>
     request('delete', '/api/transactions/{transaction_id}', {path: {transaction_id: id}}),
   );
-  if (!transactions.length)
-    return (
-      <>
-        <h4>Transaction history (0)</h4>
-        <p>No transactions yet.</p>
-      </>
-    );
   return (
     <>
-      <h4>Transaction history ({transactions.length})</h4>
+      <div className="history-title">
+        <h4>Transaction history ({transactions.length})</h4>
+        {transactions.length > 0 && <ExportButtons />}
+        <ImportButton />
+      </div>
+      <ImportPanel />
       {remove.isError && <Message kind="error">{remove.error.message}</Message>}
+      {transactions.length ? <HistoryTable transactions={transactions} remove={remove} /> : <p>No transactions yet.</p>}
+    </>
+  );
+}
+
+interface TableProps {
+  transactions: Transaction[];
+  remove: {mutate: (id: number) => void; isPending: boolean};
+}
+
+function HistoryTable({transactions, remove}: TableProps) {
+  return (
+    <>
       <div className="wide-table">
         <table className="list">
           <thead>

@@ -273,6 +273,242 @@
         }
       }
     },
+    "/api/export/{extension}": {
+      "get": {
+        "summary": "Export",
+        "operationId": "export",
+        "parameters": [
+          {
+            "name": "extension",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": ["csv", "xlsx", "pdf"],
+              "type": "string",
+              "title": "Extension"
+            }
+          },
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/csv": {},
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {},
+              "application/pdf": {}
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/imports/check": {
+      "post": {
+        "summary": "Check Import",
+        "description": "Records nothing.",
+        "operationId": "check_import",
+        "parameters": [
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreview"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/imports/tickers": {
+      "post": {
+        "summary": "Download Ticker",
+        "description": "Downloads a ticker that a file needs, unless it is stored. The customer doesn't follow it yet.",
+        "operationId": "download_ticker",
+        "parameters": [
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTicker"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddedTicker"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/imports": {
+      "post": {
+        "summary": "Import File",
+        "description": "Records the file, if it still does what the customer agreed to: `agreed` comes from the check.",
+        "operationId": "import_file",
+        "parameters": [
+          {
+            "name": "agreed",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Agreed"
+            }
+          },
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Imported"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dividends": {
       "get": {
         "summary": "Dividends",
@@ -1958,6 +2194,9 @@
               "transactions_changed",
               "exchange_rate_not_loaded",
               "invalid_input",
+              "file_rejected",
+              "import_changed",
+              "market_data_unavailable",
               "copilot_not_configured",
               "copilot_limit",
               "copilot_spent",
@@ -2004,6 +2243,109 @@
         "type": "object",
         "required": ["symbol", "ex_date", "shares", "per_share", "amount"],
         "title": "ExpectedPayment"
+      },
+      "FileDividend": {
+        "properties": {
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          },
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "ex_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Ex Date"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["cash", "scrip"],
+            "title": "Kind"
+          },
+          "has_dividend": {
+            "type": "boolean",
+            "title": "Has Dividend"
+          }
+        },
+        "type": "object",
+        "required": ["row", "symbol", "ex_date", "kind", "has_dividend"],
+        "title": "FileDividend"
+      },
+      "FileProblem": {
+        "properties": {
+          "sheet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet"
+          },
+          "row": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": ["sheet", "row", "message"],
+        "title": "FileProblem"
+      },
+      "FileTransaction": {
+        "properties": {
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          },
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["buy", "company_equity", "scrip", "sell"],
+            "title": "Type"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "shares": {
+            "type": "number",
+            "title": "Shares"
+          },
+          "price": {
+            "type": "number",
+            "title": "Price"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "at_close": {
+            "type": "boolean",
+            "title": "At Close"
+          }
+        },
+        "type": "object",
+        "required": ["row", "symbol", "type", "date", "shares", "price", "currency", "at_close"],
+        "title": "FileTransaction"
       },
       "FinancialStatement": {
         "properties": {
@@ -2658,6 +3000,113 @@
         ],
         "title": "Holding"
       },
+      "ImportPreview": {
+        "properties": {
+          "agreed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreed"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/FileProblem"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/MissingTicker"
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/FileTransaction"
+            },
+            "type": "array",
+            "title": "Added"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/FileTransaction"
+            },
+            "type": "array",
+            "title": "Skipped"
+          },
+          "dividends_added": {
+            "items": {
+              "$ref": "#/components/schemas/FileDividend"
+            },
+            "type": "array",
+            "title": "Dividends Added"
+          },
+          "dividends_skipped": {
+            "items": {
+              "$ref": "#/components/schemas/FileDividend"
+            },
+            "type": "array",
+            "title": "Dividends Skipped"
+          },
+          "dividends_kept": {
+            "items": {
+              "$ref": "#/components/schemas/FileDividend"
+            },
+            "type": "array",
+            "title": "Dividends Kept"
+          },
+          "unused_columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unused Columns"
+          },
+          "missing_rates": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Rates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "agreed",
+          "problems",
+          "missing",
+          "added",
+          "skipped",
+          "dividends_added",
+          "dividends_skipped",
+          "dividends_kept",
+          "unused_columns",
+          "missing_rates"
+        ],
+        "title": "ImportPreview"
+      },
+      "Imported": {
+        "properties": {
+          "transactions": {
+            "type": "integer",
+            "title": "Transactions"
+          },
+          "dividends": {
+            "type": "integer",
+            "title": "Dividends"
+          }
+        },
+        "type": "object",
+        "required": ["transactions", "dividends"],
+        "title": "Imported"
+      },
       "Indicators": {
         "properties": {
           "dates": {
@@ -3106,6 +3555,24 @@
         "type": "object",
         "required": ["name", "value"],
         "title": "MajorHolder"
+      },
+      "MissingTicker": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "rows": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": ["symbol", "rows"],
+        "title": "MissingTicker"
       },
       "MovingAverage": {
         "properties": {

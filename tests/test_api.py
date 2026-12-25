@@ -14,8 +14,8 @@ from stockanalyst.application.customers import CustomerService
 from stockanalyst.application.loader import TickerLoader
 from stockanalyst.application.portfolio import PortfolioService
 from stockanalyst.application.service import TickerService
-from stockanalyst.bootstrap import Services
-from stockanalyst.domain.errors import StorageUnavailable
+from stockanalyst.bootstrap import Services, export_service, import_service
+from stockanalyst.domain.errors import MarketDataUnavailable, StorageUnavailable
 from stockanalyst.domain.models import CompanyInfo, Identity
 from tests.fakes import FakeChatModel, FakeCustomerRepository, FakeProvider, FakeRepository, daily_prices, snapshot
 
@@ -49,7 +49,9 @@ def services():
     loader = TickerLoader(repository, FakeProvider({'SAN.MC': snapshot('SAN.MC')}))
     customers = CustomerService(FakeCustomerRepository(clock), tickers, loader)
     portfolio = PortfolioService(customers, tickers, clock=clock)
-    return Services(tickers, customers, portfolio, loader, CopilotService(FakeChatModel(), clock))
+    copilot = CopilotService(FakeChatModel(), clock)
+    files = export_service(customers, portfolio), import_service(customers, portfolio, loader)
+    return Services(tickers, customers, portfolio, loader, copilot, *files)
 
 
 @pytest.fixture
@@ -492,6 +494,140 @@ def test_a_missing_exchange_rate(services, sign_in):
     assert code(response) == (409, 'exchange_rate_not_loaded')
     assert 'make load TICKERS="USDEUR=X"' in response.json()['message']
     assert len(client.get('/api/transactions').json()) == 1
+
+
+def test_export(sign_in):
+    client = sign_in()
+    assert code(client.get('/api/export/csv')) == (422, 'invalid_input')
+    record(client)
+    response = client.get('/api/export/csv')
+    assert response.headers['content-disposition'] == 'attachment; filename="stockanalyst-2026-09-27.csv"'
+    assert response.headers['content-type'].startswith('text/csv')
+    assert '2026-01-05;TEF.MC;TEF.MC Inc.;Buy;10;8;EUR;80' in response.text
+    excel = client.get('/api/export/xlsx')
+    assert excel.content.startswith(b'PK') and excel.headers['content-type'].endswith('spreadsheetml.sheet')
+    assert excel.headers['content-disposition'] == 'attachment; filename="stockanalyst-2026-09-27.xlsx"'
+    pdf = client.get('/api/export/pdf')
+    assert pdf.content.startswith(b'%PDF') and pdf.headers['content-type'] == 'application/pdf'
+    assert code(client.get('/api/export/docx')) == (422, 'invalid_input')
+
+
+FILE_TITLES = 'Date;Ticker;Name;Type;Shares;Price;Currency;Amount'
+PURCHASE = '2026-01-05;TEF.MC;;Buy;10;8;EUR;80'
+
+
+def check_file(client, *rows, **options):
+    return client.post('/api/imports/check', content='\n'.join([FILE_TITLES, *rows]).encode(), **options)
+
+
+def test_check_a_file(sign_in):
+    client = sign_in()
+    preview = check_file(
+        client, PURCHASE, '2026-01-06;NEW.MC;;Buy;1;1;EUR;1', '2026-03-02;TEF.MC;;Dividend in cash;;;;'
+    )
+    assert preview.status_code == 200
+    transaction = {
+        'row': 2,
+        'symbol': 'TEF.MC',
+        'type': 'buy',
+        'date': '2026-01-05',
+        'shares': 10.0,
+        'price': 8.0,
+        'currency': 'EUR',
+        'at_close': False,
+    }
+    dividend = {'row': 4, 'symbol': 'TEF.MC', 'ex_date': '2026-03-02', 'kind': 'cash', 'has_dividend': False}
+    assert preview.json() == {
+        'agreed': None,
+        'problems': [],
+        'missing': [{'symbol': 'NEW.MC', 'rows': [3]}],
+        'added': [transaction],
+        'skipped': [],
+        'dividends_added': [dividend],
+        'dividends_skipped': [],
+        'dividends_kept': [],
+        'unused_columns': [],
+        'missing_rates': [],
+    }
+    assert check_file(client, PURCHASE).json()['agreed']
+    assert client.get('/api/transactions').json() == client.get('/api/watchlist').json() == []
+
+
+def test_the_wrong_rows_of_a_file(sign_in):
+    problems = check_file(sign_in(), PURCHASE, PURCHASE.replace('Buy', 'Gift'), '2027-01-05;TEF.MC;;Sell;1;1;EUR;1')
+    assert [(p['row'], p['message'][:35]) for p in problems.json()['problems']] == [
+        (3, '"Gift" is not a type: use Buy, Compa'[:35]),
+        (4, "The date can't be in the future."),
+    ]
+
+
+def test_files_that_are_not_read(app, sign_in):
+    client = sign_in()
+    response = client.post('/api/imports/check', content=b'%PDF-1.7')
+    assert code(response) == (422, 'file_rejected') and 'Export the portfolio as CSV' in response.json()['message']
+    assert code(client.post('/api/imports/check')) == (422, 'file_rejected')
+    assert code(check_file(browser(app), PURCHASE)) == (401, 'not_signed_in')
+    assert code(check_file(client, PURCHASE, headers={'Origin': 'https://evil.example'})) == (403, 'forbidden_origin')
+    assert code(check_file(client, PURCHASE, headers={'X-Customer': '2'})) == (409, 'customer_changed')
+
+
+def test_import_a_file(services, sign_in):
+    identity = Identity(long_name='SAN.MC Inc.', currency='EUR')
+    downloadable = replace(snapshot('SAN.MC'), info=CompanyInfo(identity=identity))
+    services.loader.provider.snapshots = {'SAN.MC': downloadable}
+    client = sign_in()
+    rows = [PURCHASE, '2026-01-06;SAN.MC;;Buy;1;1;EUR;1', '2026-03-02;TEF.MC;;Dividend in cash;;;;']
+    content = '\n'.join([FILE_TITLES, *rows]).encode()
+    assert client.post('/api/imports/tickers', json={'symbol': 'SAN.MC'}).json() == {'symbol': 'SAN.MC'}
+    assert client.get('/api/watchlist').json() == []
+
+    agreed = check_file(client, *rows).json()['agreed']
+    assert code(client.post('/api/imports', content=content)) == (422, 'invalid_input')
+    assert code(client.post('/api/imports?agreed=else', content=content)) == (409, 'import_changed')
+    assert client.get('/api/transactions').json() == []
+    response = client.post(f'/api/imports?agreed={agreed}', content=content)
+    assert (response.status_code, response.json()) == (201, {'transactions': 2, 'dividends': 1})
+    assert code(client.post(f'/api/imports?agreed={agreed}', content=content)) == (409, 'import_changed')
+    assert [t['symbol'] for t in client.get('/api/transactions').json()] == ['TEF.MC', 'SAN.MC']
+    assert len(client.get('/api/watchlist').json()) == 2
+
+
+@pytest.mark.parametrize(
+    'error, expected, message',
+    [
+        (None, (404, 'ticker_not_found'), 'No data found for "NEW.MC".'),
+        (MarketDataUnavailable('NEW.MC', 'limit'), (502, 'market_data_unavailable'), 'Wait some minutes'),
+        (MarketDataUnavailable('NEW.MC', 'refused'), (502, 'market_data_unavailable'), 'has to be updated'),
+        (MarketDataUnavailable('NEW.MC', 'no_answer'), (502, 'market_data_unavailable'), 'Try again in a moment'),
+        (MarketDataUnavailable('NEW.MC', 'incomplete'), (502, 'market_data_unavailable'), 'nothing was stored'),
+    ],
+)
+def test_tickers_that_cannot_be_downloaded(services, sign_in, error, expected, message):
+    services.loader.provider.error = error
+    client = sign_in()
+    for path in ('imports/tickers', 'watchlist'):
+        response = client.post(f'/api/{path}', json={'symbol': 'NEW.MC'})
+        assert code(response) == expected and message in response.json()['message']
+    assert code(record(client, symbol='NEW.MC')) == expected
+
+
+def test_reading_a_file_stops_at_the_limit(sign_in):
+    sent = []
+
+    def endless():
+        while len(sent) < 100:
+            sent.append(1)
+            yield bytes(1024 * 1024)
+
+    response = sign_in().post('/api/imports/check', content=endless())
+    assert code(response) == (422, 'file_rejected') and 'larger than 5 MB' in response.json()['message']
+
+
+def test_only_the_customer_can_export_their_portfolio(app, sign_in):
+    record(sign_in(ANA))
+    assert code(browser(app).get('/api/export/csv')) == (401, 'not_signed_in')
+    assert code(sign_in(LUIS).get('/api/export/csv')) == (422, 'invalid_input')
+    assert code(sign_in(ANA).get('/api/export/csv', headers={'X-Customer': '2'})) == (409, 'customer_changed')
 
 
 @pytest.mark.parametrize(

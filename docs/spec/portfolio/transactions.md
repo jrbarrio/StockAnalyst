@@ -53,6 +53,11 @@ Yahoo's prices are split-adjusted, but customers record the shares and prices th
 
 Yahoo reports some scrip issues as splits; see [GAP-06](../known-gaps.md).
 
+## Files
+
+The history can be [exported](export-and-import.md) with the buttons above it, and transactions can also be recorded by
+importing a file, which checks them with the same rules.
+
 ## History
 
 - **TX-12** All transactions, oldest first: date, ticker, type, shares, price and amount in the ticker's currency.

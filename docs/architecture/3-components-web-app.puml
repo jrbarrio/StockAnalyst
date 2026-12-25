@@ -18,12 +18,14 @@ Container_Boundary(web, "HTTP API, stockanalyst/") {
     Component(session, "Sign-in and session", "session.py, dependencies.py, Authlib", "Google sign-in and the signed cookie. Finds the customer of each request")
     Component(routes, "Operations", "a module per area, schemas.py, errors.py", "Turn the results of the services into JSON, and their errors into a status, a code and a message")
     Component(copilotapi, "Copilot operation", "copilot.py, copilot_tools.py", "Relays a step of the conversation. Describes the tools to the model and checks the arguments it writes")
+    Component(fileapi, "File operations", "files.py", "Give the portfolio as a file, and receive those to import, up to 5 MB, without storing them")
     Component(files, "Client files", "app.py", "Serves the built client, frontend/dist/")
   }
 
   Boundary(application, "Application", "use cases and ports") {
     Component(portfolio, "PortfolioService", "application/portfolio.py", "Portfolio value, growth, dividends received and projected, in the base currency")
     Component(customers, "CustomerService", "application/customers.py", "Sign-in, watchlist, transactions, alerts and dividend types")
+    Component(transfer, "ExportService, ImportService", "application/exporting.py, importing.py", "The portfolio as a file, and what a file adds to it: all of it or nothing")
     Component(tickers, "TickerService", "application/service.py", "Read-only queries and analysis of stored tickers")
     Component(copilot, "CopilotService", "application/copilot.py", "Gives the model its instructions and gets the next step")
     Component(tickerloader, "TickerLoader", "application/loader.py", "Downloads a ticker, and its exchange rate, if not stored")
@@ -36,6 +38,7 @@ Container_Boundary(web, "HTTP API, stockanalyst/") {
     Component(tickerrepo, "PostgresTickerRepository", "adapters/postgres_repository.py", "Implements TickerRepository")
     Component(provider, "YFinanceProvider", "adapters/yfinance_provider.py", "Implements MarketDataProvider")
     Component(chatmodel, "OpenRouter", "adapters/openrouter.py, httpx2", "Implements ChatModel")
+    Component(fileadapters, "Files", "adapters/files/, python-calamine, XlsxWriter, fpdf2", "Implement PortfolioFileWriter for CSV, Excel and PDF, and PortfolioFileReader for CSV and Excel")
   }
 
   Component(pool, "Connection pool", "psycopg_pool, created in bootstrap.py", "Up to 10 connections shared by both repositories, each checked before use")
@@ -56,6 +59,9 @@ Rel(guard, session, "Passes requests to")
 Rel(guard, routes, "Passes requests to")
 Rel(guard, files, "Passes requests to")
 Rel(guard, copilotapi, "Passes requests to")
+Rel(guard, fileapi, "Passes requests to")
+Rel(fileapi, session, "Gets the customer from")
+Rel(fileapi, transfer, "Uses")
 Rel(copilotapi, session, "Gets the customer from")
 Rel(copilotapi, copilot, "Uses")
 Rel(routes, session, "Gets the customer from")
@@ -70,6 +76,12 @@ Rel(portfolio, customers, "Gets transactions and dividend types")
 Rel(portfolio, tickers, "Gets prices, dividends and rates")
 Rel(customers, tickers, "Gets prices, splits and screens")
 Rel(customers, tickerloader, "Loads a newly added ticker")
+
+Rel(transfer, portfolio, "Gets what the portfolio is worth")
+Rel(transfer, customers, "Gets transactions and dividend types")
+Rel(transfer, tickerloader, "Loads the tickers that a file needs")
+Rel(transfer, customerrepo, "Stores an import")
+Rel(transfer, fileadapters, "Writes and reads files with")
 
 Rel(application, domain, "Applies logic from")
 

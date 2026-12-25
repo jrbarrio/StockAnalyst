@@ -272,6 +272,7 @@ def downloadable_tickers():
             ticker('NEWCO.ST', 'New Company AB', 'SEK', price_table(constant(100))),
             ticker('SEKEUR=X', 'SEK/EUR', 'EUR', price_table(constant(0.1))),
             ticker('FRESH.MC', 'Fresh Iberia', 'EUR', price_table(constant(5))),
+            ticker('FILED.MC', 'Filed Iberia', 'EUR', price_table(constant(5))),  # only in a file
         ]
     }
 

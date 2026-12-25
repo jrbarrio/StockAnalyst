@@ -5,6 +5,15 @@ class InvalidInput(ValueError):
     """What the customer entered can't be accepted. The message is written for them."""
 
 
+class FileRejected(Exception):
+    """A file that can't be imported as a whole: the same one would be rejected again. The message is written for the
+    customer."""
+
+
+class ImportChanged(Exception):
+    """Importing the file would no longer do what the customer agreed to."""
+
+
 class TransactionsChanged(Exception):
     """A ticker has other transactions than those the customer agreed to delete with it."""
 
@@ -26,6 +35,15 @@ class TickerNotLoaded(TickerNotFound):
     def __init__(self, symbol):
         super().__init__(symbol)
         self.args = (f'{symbol} has not been loaded into the database yet; run: uv run python update_db.py {symbol}',)
+
+
+class MarketDataUnavailable(Exception):
+    """The market data provider gave no useful answer about a symbol, which may well exist: asking again can work."""
+
+    def __init__(self, symbol, reason: Literal['limit', 'refused', 'no_answer', 'incomplete']):
+        super().__init__(f'market data of {symbol} not available: {reason}')
+        self.symbol = symbol
+        self.reason = reason
 
 
 class ExchangeRateNotLoaded(Exception):

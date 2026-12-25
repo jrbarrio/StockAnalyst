@@ -3,7 +3,7 @@
 import logging
 
 from stockanalyst.application.ports import MarketDataProvider, TickerRepository
-from stockanalyst.domain.errors import TickerNotFound
+from stockanalyst.domain.errors import MarketDataUnavailable, TickerNotFound
 from stockanalyst.domain.models import TickerSnapshot
 from stockanalyst.domain.portfolio import fx_symbol
 
@@ -19,19 +19,22 @@ class TickerLoader:
         self.provider = provider
         self.base_currency = base_currency
 
-    def update(self, symbol) -> TickerSnapshot:
-        """Download everything for `symbol` and store it. Raises TickerNotFound if the provider has no prices."""
+    def update(self, symbol, needs_currency=False) -> TickerSnapshot:
+        """Download everything for `symbol` and store it. Raises TickerNotFound if the provider has no prices, and
+        MarketDataUnavailable if it doesn't answer or, with `needs_currency`, if it doesn't say the currency."""
         snapshot = self.provider.fetch(symbol)
         if snapshot.prices.empty:
             raise TickerNotFound(symbol)
+        if needs_currency and not (snapshot.info and snapshot.info.identity.currency):
+            raise MarketDataUnavailable(symbol, 'incomplete')
         self.repository.save(snapshot)
         return snapshot
 
-    def load_new(self, symbol) -> None:
+    def load_new(self, symbol, needs_currency=False) -> None:
         """Download `symbol`, and the exchange rate to the base currency it needs, unless they are already stored.
-        Raises TickerNotFound if the provider doesn't know `symbol`. A failed exchange rate is only logged."""
+        Raises as update() for `symbol`. A failed exchange rate is only logged."""
         if self.repository.last_updated(symbol) is None:
-            self.update(symbol)
+            self.update(symbol, needs_currency)
         currency = info.identity.currency if (info := self.repository.company_info(symbol)) else None
         fx = fx_symbol(currency, self.base_currency)
         if fx and self.repository.last_updated(fx) is None:

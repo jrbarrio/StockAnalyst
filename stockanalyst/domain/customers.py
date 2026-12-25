@@ -67,6 +67,10 @@ class WatchlistItem:
         return self.price / self.previous_close - 1 if self.price and self.previous_close else None
 
 
+LONGEST_SYMBOL = 30
+SYMBOL_CHARACTERS = r'[!-~]*'
+
+
 def normalize_symbol(symbol):
     """Ticker symbols are stored upper-case without surrounding spaces, e.g. ' tef.mc ' -> 'TEF.MC'."""
     return (symbol or '').strip().upper()

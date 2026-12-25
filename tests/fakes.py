@@ -1,5 +1,6 @@
 """In-memory adapters for the application's ports, so the core can be tested without Postgres or Yahoo."""
 
+from copy import deepcopy
 from dataclasses import replace
 from datetime import UTC, datetime
 from itertools import count
@@ -8,7 +9,9 @@ import pandas as pd
 
 from stockanalyst.domain.chat import Reply
 from stockanalyst.domain.customers import Customer, WatchlistEntry
+from stockanalyst.domain.errors import ImportChanged
 from stockanalyst.domain.models import PRICE_COLUMNS, CompanyInfo, Identity, MarketData, TickerSnapshot
+from stockanalyst.domain.portfolio import Recorded
 
 
 def daily_prices(start='2024-01-01', end='2026-09-25', close=10.0):
@@ -161,6 +164,24 @@ class FakeCustomerRepository:
     def set_dividend_kind(self, customer_id, symbol, ex_date, kind):
         assert symbol in self.watchlists.get(customer_id, [])  # like the database foreign key
         self.kinds.setdefault(customer_id, {})[symbol, ex_date] = kind
+
+    def add_import(self, customer_id, expected, symbols, transactions, kinds):
+        ids = frozenset(t.id for t in self.transactions(customer_id))
+        if Recorded(ids, self.dividend_kinds(customer_id)) != expected:
+            raise ImportChanged
+        before = [deepcopy(kept.get(customer_id)) for kept in (self.watchlists, self.trades, self.kinds)]
+        try:
+            for symbol in symbols:
+                self.add_to_watchlist(customer_id, symbol)
+            for transaction in transactions:
+                self.add_transaction(customer_id, transaction)
+            for (symbol, ex_date), kind in kinds.items():
+                self.set_dividend_kind(customer_id, symbol, ex_date, kind)
+        except Exception:  # like a database transaction
+            self.watchlists[customer_id], self.trades[customer_id], self.kinds[customer_id] = (
+                kept or empty for kept, empty in zip(before, ([], [], {}), strict=True)
+            )
+            raise
 
     def watched_symbols(self):
         return list({s for symbols in self.watchlists.values() for s in symbols})

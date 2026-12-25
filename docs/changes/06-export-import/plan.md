@@ -4,7 +4,7 @@ Implements the [intent](intent.md). There are seven steps, each in its own commi
 importing it, and Excel and PDF are added to what already works. Each step updates its specs first, and ends with
 `npm run check` passing.
 
-Status: agreed on 2026-12-25. Not started.
+Status: agreed on 2026-12-25. Steps 1 to 6 done; of step 7, what only the owner can try is left.
 
 ## Before starting
 
@@ -194,6 +194,23 @@ adapter, read its current documentation and complete the list. The names go in `
 | Prices but no company data, so no currency | `market_data_unavailable`, and nothing is stored | Trying again. Taking EUR would reject the right currency |
 | Prices, but not the exchange rate | None | It is imported. My portfolio says how to load the rate (CUR-05), and the preview warns |
 
+Read on 2026-12-25: the pages of yfinance on `history`, configuration, logging and caching, and its changelog. They name no
+exception except the one of the limit, and don't say what an unknown symbol, a timeout or an outage gives, nor that
+failed answers are kept. What was found with yfinance 1.7.0:
+
+| Request | Answer |
+|---|---|
+| `NOSUCHTICKER.MC`, `ZZZZQQ1`, `ZZZZQQ2`, `A B` | An empty table. Asking Yahoo directly for the first one: 404, `Not Found`, "No data found, symbol may be delisted" |
+| The same with `hide_exceptions` off | `HTTPError` 404 for the first two, then `YFTzMissingError`: it depends on what was asked before |
+| `TEF.MC` without a network | `ConnectionError` |
+| `TEF.MC` | 6,928 prices, and `EUR` |
+
+So `hide_exceptions` stays as it is, and after an empty table or an exception, which can be about a later request than the
+one that failed, the provider asks Yahoo directly: only its 404 `Not Found`, or an answer without prices, means that the
+symbol doesn't exist. yfinance keeps failed answers in memory, so they are discarded after each failure: otherwise Try
+again would get the same one. 429, 401, 403 and 5xx weren't caused, and are tested with stand-in answers (`DOCUMENTED` in
+`tests/test_yfinance_provider.py`).
+
 Following a ticker and the form get the new code too, instead of "Something went wrong". Only an import insists on the
 currency: following a ticker without one keeps working.
 
@@ -223,65 +240,83 @@ Try again goes on with the tickers that are left, not those already downloaded.
 
 ## Step 1: export to CSV
 
-- [ ] `ExportService`, its port, `csv_file.py` and the operation. It exports what is recorded, not the labels of TX-13 nor
+- [x] `ExportService`, its port, `csv_file.py` and the operation. It exports what is recorded, not the labels of TX-13 nor
       the splits.
-- [ ] `client.ts` downloads files. The Export buttons, with only CSV for now.
-- [ ] Tests: each type; recognized scrip leaves as `Buy`; no split rows; a ticker sold; pence; numbers of three decimals;
+- [x] `client.ts` downloads files. The Export buttons, with only CSV for now.
+- [x] Tests: each type; recognized scrip leaves as `Buy`; no split rows; a ticker sold; pence; numbers of three decimals;
       names with `;`, quotes and formulas; no name or email of the customer; nothing to export; no session.
 
 Check: the sample portfolio gives the file of the mockup, except for the fourth decimal of `1727,3250`.
 
 ## Step 2: read and check
 
-- [ ] `written_values.py`, `portfolio_file.py`, the CSV reader, `ImportService.check` and its operation.
-- [ ] The rules of a transaction, taken out of `CustomerService.record`, with its tests unchanged.
-- [ ] `OversoldError` keeps its ticker and date.
-- [ ] Tests of every rule in "Reading numbers and dates" and "Checking an import", and of every row of "With the file".
+- [x] `written_values.py`, `portfolio_file.py`, the CSV reader, `ImportService.check` and its operation.
+- [x] The rules of a transaction, taken out of `CustomerService.record`, with its tests unchanged.
+- [x] `OversoldError` keeps its ticker and date.
+- [x] Tests of every rule in "Reading numbers and dates" and "Checking an import", and of every row of "With the file".
       Among them: the CSV saved by a spreadsheet in Spanish and in English; three wrong rows; sales before their purchases;
       two equal purchases with one recorded; a new sale that leaves a recorded one without shares.
-- [ ] A test with random portfolios: exporting and reading gives the same transactions and choices.
+- [x] A test with random portfolios: exporting and reading gives the same transactions and choices.
 
 Check: nothing is written, whatever the file.
 
 ## Step 3: download and save
 
-- [ ] Read yfinance's documentation, complete the table and make the provider tell its errors apart. One real request for
+- [x] Read yfinance's documentation, complete the table and make the provider tell its errors apart. One real request for
       each case that can be caused, with the result here.
-- [ ] `add_import` in Postgres and in the fake, and the two operations.
-- [ ] Tests: a failure in the middle leaves nothing; a preview that is out of date; the same confirmation twice; a ticker
+- [x] `add_import` in Postgres and in the fake, and the two operations.
+- [x] Tests: a failure in the middle leaves nothing; a preview that is out of date; the same confirmation twice; a ticker
       that fails follows nothing.
-- [ ] Try `add_import` against a real Postgres, in a separate container that is deleted afterwards, never in the owner's
+- [x] Try `add_import` against a real Postgres, in a separate container that is deleted afterwards, never in the owner's
       database: a failure halfway, and two confirmations at once.
 
 Check: success criteria 3 and 4, through the API.
 
+Result of `add_import` in a real Postgres 17, in a container deleted afterwards: nothing is left after a failure in a
+transaction or in the choices; of 4 confirmations at once, one saved and three got `import_changed`; 5,000 rows take 0.3 s.
+
 ## Step 4: the import on the page
 
-- [ ] `importing.ts`, `ImportPanel.tsx`, and a client request that sends a file.
-- [ ] Client tests for each row of "Confirming, and in the meantime" and of "Downloading a ticker", pressing the button that
+- [x] `importing.ts`, `ImportPanel.tsx`, and a client request that sends a file.
+- [x] Client tests for each row of "Confirming, and in the meantime" and of "Downloading a ticker", pressing the button that
       each error offers and checking what is left on the page.
-- [ ] UI tests: export and import again; wrong rows; a ticker to download; a change by the form while the preview is
+- [x] UI tests: export and import again; wrong rows; a ticker to download; a change by the form while the preview is
       open; 390 px wide; only with the keyboard. Look at the screenshots.
 
 Check: a CSV goes out and comes back in the browser, with the same figures.
 
 ## Step 5: Excel
 
-- [ ] `excel_writer.py` and `excel_reader.py`, and the Excel button.
-- [ ] Tests: the round trip; text cells; formulas without a calculated value; error cells; reordered and missing columns and
+- [x] `excel_writer.py` and `excel_reader.py`, and the Excel button.
+- [x] Tests: the round trip; text cells; formulas without a calculated value; error cells; reordered and missing columns and
       sheets; the harmful files of "Before starting", with their time and memory limited.
-- [ ] Open the file in LibreOffice, save it and import it. Compare it with the mockup.
+- [x] Open the file in LibreOffice, save it and import it. Compare it with the mockup.
 
 Check: success criterion 2, for CSV and Excel.
 
+Result with LibreOffice, set to Spanish and to English, on 2026-12-25: the file opened and saved again gives the same
+import, and so does the mockup. Its sheets look like the mockup.
+
+Found while testing `python-calamine` 0.11.0, and solved in `excel_reader.py` before it opens the file:
+
+| Finding | Consequence |
+|---|---|
+| It gives a cell with an error, or a formula without its value, as an empty one | The sheet is also read apart, to tell them |
+| It accepts sheets of up to 100 million cells. A small file with one in the last row and 50 columns took 1.8 GB | At most a million cells up to the last one |
+| It copies a shared text into each cell. A file of 26 KB took 1.5 GB | The length of the texts, as many times as they are used, is at most 20 MB |
+| Without enough memory it ends the whole process, without an exception | The limits have to be checked before |
+
 ## Step 6: PDF
 
-- [ ] The two fonts, `treemap.py` with its shared cases, and `pdf_writer.py`, in the light colours of the mockup.
-- [ ] Tests, reading it with `pypdf` (only for development): the figures are those of the page; long names; letters that the
+- [x] The two fonts, `treemap.py` with its shared cases, and `pdf_writer.py`, in the light colours of the mockup.
+- [x] Tests, reading it with `pypdf` (only for development): the figures are those of the page; long names; letters that the
       font lacks; one holding; none left, after selling everything; 5,000 rows.
-- [ ] Look at every page as an image, beside the mockup.
+- [x] Look at every page as an image, beside the mockup.
 
 Check: the three formats have the same figures.
+
+Result on 2026-12-25: every page was looked at as an image, beside the mockup, and so were those of 45 holdings, of amounts
+of hundreds of thousands of millions, and of a portfolio bought today. 5,000 transactions take 1.1 s.
 
 ## Step 7: try it for real and finish
 
@@ -298,14 +333,14 @@ Check: the six success criteria.
 
 With the step that changes it:
 
-- [ ] Steps 1 to 6: `portfolio/export-and-import.md`, new, with **EXP** and **IMP** rules, and its line in `spec.md`.
-- [ ] Step 1: `transactions.md`, the actions; `architecture.md`, the services, ports and **ARC-01**; `known-gaps.md`,
+- [x] Steps 1 to 6: `portfolio/export-and-import.md`, new, with **EXP** and **IMP** rules, and its line in `spec.md`.
+- [x] Step 1: `transactions.md`, the actions; `architecture.md`, the services, ports and **ARC-01**; `known-gaps.md`,
       exporting is covered.
-- [ ] Step 2: **ARC-12**, `file_rejected`; the limits of an upload.
-- [ ] Step 3: **ARC-12**, `import_changed` and `market_data_unavailable`; **WAT-05** and **WAT-06**;
+- [x] Step 2: **ARC-12**, `file_rejected`; the limits of an upload.
+- [x] Step 3: **ARC-12**, `import_changed` and `market_data_unavailable`; **WAT-05** and **WAT-06**;
       `market-data-loading.md`.
-- [ ] Step 4: `transactions.md`, importing as another way of recording; `known-gaps.md`, importing is covered.
-- [ ] Step 7: `README.md`, `CLAUDE.md`, `TECH_STACK.md` with the three libraries, and the diagrams.
+- [x] Step 4: `transactions.md`, importing as another way of recording; `known-gaps.md`, importing is covered.
+- [x] Step 7: `README.md`, `CLAUDE.md`, `TECH_STACK.md` with the three libraries, and the diagrams.
 
 ## Decisions
 

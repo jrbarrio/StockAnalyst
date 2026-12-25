@@ -2,7 +2,7 @@
 
 A web app for private investors: follow stocks, record purchases and sales, and see what your portfolio is worth, what it has earned and which stocks look attractive for their dividends.
 
-- **My portfolio**: value in EUR, gains, growth rates, transactions, and dividends received and expected
+- **My portfolio**: value in EUR, gains, growth rates, transactions, and dividends received and expected. Export it to CSV, Excel or PDF, and import transactions from CSV or Excel
 - **My tickers**: chart, technical analysis, financials, dividends, analysts, holders and news for each stock
 - **Alerts**: your tickers ranked by a set of dividend value criteria
 - **Copilot**: ask in plain words; it looks things up and, if you confirm, records transactions, follows tickers and sets how dividends were received

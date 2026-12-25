@@ -4,7 +4,8 @@ from decimal import Decimal
 
 from stockanalyst.adapters.postgres import PostgresAdapter
 from stockanalyst.domain.customers import Customer, WatchlistEntry
-from stockanalyst.domain.portfolio import Transaction
+from stockanalyst.domain.errors import ImportChanged
+from stockanalyst.domain.portfolio import Recorded, Transaction
 
 SIGN_IN_SQL = """
     INSERT INTO customers (auth_provider, subject, email, name)
@@ -13,6 +14,14 @@ SIGN_IN_SQL = """
         email = EXCLUDED.email, name = EXCLUDED.name, last_login_at = now()
     RETURNING id, email, name, created_at, last_login_at
 """
+
+INSERT_FOLLOWED = 'INSERT INTO customer_watchlist (customer_id, ticker) VALUES (%s, %s) ON CONFLICT DO NOTHING'
+INSERT_TRANSACTION = """
+    INSERT INTO customer_transactions (customer_id, ticker, trade_date, side, shares, price, company_equity,
+                                       scrip_dividend)
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+"""
+SELECT_KINDS = 'SELECT ticker, ex_date, kind FROM customer_dividends WHERE customer_id = %s'
 
 
 class PostgresCustomerRepository(PostgresAdapter):
@@ -45,10 +54,7 @@ class PostgresCustomerRepository(PostgresAdapter):
 
     def add_to_watchlist(self, customer_id, symbol):
         with self._connect() as conn:
-            conn.execute(
-                'INSERT INTO customer_watchlist (customer_id, ticker) VALUES (%s, %s) ON CONFLICT DO NOTHING',
-                (customer_id, symbol),
-            )
+            conn.execute(INSERT_FOLLOWED, (customer_id, symbol))
 
     def remove_from_watchlist(self, customer_id, symbol):
         with self._connect() as conn:
@@ -66,24 +72,22 @@ class PostgresCustomerRepository(PostgresAdapter):
         return [Transaction(*r) for r in rows]
 
     def add_transaction(self, customer_id, transaction):
-        rows = self._query(
-            """
-            INSERT INTO customer_transactions (customer_id, ticker, trade_date, side, shares, price, company_equity,
-                                               scrip_dividend)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
-        """,
-            (
-                customer_id,
-                transaction.symbol,
-                transaction.trade_date,
-                transaction.side,
-                exact(transaction.shares),
-                exact(transaction.price),
-                transaction.company_equity,
-                transaction.scrip_dividend,
-            ),
-        )
-        return rows[0][0]
+        return self._query(f'{INSERT_TRANSACTION} RETURNING id', stored(customer_id, transaction))[0][0]
+
+    def add_import(self, customer_id, expected, symbols, transactions, kinds):
+        with self._connect() as conn, conn.cursor() as cur:  # one connection is one database transaction
+            cur.execute('SELECT id FROM customers WHERE id = %s FOR UPDATE', (customer_id,))
+            cur.execute('SELECT id FROM customer_transactions WHERE customer_id = %s', (customer_id,))
+            ids = frozenset(row[0] for row in cur.fetchall())
+            cur.execute(SELECT_KINDS, (customer_id,))
+            if Recorded(ids, kinds_in(cur.fetchall())) != expected:
+                raise ImportChanged
+            cur.executemany(INSERT_FOLLOWED, [(customer_id, symbol) for symbol in symbols])
+            cur.executemany(INSERT_TRANSACTION, [stored(customer_id, transaction) for transaction in transactions])
+            cur.executemany(
+                'INSERT INTO customer_dividends (customer_id, ticker, ex_date, kind) VALUES (%s, %s, %s, %s)',
+                [(customer_id, symbol, ex_date, kind) for (symbol, ex_date), kind in kinds.items()],
+            )
 
     def delete_transaction(self, customer_id, transaction_id):
         with self._connect() as conn:
@@ -92,10 +96,7 @@ class PostgresCustomerRepository(PostgresAdapter):
             )
 
     def dividend_kinds(self, customer_id):
-        rows = self._query(
-            'SELECT ticker, ex_date, kind FROM customer_dividends WHERE customer_id = %s', (customer_id,)
-        )
-        return {(ticker, ex_date): kind for ticker, ex_date, kind in rows}
+        return kinds_in(self._query(SELECT_KINDS, (customer_id,)))
 
     def set_dividend_kind(self, customer_id, symbol, ex_date, kind):
         with self._connect() as conn:
@@ -109,6 +110,24 @@ class PostgresCustomerRepository(PostgresAdapter):
 
     def watched_symbols(self):
         return [r[0] for r in self._query('SELECT DISTINCT ticker FROM customer_watchlist')]
+
+
+def stored(customer_id, transaction):
+    """The values of INSERT_TRANSACTION."""
+    return (
+        customer_id,
+        transaction.symbol,
+        transaction.trade_date,
+        transaction.side,
+        exact(transaction.shares),
+        exact(transaction.price),
+        transaction.company_equity,
+        transaction.scrip_dividend,
+    )
+
+
+def kinds_in(rows):
+    return {(ticker, ex_date): kind for ticker, ex_date, kind in rows}
 
 
 def exact(number):

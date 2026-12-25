@@ -1,14 +1,15 @@
 # Architecture
 
 A web app and a loader command, both over one Postgres database. Hexagonal: the core knows nothing about the web, Postgres,
-Yahoo Finance or OpenRouter.
+Yahoo Finance, OpenRouter or the formats of files.
 
 The web app is an HTTP API with a React client in the browser. One process serves both.
 
 ```
 React client ─► HTTP API ─┐                                  ┌─ Postgres repositories ── Postgres
                           ├─► application services ─► ports ─┼─ yfinance provider ────── Yahoo Finance
-              Loader CLI ─┘            │                     └─ OpenRouter adapter ───── OpenRouter
+              Loader CLI ─┘            │                     ├─ OpenRouter adapter ───── OpenRouter
+                                       │                     └─ files ────────────────── CSV, Excel, PDF
                                        ▼
                                     domain
 ```
@@ -17,12 +18,12 @@ React client ─► HTTP API ─┐                                  ┌─ Post
 |---|---|---|
 | Domain | `stockanalyst/domain/` | Models and calculations, no I/O |
 | Application | `stockanalyst/application/` | Use cases and the ports they need |
-| Adapters | `stockanalyst/adapters/` | HTTP API (`api/`), loader CLI, Postgres, yfinance, OpenRouter |
+| Adapters | `stockanalyst/adapters/` | HTTP API (`api/`), loader CLI, Postgres, yfinance, OpenRouter, files (`files/`) |
 | Composition | `stockanalyst/bootstrap.py` | The only place that chooses the adapters |
 | Client | `frontend/` | The React client of the API, in TypeScript. No calculations: only formats and draws |
 
 - **ARC-01** Domain and application must not import adapters, `bootstrap`, FastAPI, Starlette, uvicorn, httpx2,
-  psycopg or yfinance. pandas, NumPy and TA-Lib are allowed. The API must not import other adapters or `bootstrap`.
+  psycopg, yfinance, python-calamine, XlsxWriter or fpdf2. pandas, NumPy and TA-Lib are allowed. The API must not import other adapters or `bootstrap`.
   `tests/test_architecture.py` enforces both.
 - **ARC-02** The API talks only to the services, and the React client only to the API.
 
@@ -33,6 +34,8 @@ React client ─► HTTP API ─┐                                  ┌─ Post
 | `TickerService` | Reads stored market data; never downloads |
 | `CustomerService` | Sign-in, followed tickers, transactions, dividend choices, alerts |
 | `PortfolioService` | Valuation, dividends earned, projection |
+| `ExportService` | The portfolio as a file |
+| `ImportService` | What a file would add to the portfolio, and adding it |
 | `TickerLoader` | The only one that uses the market data provider |
 | `CopilotService` | The next step of a conversation with the Copilot; the only one that uses the language model |
 
@@ -44,6 +47,8 @@ React client ─► HTTP API ─┐                                  ┌─ Post
 | `TickerRepository` | `PostgresTickerRepository` |
 | `CustomerRepository` | `PostgresCustomerRepository` |
 | `ChatModel` | `OpenRouter` |
+| `PortfolioFileWriter` | `CsvWriter`, `ExcelWriter`, `PdfWriter` |
+| `PortfolioFileReader` | `FileReader` |
 
 ## Behaviour across features
 
@@ -79,12 +84,13 @@ React client ─► HTTP API ─┐                                  ┌─ Post
   describes itself in `/api/openapi.json`, for those signed in; the client's types are generated from that description,
   and the tests fail if they are out of date.
 - **ARC-12** An error is a status, a `code` and a `message` for the customer: `not_signed_in` (401), `forbidden_origin`
-  (403), `not_found` and `ticker_not_found` (404), `oversold`, `transactions_changed`, `customer_changed` and
-  `exchange_rate_not_loaded` (409), `invalid_input` and `copilot_rejected` (422),
-  `copilot_limit` (429), `copilot_unavailable` (502), `copilot_not_configured`, `copilot_spent` and `storage_unavailable` (503), and
-  `internal` (500), whose details are only in the log.
+  (403), `not_found` and `ticker_not_found` (404), `oversold`, `transactions_changed`, `import_changed`,
+  `customer_changed` and `exchange_rate_not_loaded` (409), `invalid_input`, `file_rejected` and `copilot_rejected`
+  (422), `copilot_limit` (429), `copilot_unavailable` and `market_data_unavailable` (502), `copilot_not_configured`,
+  `copilot_spent` and `storage_unavailable` (503), and `internal` (500), whose details are only in the log.
 - **ARC-13** The API answers only at its own address (`APP_URL`), and accepts changes only from its own pages, as the
   browser says in `Origin`. Otherwise other sites, or other apps on this machine, could make changes for whoever is signed
   in. Its pages run no scripts from elsewhere and can't be shown inside other sites.
 - **ARC-14** Browsers don't store the API's answers. They keep the client's files, except the page itself, whose names
   change with each version.
+- **ARC-15** A file is sent as the body of the request, as it is. Reading stops at 5 MB, and the file isn't stored.

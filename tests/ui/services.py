@@ -7,7 +7,7 @@ from stockanalyst.application.customers import CustomerService
 from stockanalyst.application.loader import TickerLoader
 from stockanalyst.application.portfolio import PortfolioService
 from stockanalyst.application.service import TickerService
-from stockanalyst.bootstrap import Services
+from stockanalyst.bootstrap import Services, export_service, import_service
 from tests.fakes import FakeCustomerRepository, FakeProvider, FakeRepository
 from tests.ui.conversations import ScriptedModel
 from tests.ui.market import customer_data, downloadable_tickers, stored_tickers
@@ -37,4 +37,6 @@ def in_memory_services():
     customers = CustomerService(ScenarioCustomerRepository(), tickers, loader)
     # Like the real entry point without a key.
     copilot = CopilotService(None if os.getenv('COPILOT_WITHOUT_KEY') else ScriptedModel())
-    return Services(tickers, customers, PortfolioService(customers, tickers), loader, copilot)
+    portfolio = PortfolioService(customers, tickers)
+    files = export_service(customers, portfolio), import_service(customers, portfolio, loader)
+    return Services(tickers, customers, portfolio, loader, copilot, *files)

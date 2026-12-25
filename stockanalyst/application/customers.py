@@ -135,21 +135,9 @@ class CustomerService:
         The ticker is added to the customer's tickers if needed. Raises InvalidInput, OversoldError for a sale of
         more shares than held at that date, TickerNotFound for an unknown symbol.
         """
-        if side not in (portfolio.BUY, portfolio.SELL):
-            raise InvalidInput(f'unknown transaction type {side!r}')
-        if company_equity and side != portfolio.BUY:
-            raise InvalidInput('only purchases can be company equity')
-        if scrip_dividend and (side != portfolio.BUY or company_equity):
-            raise InvalidInput('a scrip dividend is shares received, not a sale or a company equity purchase')
-        shares = float(shares or 0)
-        if not shares > 0:
-            raise InvalidInput('enter how many shares (more than 0)')
-        if trade_date > self.tickers.clock().date():
-            raise InvalidInput("the date can't be in the future")
-        if trade_date < portfolio.EARLIEST_TRADE_DATE:
-            raise InvalidInput(f"the date can't be before {portfolio.EARLIEST_TRADE_DATE:%d %b %Y}")
-        if price is not None and not float(price) >= 0:
-            raise InvalidInput("the price can't be negative")
+        shares, price = float(shares or 0), None if price is None else float(price)
+        today = self.tickers.clock().date()
+        portfolio.check_transaction(side, shares, trade_date, price, today, company_equity, scrip_dividend)
         symbol = self.watch(customer, symbol)
         if price is None:
             price = self.tickers.close_on(symbol, trade_date)
@@ -160,7 +148,7 @@ class CustomerService:
             trade_date,
             side,
             shares,
-            float(price),
+            price,
             company_equity=bool(company_equity),
             scrip_dividend=bool(scrip_dividend),
         )

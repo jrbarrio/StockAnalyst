@@ -10,7 +10,9 @@ from stockanalyst.application.service import TickerService
 from stockanalyst.domain import portfolio as accounting
 from stockanalyst.domain.customers import Customer
 from stockanalyst.domain.errors import ExchangeRateNotLoaded
+from stockanalyst.domain.models import CompanyInfo
 from stockanalyst.domain.portfolio import MINOR_UNITS, Holding, PortfolioHistory
+from stockanalyst.domain.portfolio_file import Stock
 from stockanalyst.domain.prices import slice_period
 
 log = logging.getLogger(__name__)
@@ -47,12 +49,16 @@ class PortfolioService:
 
     # --- Use cases -------------------------------------------------------------
 
-    def _currencies(self, symbols):
-        currencies = {}
+    def stocks(self, symbols) -> dict[str, Stock]:
+        """{symbol: Stock} of stored tickers. One without a known currency counts as quoted in the base one."""
+        stocks = {}
         for symbol in symbols:
-            info = self.tickers.company_info(symbol)
-            currencies[symbol] = (info.identity.currency if info else None) or self.base_currency
-        return currencies
+            info = self.tickers.company_info(symbol) or CompanyInfo()
+            stocks[symbol] = Stock(symbol, info.display_name(symbol), info.identity.currency or self.base_currency)
+        return stocks
+
+    def _currencies(self, symbols):
+        return {symbol: stock.currency for symbol, stock in self.stocks(symbols).items()}
 
     def fx_symbols(self, symbols):
         """Exchange-rate symbols the loader must store to value `symbols` (stored tickers) in the base currency."""

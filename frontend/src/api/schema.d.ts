@@ -82,6 +82,83 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/export/{extension}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Export */
+    get: operations['export'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/imports/check': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check Import
+     * @description Records nothing.
+     */
+    post: operations['check_import'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/imports/tickers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Download Ticker
+     * @description Downloads a ticker that a file needs, unless it is stored. The customer doesn't follow it yet.
+     */
+    post: operations['download_ticker'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/imports': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Import File
+     * @description Records the file, if it still does what the customer agreed to: `agreed` comes from the check.
+     */
+    post: operations['import_file'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/dividends': {
     parameters: {
       query?: never;
@@ -624,6 +701,9 @@ export interface components {
         | 'transactions_changed'
         | 'exchange_rate_not_loaded'
         | 'invalid_input'
+        | 'file_rejected'
+        | 'import_changed'
+        | 'market_data_unavailable'
         | 'copilot_not_configured'
         | 'copilot_limit'
         | 'copilot_spent'
@@ -649,6 +729,59 @@ export interface components {
       per_share: number;
       /** Amount */
       amount: number;
+    };
+    /** FileDividend */
+    FileDividend: {
+      /** Row */
+      row: number;
+      /** Symbol */
+      symbol: string;
+      /**
+       * Ex Date
+       * Format: date
+       */
+      ex_date: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: 'cash' | 'scrip';
+      /** Has Dividend */
+      has_dividend: boolean;
+    };
+    /** FileProblem */
+    FileProblem: {
+      /** Sheet */
+      sheet: string | null;
+      /** Row */
+      row: number | null;
+      /** Message */
+      message: string;
+    };
+    /** FileTransaction */
+    FileTransaction: {
+      /** Row */
+      row: number;
+      /** Symbol */
+      symbol: string;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type: 'buy' | 'company_equity' | 'scrip' | 'sell';
+      /**
+       * Date
+       * Format: date
+       */
+      date: string;
+      /** Shares */
+      shares: number;
+      /** Price */
+      price: number;
+      /** Currency */
+      currency: string;
+      /** At Close */
+      at_close: boolean;
     };
     /** FinancialStatement */
     FinancialStatement: {
@@ -984,6 +1117,36 @@ export interface components {
       /** Period Return */
       period_return: number | null;
     };
+    /** ImportPreview */
+    ImportPreview: {
+      /** Agreed */
+      agreed: string | null;
+      /** Problems */
+      problems: components['schemas']['FileProblem'][];
+      /** Missing */
+      missing: components['schemas']['MissingTicker'][];
+      /** Added */
+      added: components['schemas']['FileTransaction'][];
+      /** Skipped */
+      skipped: components['schemas']['FileTransaction'][];
+      /** Dividends Added */
+      dividends_added: components['schemas']['FileDividend'][];
+      /** Dividends Skipped */
+      dividends_skipped: components['schemas']['FileDividend'][];
+      /** Dividends Kept */
+      dividends_kept: components['schemas']['FileDividend'][];
+      /** Unused Columns */
+      unused_columns: string[];
+      /** Missing Rates */
+      missing_rates: string[];
+    };
+    /** Imported */
+    Imported: {
+      /** Transactions */
+      transactions: number;
+      /** Dividends */
+      dividends: number;
+    };
     /** Indicators */
     Indicators: {
       /** Dates */
@@ -1086,6 +1249,13 @@ export interface components {
       name: string;
       /** Value */
       value: number | null;
+    };
+    /** MissingTicker */
+    MissingTicker: {
+      /** Symbol */
+      symbol: string;
+      /** Rows */
+      rows: number[];
     };
     /** MovingAverage */
     MovingAverage: {
@@ -1906,6 +2076,148 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Default Response */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  export: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-customer'?: number | null;
+      };
+      path: {
+        extension: 'csv' | 'xlsx' | 'pdf';
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'text/csv': unknown;
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': unknown;
+          'application/pdf': unknown;
+        };
+      };
+      /** @description Default Response */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  check_import: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-customer'?: number | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/octet-stream': string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ImportPreview'];
+        };
+      };
+      /** @description Default Response */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  download_ticker: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-customer'?: number | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['NewTicker'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AddedTicker'];
+        };
+      };
+      /** @description Default Response */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  import_file: {
+    parameters: {
+      query: {
+        agreed: string;
+      };
+      header?: {
+        'x-customer'?: number | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/octet-stream': string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Imported'];
+        };
       };
       /** @description Default Response */
       default: {

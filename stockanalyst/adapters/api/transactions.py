@@ -32,7 +32,7 @@ def listed(transaction, scrip):
     )
 
 
-def type_of(transaction, scrip=()):
+def type_of(transaction, scrip=()) -> schemas.RecordedType:
     if transaction.scrip_dividend or transaction.id in scrip:
         return 'scrip'
     if transaction.company_equity:

@@ -4,10 +4,14 @@ import logging
 import math
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from urllib.parse import quote
 
 import pandas as pd
 import yfinance as yf
+from yfinance.data import YfData
+from yfinance.exceptions import YFRateLimitError
 
+from stockanalyst.domain.errors import MarketDataUnavailable
 from stockanalyst.domain.models import (
     PRICE_COLUMNS,
     AnalystConsensus,
@@ -32,6 +36,8 @@ from stockanalyst.domain.models import (
 log = logging.getLogger(__name__)
 
 HISTORY_YEARS = 100
+REFUSALS = (401, 403)
+CHART_URL = 'https://query2.finance.yahoo.com/v8/finance/chart/'
 
 # yfinance history() column -> domain price column.
 PRICE_RENAMES = dict(
@@ -139,7 +145,15 @@ def clean(value):
 class YFinanceProvider:
     def fetch(self, symbol):
         t = yf.Ticker(symbol)
-        prices = self._prices(t)
+        try:
+            prices = self._prices(t)
+        except Exception as e:
+            forget_answers()
+            if isinstance(e, MarketDataUnavailable):
+                raise
+            if not isinstance(e, YFRateLimitError):  # no network, a timeout, or an answer that makes no sense
+                log.warning('%s: Yahoo gave no useful answer', symbol, exc_info=True)
+            raise MarketDataUnavailable(symbol, 'limit' if isinstance(e, YFRateLimitError) else 'no_answer') from e
         if prices.empty:
             return TickerSnapshot(symbol, prices)
 
@@ -168,8 +182,15 @@ class YFinanceProvider:
     @staticmethod
     def _prices(t):
         end = datetime.now()
-        data = t.history(start=end - timedelta(days=365 * HISTORY_YEARS), end=end, auto_adjust=False)
+        try:
+            data = t.history(start=end - timedelta(days=365 * HISTORY_YEARS), end=end, auto_adjust=False)
+        except YFRateLimitError:
+            raise
+        except Exception:  # often about something that yfinance asked for later, which hides the first failure
+            log.warning('%s: yfinance failed', t.ticker, exc_info=True)
+            data = pd.DataFrame()
         if data.empty:
+            check_unknown(t.ticker)
             return pd.DataFrame(columns=PRICE_COLUMNS, index=pd.DatetimeIndex([]))
         data = data[data['Close'].notna()].rename(columns=PRICE_RENAMES)[PRICE_COLUMNS]
         # Exchange-local midnight -> naive trade date.
@@ -185,6 +206,28 @@ class YFinanceProvider:
             log.info('%s: %s not available (%s)', t.ticker, attr, type(e).__name__)
             log.debug('%s: reading %s failed', t.ticker, attr, exc_info=True)
             return None
+
+
+def forget_answers():
+    """yfinance 1.7 keeps the answers to some requests, also the failed ones: trying again would get the same one."""
+    YfData().cache_get.cache_clear()
+
+
+def check_unknown(symbol):
+    """yfinance gives nothing for an unknown symbol, and for almost any failure too. So Yahoo is asked directly,
+    and unless it says that there is no such symbol, or that it has no prices, this raises MarketDataUnavailable."""
+    response = YfData().get(
+        f'{CHART_URL}{quote(symbol, safe="")}', params={'range': 'max', 'interval': '3mo'}, timeout=10
+    )
+    if response.status_code in REFUSALS:
+        log.error('%s: Yahoo refuses the requests (%s). If it goes on, update yfinance', symbol, response.status_code)
+        raise MarketDataUnavailable(symbol, 'refused')
+    chart = response.json()['chart']
+    if response.status_code == 404 and chart['error']['code'] == 'Not Found':
+        return
+    if response.status_code != 200 or chart['error'] or chart['result'][0].get('timestamp'):
+        log.warning('%s: Yahoo answered %s, %s', symbol, response.status_code, chart['error'])
+        raise MarketDataUnavailable(symbol, 'no_answer')
 
 
 # ---------------------------------------------------------------------------

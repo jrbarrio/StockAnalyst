@@ -4,6 +4,7 @@ import {cleanup} from '@testing-library/react';
 import {afterEach, beforeEach, vi} from 'vitest';
 import {setOutage} from '../api/outage';
 import {queryClient} from '../api/queries';
+import {importing} from '../pages/portfolio/importing';
 
 vi.mock('plotly.js-finance-dist-min', () => ({default: {react: vi.fn(), purge: vi.fn()}}));
 
@@ -29,6 +30,7 @@ globalThis.ResizeObserver ??= class {
 beforeEach(() => {
   queryClient.clear();
   setOutage(null);
+  importing.close();
 });
 
 afterEach(() => {

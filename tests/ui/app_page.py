@@ -1,6 +1,7 @@
 """What a customer sees and does in the app: the only part of the UI tests that knows its HTML."""
 
 import re
+from pathlib import Path
 
 from playwright.sync_api import expect
 
@@ -181,6 +182,37 @@ class AppPage:
         """The help texts of the splits in the transaction history."""
         cells = self.panel.get_by_role('cell').filter(has_text=re.compile(r'^Split$'))
         return [self._help(cell) for cell in cells.all()]
+
+    # --- Files --------------------------------------------------------------------
+
+    @property
+    def export_buttons(self):
+        return self.panel.get_by_role('group', name='Export').get_by_role('button')
+
+    def export(self, format_):
+        """The path of the file downloaded, which keeps its name."""
+        with self.page.expect_download() as downloading:
+            self.export_buttons.filter(has_text=format_).click()
+        download = downloading.value
+        path = Path(download.path()).with_name(download.suggested_filename)
+        download.save_as(path)
+        return path
+
+    @property
+    def import_panel(self):
+        return self.panel.get_by_role('region', name='Import transactions')
+
+    def choose_file(self, content, name='mine.csv'):
+        """Open the import, unless it is open, and choose a file with this content."""
+        if not self.import_panel.is_visible():
+            self.panel.get_by_role('button', name='Import', exact=True).click()
+        chooser = self.import_panel.locator('input[type=file]')
+        chooser.set_input_files({'name': name, 'mimeType': 'text/csv', 'buffer': content})
+
+    def confirm_import(self):
+        self.import_panel.get_by_role('button', name=re.compile('^Add ')).click()
+        expect(self.import_panel).to_contain_text('Added ')
+        self.settle()
 
     # --- Copilot ------------------------------------------------------------------
 

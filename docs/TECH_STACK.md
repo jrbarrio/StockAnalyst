@@ -22,6 +22,9 @@ Versions are the ones locked in `uv.lock` and `frontend/package-lock.json` when 
 | NumPy | 2.5.3 | Numeric work in the technical analysis |
 | TA-Lib | 0.8.0 | Technical indicators |
 | yfinance | 1.7.0 | Downloading data from Yahoo Finance |
+| python-calamine | 0.11.0 | Reading Excel files |
+| XlsxWriter | 3.3.7 | Writing Excel files |
+| fpdf2 | 2.9.0 | Writing PDF files |
 | psycopg | 3.3.6 | PostgreSQL driver, with the prebuilt `binary` package and the `pool` package (psycopg_pool 3.3.4) for the connection pool |
 
 ## Data
@@ -57,6 +60,7 @@ PostgreSQL runs them when it creates the database, and `make db-schema` applies 
 | pytest-playwright | 0.10.0 | UI tests in headless Chromium, run with `make test-ui` |
 | pytest-xdist | 3.9.0 | Runs the UI tests in parallel |
 | pytest-cov | 7.1.0 | Coverage of the unit tests |
+| pypdf | 7.4.2 | Reads the PDF files in the tests |
 | Ruff | 0.17.8 | Formatting and lint of the Python code |
 | ty | 1.5.0 | Types of the Python code |
 | Prettier | 3.10.3 | Formatting of the client |
@@ -77,12 +81,13 @@ The `stockanalyst` package is hexagonal (ports and adapters):
 
 - `domain/`: models and pure logic, using only pandas, NumPy and TA-Lib
 - `application/`: use cases, and the ports they need as `typing.Protocol` interfaces
-- `adapters/`: the HTTP API, the loader CLI, PostgreSQL, yfinance and OpenRouter
+- `adapters/`: the HTTP API, the loader CLI, PostgreSQL, yfinance, OpenRouter, and the CSV, Excel and PDF files
 - `bootstrap.py`: connects the adapters to the use cases
 
 `frontend/` is the React client: `src/api/` asks the API, with types generated from its description, `src/pages/` and
 `src/components/` have the pages and their parts, `src/charts/` the charts, and `src/format.ts` writes the figures as
-Python does. The font, Red Hat Text, is there too, with its licence.
+Python does. The font, Red Hat Text, is there too, with its licence. `adapters/files/fonts/` has the same one in the two weights that
+the PDF uses, as TTF.
 
 `tests/test_architecture.py` fails if the domain or application code imports an adapter or an I/O library, or if the API
 imports another adapter or `bootstrap.py`.

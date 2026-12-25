@@ -6,6 +6,9 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
+from stockanalyst.domain.customers import LONGEST_SYMBOL, SYMBOL_CHARACTERS
+from stockanalyst.domain.portfolio import LARGEST_QUANTITY, rounded_as_stored
+
 
 class Model(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -22,6 +25,9 @@ class Error(Model):
         'transactions_changed',
         'exchange_rate_not_loaded',
         'invalid_input',
+        'file_rejected',
+        'import_changed',
+        'market_data_unavailable',
         'copilot_not_configured',
         'copilot_limit',
         'copilot_spent',
@@ -98,7 +104,9 @@ class Alerts(Model):
 # Followed tickers
 # ---------------------------------------------------------------------------
 
-Symbol = Annotated[str, StringConstraints(strip_whitespace=True, max_length=30, pattern=r'^[!-~]*$')]
+Symbol = Annotated[
+    str, StringConstraints(strip_whitespace=True, max_length=LONGEST_SYMBOL, pattern=f'^{SYMBOL_CHARACTERS}$')
+]
 
 
 class FollowedTicker(Model):
@@ -464,13 +472,14 @@ class Portfolio(Model):
 # ---------------------------------------------------------------------------
 
 
-def rounded_as_stored(value: float):
-    return round(value, 8)
-
-
-Quantity = Annotated[float, Field(allow_inf_nan=False, ge=-1e12, le=1e12), AfterValidator(rounded_as_stored)]
+Quantity = Annotated[
+    float,
+    Field(allow_inf_nan=False, ge=-LARGEST_QUANTITY, le=LARGEST_QUANTITY),
+    AfterValidator(rounded_as_stored),
+]
 TransactionId = Annotated[int, Field(ge=1, le=2**63 - 1)]  # those of a BIGINT
 RecordedType = Literal['buy', 'company_equity', 'scrip', 'sell']
+DividendKind = Literal['cash', 'scrip']
 
 
 class NewTransaction(Model):
@@ -501,10 +510,61 @@ class Transaction(Model):
 
 
 # ---------------------------------------------------------------------------
-# Dividends of the portfolio
+# Importing a file
 # ---------------------------------------------------------------------------
 
-DividendKind = Literal['cash', 'scrip']
+
+class FileProblem(Model):
+    sheet: str | None  # None: the file has no sheets
+    row: int | None  # None: it isn't of one row
+    message: str
+
+
+class MissingTicker(Model):
+    symbol: str
+    rows: list[int]
+
+
+class FileTransaction(Model):
+    row: int
+    symbol: str
+    type: RecordedType
+    date: date
+    shares: float
+    price: float  # in the ticker's currency
+    currency: str
+    at_close: bool  # the file has no price, and this is the close of that day
+
+
+class FileDividend(Model):
+    row: int
+    symbol: str
+    ex_date: date
+    kind: DividendKind
+    has_dividend: bool  # without one on its date, it changes nothing
+
+
+class ImportPreview(Model):
+    agreed: str | None  # to import the file; None: it can't be, or it has nothing new
+    problems: list[FileProblem]
+    missing: list[MissingTicker]  # their data has to be downloaded before the file can be checked whole
+    added: list[FileTransaction]
+    skipped: list[FileTransaction]  # already recorded
+    dividends_added: list[FileDividend]
+    dividends_skipped: list[FileDividend]
+    dividends_kept: list[FileDividend]  # recorded in the other way, which is what stays
+    unused_columns: list[str]
+    missing_rates: list[str]  # exchange rates without which the portfolio couldn't be valued
+
+
+class Imported(Model):
+    transactions: int
+    dividends: int
+
+
+# ---------------------------------------------------------------------------
+# Dividends of the portfolio
+# ---------------------------------------------------------------------------
 
 
 class DividendFigures(Model):

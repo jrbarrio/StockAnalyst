@@ -29,7 +29,7 @@ Where the implementation is limited, or differs from what the app says. Found by
 ## Not covered
 
 - Fees, withholding tax and cash paid for split fractions
-- Editing transactions, and importing or exporting them
+- Editing transactions
 - Deleting an account from the app
 - Scheduled refresh and alert notifications
 - A base currency per customer

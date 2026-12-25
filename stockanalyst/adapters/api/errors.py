@@ -16,7 +16,10 @@ from stockanalyst.domain.errors import (
     CopilotRejected,
     CopilotUnavailable,
     ExchangeRateNotLoaded,
+    FileRejected,
+    ImportChanged,
     InvalidInput,
+    MarketDataUnavailable,
     StorageUnavailable,
     TickerNotFound,
     TickerNotLoaded,
@@ -81,6 +84,27 @@ async def transactions_changed(request, error):
     return error_response(409, 'transactions_changed', f'Nothing was deleted: {error}. Check them and try again.')
 
 
+UNAVAILABLE = {
+    'limit': 'Yahoo Finance accepts no more requests for now, so {symbol} could not be downloaded. Wait some minutes and '
+    'try again.',
+    'refused': 'Yahoo Finance refused to give the data of {symbol}. Try again; if it goes on, the app has to be updated: '
+    'the details are in its log.',
+    'no_answer': 'Yahoo Finance gave no useful answer about {symbol}. Try again in a moment.',
+    'incomplete': 'Yahoo Finance did not say in which currency {symbol} is quoted, so nothing was stored. Try again in a '
+    'moment.',
+}
+
+
+async def market_data_unavailable(request, error):
+    return error_response(502, 'market_data_unavailable', UNAVAILABLE[error.reason].format(symbol=error.symbol))
+
+
+async def import_changed(request, error):
+    return error_response(
+        409, 'import_changed', 'Your portfolio has changed since the file was checked, so nothing was imported.'
+    )
+
+
 async def exchange_rate_not_loaded(request, error):
     return error_response(
         409,
@@ -88,6 +112,10 @@ async def exchange_rate_not_loaded(request, error):
         f"Your portfolio can't be valued because the exchange rate {error.symbol} is missing. "
         f'Load it with `make load TICKERS="{error.symbol}"` and reload the page.',
     )
+
+
+async def file_rejected(request, error):
+    return error_response(422, 'file_rejected', str(error))
 
 
 async def invalid_input(request, error):
@@ -171,7 +199,10 @@ HANDLERS: dict[int | type[Exception], Callable[[Request, Any], Coroutine[Any, An
     OversoldError: oversold,
     CannotDelete: cannot_delete,
     TransactionsChanged: transactions_changed,
+    MarketDataUnavailable: market_data_unavailable,
+    ImportChanged: import_changed,
     ExchangeRateNotLoaded: exchange_rate_not_loaded,
+    FileRejected: file_rejected,
     InvalidInput: invalid_input,
     RequestValidationError: invalid_request,
     StorageUnavailable: storage_unavailable,

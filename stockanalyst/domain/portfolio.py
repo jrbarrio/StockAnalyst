@@ -20,6 +20,7 @@ from datetime import date
 import pandas as pd
 
 from stockanalyst.domain.dates import calendar_years, timestamp
+from stockanalyst.domain.errors import InvalidInput
 from stockanalyst.domain.prices import WEEKLY_PERIODS
 
 BUY, SELL = 'buy', 'sell'
@@ -43,6 +44,32 @@ def fx_symbol(currency, base_currency):
 
 # Transactions can be recorded from this date on.
 EARLIEST_TRADE_DATE = date(2000, 1, 1)
+LARGEST_QUANTITY = 1e12  # shares, or a price
+
+
+def rounded_as_stored(quantity: float) -> float:
+    return round(quantity, 8)
+
+
+def check_transaction(side, shares, trade_date, price, today, company_equity=False, scrip_dividend=False):
+    """The rules that a purchase or sale has to follow, whatever its ticker is; `price` is None if it isn't known yet.
+    Raises InvalidInput."""
+    if side not in (BUY, SELL):
+        raise InvalidInput(f'unknown transaction type {side!r}')
+    if company_equity and side != BUY:
+        raise InvalidInput('only purchases can be company equity')
+    if scrip_dividend and (side != BUY or company_equity):
+        raise InvalidInput('a scrip dividend is shares received, not a sale or a company equity purchase')
+    if not shares > 0:
+        raise InvalidInput('enter how many shares (more than 0)')
+    if trade_date > today:
+        raise InvalidInput("the date can't be in the future")
+    if trade_date < EARLIEST_TRADE_DATE:
+        raise InvalidInput(f"the date can't be before {EARLIEST_TRADE_DATE:%d %b %Y}")
+    if price is not None and not price >= 0:
+        raise InvalidInput("the price can't be negative")
+    if max(shares, price or 0) > LARGEST_QUANTITY:
+        raise InvalidInput(f"shares and prices can't be more than {LARGEST_QUANTITY:,.0f}")
 
 
 @dataclass(frozen=True)
@@ -71,6 +98,14 @@ class Transaction:
         return self.shares * self.price
 
 
+@dataclass(frozen=True)
+class Recorded:
+    """What a customer has recorded at some moment, to notice if it changes."""
+
+    transaction_ids: frozenset
+    kinds: dict  # {(symbol, ex_date): kind}
+
+
 def chronological(transactions):
     """Oldest first; on the same day splits come first (they apply to the shares held the day before), then
     purchases, then sales."""
@@ -90,7 +125,12 @@ class Position:
 
 
 class OversoldError(ValueError):
-    pass
+    """A sale of more shares than held on its date."""
+
+    def __init__(self, symbol, trade_date, sold, held):
+        super().__init__(f'selling {sold:g} {symbol} on {trade_date} but only {held:g} held')
+        self.symbol = symbol
+        self.trade_date = trade_date
 
 
 def position(symbol, transactions):
@@ -107,7 +147,7 @@ def position(symbol, transactions):
                     shares, cost = 0.0, 0.0
                 continue
             if t.shares > shares + 1e-9:
-                raise OversoldError(f'selling {t.shares:g} {symbol} on {t.trade_date} but only {shares:g} held')
+                raise OversoldError(symbol, t.trade_date, t.shares, shares)
             avg = cost / shares
             realized += t.shares * (t.price - avg)
             cost -= t.shares * avg
@@ -722,6 +762,11 @@ class PortfolioHistory:
             .fillna(0.0)
             .reindex(self.values.index)
         )
+
+    def month_ends(self):
+        """(date, value, net invested) of the last day of each month, which in the latest one is the valuation date."""
+        both = pd.DataFrame({'value': self.total, 'invested': self.invested_over_time})
+        return list(both.groupby(pd.DatetimeIndex(both.index).to_period('M')).tail(1).itertuples(name=None))
 
     @property
     def waiting_for(self):

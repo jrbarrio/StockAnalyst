@@ -22,18 +22,31 @@ export class Failure {
   ) {}
 }
 
+/** An answer with a file to download. */
+export class Attachment {
+  constructor(
+    readonly name: string,
+    readonly content: string,
+  ) {}
+}
+
 type Answers = Record<string, unknown>;
 
-/** Answers each request with the value for its method and address, without the parameters. Returns the requests made. */
+/** Answers each request with the value for its method and address, without the parameters, or with what it returns if it is
+ * a function. Returns the requests made. */
 export function serve(changes: Answers = {}) {
   const requests: Request[] = [];
   const all: Answers = {...answers, ...changes};
-  vi.stubGlobal('fetch', async (address: string, {method, body}: {method: string; body?: string}) => {
-    requests.push({method, address, body: body === undefined ? undefined : JSON.parse(body)});
+  vi.stubGlobal('fetch', async (address: string, {method, body}: {method: string; body?: string | Blob}) => {
+    requests.push({method, address, body: typeof body === 'string' ? JSON.parse(body) : body});
     const key = `${method} ${decodeURIComponent(address.split('?')[0]!)}`;
     if (!(key in all)) return Response.json({code: 'not_found', message: `Unexpected request: ${key}`}, {status: 404});
-    const answer = all[key];
+    const value = all[key];
+    const answer = await (typeof value === 'function' ? value(requests.at(-1)) : value);
+    if (answer instanceof Response) return answer;
     if (answer === undefined) return new Response(null, {status: 204});
+    if (answer instanceof Attachment)
+      return new Response(answer.content, {headers: {'Content-Disposition': `attachment; filename="${answer.name}"`}});
     if (answer instanceof Failure) return Response.json(answer.content, {status: answer.status});
     return Response.json(answer);
   });

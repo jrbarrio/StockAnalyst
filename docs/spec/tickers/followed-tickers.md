@@ -18,7 +18,8 @@ A customer follows tickers. Each one is in exactly one of two lists, depending o
 - **WAT-04** Symbols are trimmed and converted to upper case. An empty symbol is ignored.
 - **WAT-05** If the ticker isn't stored yet, it is downloaded together with the exchange rate it needs. This is the only
   time the app itself downloads data (see [Market data loading](../system/market-data-loading.md)).
-- **WAT-06** If Yahoo has no prices for the symbol, an error is shown and nothing is added.
+- **WAT-06** If Yahoo has no prices for the symbol, an error is shown and nothing is added. If Yahoo can't be asked, the
+  error says so instead, and what to do (LOAD-12).
 - **WAT-07** Adding a ticker that is already followed changes nothing.
 - **WAT-08** After adding a ticker to Observation, the page shows it.
 

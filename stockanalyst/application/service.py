@@ -2,14 +2,12 @@
 
 from datetime import UTC, datetime
 
-import pandas as pd
-
 from stockanalyst.application.ports import TickerRepository
 from stockanalyst.domain import prices as price_calc
 from stockanalyst.domain import screening, technical
 from stockanalyst.domain.dividends import next_dividend
 from stockanalyst.domain.models import Frequency, Statement
-from stockanalyst.domain.portfolio import unadjust
+from stockanalyst.domain.portfolio import close_on, unadjust
 
 
 class TickerService:
@@ -46,11 +44,11 @@ class TickerService:
     def close_on(self, symbol, day):
         """Closing price actually quoted on `day` (not adjusted for later splits), or the last one before it;
         None if there is no price by then."""
-        closes = self.daily_closes(symbol)
-        closes = closes[closes.index <= pd.Timestamp(day)]
-        if closes.empty:
-            return None
-        return float(unadjust(closes.iloc[-1:], self.splits(symbol)).iloc[0])
+        return close_on(self.quoted_closes(symbol), day)[0]
+
+    def quoted_closes(self, symbol):
+        """Closing price by date as it was quoted then, not adjusted for later splits."""
+        return unadjust(self.daily_closes(symbol), self.splits(symbol))
 
     def dividends(self, symbol):
         return self.repository.dividends(symbol)

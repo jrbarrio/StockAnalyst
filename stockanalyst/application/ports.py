@@ -8,6 +8,7 @@ import pandas as pd
 
 from stockanalyst.domain.chat import Message, Reply, Tool
 from stockanalyst.domain.customers import Customer, VerifiedIdentity, WatchlistEntry
+from stockanalyst.domain.file_reading import WrittenFile
 from stockanalyst.domain.models import (
     CompanyInfo,
     Frequency,
@@ -18,14 +19,16 @@ from stockanalyst.domain.models import (
     Statement,
     TickerSnapshot,
 )
-from stockanalyst.domain.portfolio import Transaction
+from stockanalyst.domain.portfolio import Recorded, Transaction
+from stockanalyst.domain.portfolio_file import ExportedPortfolio
 
 
 class MarketDataProvider(Protocol):
     """Where ticker data comes from (Yahoo Finance)."""
 
     def fetch(self, symbol: str) -> TickerSnapshot:
-        """Everything available for `symbol`. An unknown symbol returns a snapshot with empty prices."""
+        """Everything available for `symbol`. An unknown symbol returns a snapshot with empty prices. Raises
+        MarketDataUnavailable if it can't tell."""
 
 
 class TickerRepository(Protocol):
@@ -103,8 +106,29 @@ class CustomerRepository(Protocol):
     def set_dividend_kind(self, customer_id: int, symbol: str, ex_date, kind: str) -> None:
         """Record how a dividend payment was received (the ticker must be one the customer follows)."""
 
+    def add_import(self, customer_id: int, expected: Recorded, symbols, transactions, kinds) -> None:
+        """Follow `symbols` and store `transactions` and `kinds`, {(symbol, ex_date): kind}: all of it, or nothing.
+        Raises ImportChanged if what the customer has isn't `expected`; two at the same time wait for each other."""
+
     def watched_symbols(self) -> list[str]:
         """Every ticker followed by at least one customer."""
+
+
+class PortfolioFileWriter(Protocol):
+    """One of the formats in which a portfolio can be exported."""
+
+    @property
+    def shows_value(self) -> bool:
+        """Whether the file needs the portfolio valued, with its exchange rates."""
+
+    def write(self, portfolio: ExportedPortfolio) -> bytes: ...
+
+
+class PortfolioFileReader(Protocol):
+    """Reads the files that can be imported."""
+
+    def read(self, content: bytes) -> WrittenFile:
+        """Its rows, without checking their values. Raises FileRejected if it isn't such a file, or is too large."""
 
 
 class ChatModel(Protocol):

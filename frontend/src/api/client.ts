@@ -7,7 +7,11 @@ type Method = 'get' | 'post' | 'put' | 'delete';
 
 type PathsWith<M extends Method> = {[P in keyof paths]: paths[P][M] extends object ? P : never}[keyof paths];
 type Options<O> = (O extends {parameters: infer P} ? Pick<P, keyof P & ('path' | 'query')> : unknown) &
-  (O extends {requestBody: {content: {'application/json': infer B}}} ? {body: B} : unknown);
+  (O extends {requestBody: {content: {'application/json': infer B}}}
+    ? {body: B}
+    : O extends {requestBody: {content: {'application/octet-stream': string}}}
+      ? {body: Blob}
+      : unknown);
 type Result<O> = O extends {responses: infer R}
   ? R extends {200: {content: {'application/json': infer T}}}
     ? T
@@ -53,6 +57,27 @@ export async function request<M extends Method, P extends PathsWith<M>>(
   return contentOf(response);
 }
 
+export type ExportFormat = paths['/api/export/{extension}']['get']['parameters']['path']['extension'];
+
+/** Saves the portfolio as a file. With a link instead, X-Customer couldn't be sent nor an error shown on the page. */
+export async function downloadPortfolio(format: ExportFormat) {
+  const response = await send('get', `/api/export/${format}`);
+  if (!response.ok) return contentOf(response);
+  const content = await response.blob().catch(() => {
+    throw unreachable(); // the connection was lost halfway
+  });
+  const name = /filename="(.+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1];
+  save(content, name ?? `stockanalyst.${format}`);
+}
+
+function save(content: Blob, name: string) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(content);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000); // some browsers read it after the click
+}
+
 export async function logOut() {
   await contentOf(await send('post', '/logout'));
 }
@@ -70,13 +95,14 @@ async function contentOf(response: Response) {
 
 async function send(method: Method, address: string, body?: unknown, signal?: AbortSignal) {
   const headers: Record<string, string> = {};
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (body !== undefined)
+    headers['Content-Type'] = body instanceof Blob ? 'application/octet-stream' : 'application/json';
   if (shownCustomer !== undefined) headers['X-Customer'] = String(shownCustomer);
   try {
     return await fetch(address, {
       method: method.toUpperCase(),
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
       signal,
     });
   } catch {
