@@ -925,6 +925,27 @@ dialog::backdrop {
   align-items: center;
   gap: 7px;
 }
+.row-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+.type-list {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #1c1e30;
+  color: var(--text);
+}
+.type-list:popover-open {
+  display: grid;
+  gap: 0.4rem;
+}
+.type-list .button {
+  text-align: left;
+}
 .transaction-form {
   display: grid;
   grid-template-columns: 2fr 1.4fr 1.4fr 1.3fr 1.6fr 1.2fr;

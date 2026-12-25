@@ -1,9 +1,8 @@
 import {useQuery} from '@tanstack/react-query';
 import {useNavigate, useSearchParams} from 'react-router';
 import {shownTicker, tickerAddress} from '../addresses';
-import type {Schemas} from '../api/client';
-import {ApiError, request} from '../api/client';
-import {queryClient, useChange, watchlistQuery} from '../api/queries';
+import {request, type Schemas} from '../api/client';
+import {useChange, watchlistQuery} from '../api/queries';
 import {InSidebar} from '../components/Layout';
 import {Loaded} from '../components/Loaded';
 import {Message} from '../components/Message';
@@ -27,14 +26,7 @@ function Followed({tickers}: {tickers: Ticker[]}) {
   const selected = shownTicker(tickers, asked);
 
   async function stopFollowing(ticker: Ticker) {
-    try {
-      await remove.mutateAsync(ticker);
-    } catch (error) {
-      if (error instanceof ApiError && error.code === 'transactions_changed') {
-        void queryClient.invalidateQueries({queryKey: watchlistQuery.queryKey}); // to ask again with the right number
-      }
-      throw error;
-    }
+    await remove.mutateAsync(ticker);
     if (ticker.symbol === asked) void navigate('/stock', {replace: true});
   }
 

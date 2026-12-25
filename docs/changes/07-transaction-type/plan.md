@@ -187,15 +187,18 @@ Another request during 50 changes at once waited 0.3 s with 100 purchases of one
 
 ## Step 2: the page
 
-- [ ] `ChangeType.tsx`, the single message, the focus, and `useChange`. Look at the others that use it: the form, deleting,
+- [x] `ChangeType.tsx`, the single message, the focus, and `useChange`. Look at the others that use it: the form, deleting,
       following, removing a ticker and "Received as".
-- [ ] The texts of the table and of the Dividend history, and the Copilot's reason of COP-20.
-- [ ] Client tests for each row of "What can go wrong", checking what is left on the page, and that a new change or a
+- [x] The texts of the table and of the Dividend history, and the Copilot's reason of COP-20.
+- [x] Client tests for each row of "What can go wrong", checking what is left on the page, and that a new change or a
       deletion takes the place of the previous message.
-- [ ] UI tests: a change, one refused and changing it back; a recognized purchase made a Scrip dividend, and then a Buy with
+- [x] UI tests: a change, one refused and changing it back; a recognized purchase made a Scrip dividend, and then a Buy with
       its dividend in cash; a deletion in another tab; only with the keyboard; 390 px wide. Look at the screenshots.
 
 Check: success criteria 1, 5 and 6 in the browser.
+
+The list closes itself, instead of the browser (`popover="manual"`), because one closed by the browser opens again when its
+own button is pressed. After an error that stops the page, `useChange` discards nothing: Try again asks for everything.
 
 ## Step 3: the import
 

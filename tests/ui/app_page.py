@@ -331,6 +331,25 @@ class AppPage:
         self.panel.get_by_role('button', name='Record', exact=True).click()
         self.settle()
 
+    @property
+    def type_list(self):
+        """The types into which a transaction can be changed, once asked for."""
+        return self.panel.get_by_role('group', name=re.compile('^Type of'))
+
+    def open_type_list(self, row):
+        """`row` is its place among those of the history that can be changed, from 0."""
+        self.panel.get_by_role('button', name='Change type').nth(row).click()
+        expect(self.type_list).to_be_visible()
+
+    def change_type(self, row, kind):
+        self.open_type_list(row)
+        self.type_list.get_by_role('button', name=kind, exact=True).click()
+        self.settle()
+
+    def type_help(self, row):
+        """The help of the type shown in a row of the history, from 0."""
+        return self._help(self.panel.locator('table.list tbody tr').nth(row).locator('td').nth(2))
+
     def _received_as(self, row):
         return self.panel.locator('table.payments tbody tr').nth(row).locator('td').last
 

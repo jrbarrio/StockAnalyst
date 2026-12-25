@@ -151,9 +151,17 @@ export async function lookUp<Data, Kept, Key extends readonly unknown[]>(
   }
 }
 
-/** A change to the customer's data. Whatever the pages keep may be wrong after it. */
+/** A change to the customer's data. Whatever the pages keep may be wrong after it, also if it failed: something changed in
+ * another tab can be the reason, or its ticker is followed now (GAP-05). An error that stops the page has nothing to show,
+ * and trying again asks for everything. */
 export function useChange<Input, Output>(change: (input: Input) => Promise<Output>) {
-  return useMutation({mutationFn: change, onSuccess: discardKeptData});
+  return useMutation({
+    mutationFn: change,
+    onSuccess: discardKeptData,
+    onError: error => {
+      if (!(error instanceof ApiError && stopsThePage(error))) void discardKeptData();
+    },
+  });
 }
 
 /** The same outside a component. */

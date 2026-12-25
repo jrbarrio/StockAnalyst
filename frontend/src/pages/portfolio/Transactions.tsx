@@ -5,11 +5,14 @@ import {Help} from '../../components/Help';
 import {Loaded} from '../../components/Loaded';
 import {Message} from '../../components/Message';
 import {general, NOTHING, number, signedGeneral, splitRatio} from '../../format';
+import {TRANSACTION_TYPES} from '../../labels';
+import {ChangeType} from './ChangeType';
 import {ExportButtons} from './ExportButtons';
 import {ImportButton, ImportPanel} from './ImportPanel';
 import {TransactionForm} from './TransactionForm';
 
 type Transaction = Schemas['Transaction'];
+type RecordedType = Schemas['NewTransaction']['type'];
 
 /** Record purchases and sales, and the history of all of them. */
 export function Transactions() {
@@ -28,6 +31,22 @@ function History({transactions}: {transactions: Transaction[]}) {
   const remove = useChange((id: number) =>
     request('delete', '/api/transactions/{transaction_id}', {path: {transaction_id: id}}),
   );
+  const changeType = useChange(({id, type}: {id: number; type: RecordedType}) =>
+    request('put', '/api/transactions/{transaction_id}/type', {path: {transaction_id: id}, body: {type}}),
+  );
+  const failed = remove.error ?? changeType.error;
+  const actions = {
+    disabled: remove.isPending || changeType.isPending,
+    // Only what the last one did is told.
+    remove: (id: number) => {
+      changeType.reset();
+      remove.mutate(id);
+    },
+    changeType: (id: number, type: RecordedType) => {
+      remove.reset();
+      changeType.mutate({id, type});
+    },
+  };
   return (
     <>
       <div className="history-title">
@@ -36,18 +55,46 @@ function History({transactions}: {transactions: Transaction[]}) {
         <ImportButton />
       </div>
       <ImportPanel />
-      {remove.isError && <Message kind="error">{remove.error.message}</Message>}
-      {transactions.length ? <HistoryTable transactions={transactions} remove={remove} /> : <p>No transactions yet.</p>}
+      {failed && <Message kind="error">{failed.message}</Message>}
+      {changeType.isSuccess && <Message kind="success">{changed(changeType.data)}</Message>}
+      {transactions.length ? (
+        <HistoryTable transactions={transactions} actions={actions} />
+      ) : (
+        <p>No transactions yet.</p>
+      )}
     </>
   );
 }
 
-interface TableProps {
-  transactions: Transaction[];
-  remove: {mutate: (id: number) => void; isPending: boolean};
+function changed({
+  symbol,
+  type,
+  date,
+  shares,
+  marked_as_cash: cash,
+  recognized_for: scrip,
+}: Schemas['ChangedTransaction']) {
+  return [
+    `Changed ${general(shares)} ${symbol} of ${date} to ${TRANSACTION_TYPES[type]}.`,
+    cash && `Its dividend of ${cash} is now marked as Cash.`,
+    scrip &&
+      `It is shown as Scrip because it counts as the shares of the dividend of ${scrip}. If you received that one in ` +
+        'cash, choose Cash for it in the Dividend history.',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
-function HistoryTable({transactions, remove}: TableProps) {
+interface TableProps {
+  transactions: Transaction[];
+  actions: {
+    disabled: boolean;
+    remove: (id: number) => void;
+    changeType: (id: number, type: RecordedType) => void;
+  };
+}
+
+function HistoryTable({transactions, actions}: TableProps) {
   return (
     <>
       <div className="wide-table">
@@ -63,7 +110,7 @@ function HistoryTable({transactions, remove}: TableProps) {
           </thead>
           <tbody>
             {transactions.map(transaction => {
-              const {id, date, symbol, type, shares, price, amount} = transaction;
+              const {id, date, symbol, type, recorded_type: recorded, shares, price, amount} = transaction;
               return (
                 <tr key={id ?? `${symbol} ${date}`}>
                   <td>{date}</td>
@@ -77,15 +124,23 @@ function HistoryTable({transactions, remove}: TableProps) {
                   <td>{number(price, 4)}</td>
                   <td>{amount === null ? NOTHING : number(amount)}</td>
                   <td>
-                    {id !== null && (
-                      <button
-                        type="button"
-                        className="button"
-                        disabled={remove.isPending}
-                        onClick={() => remove.mutate(id)}
-                      >
-                        Delete
-                      </button>
+                    {id !== null && recorded !== null && (
+                      <div className="row-actions">
+                        <ChangeType
+                          transaction={`${general(shares)} ${symbol}, ${date}`}
+                          recorded={recorded}
+                          disabled={actions.disabled}
+                          onChange={type => actions.changeType(id, type)}
+                        />
+                        <button
+                          type="button"
+                          className="button"
+                          disabled={actions.disabled}
+                          onClick={() => actions.remove(id)}
+                        >
+                          Delete
+                        </button>
+                      </div>
                     )}
                   </td>
                 </tr>
@@ -99,11 +154,11 @@ function HistoryTable({transactions, remove}: TableProps) {
         scrip dividend, recorded with the Scrip dividend type, or the purchase of the same stock worth closest to a
         dividend, around its ex-dividend date, if that dividend is marked as scrip in the Dividend history of My
         portfolio (change it there to Cash to make it a normal purchase). They count as free shares: their amount is not
-        money invested and adds no cost. To correct a transaction, delete it and record it again.{' '}
-        <strong>Company equity</strong>: shares bought through a company equity plan; they count as a normal purchase at
-        the price recorded. <strong>Split</strong>: shares a stock split added to (or a reverse split removed from) the
-        shares you held the day before, rounded down to whole shares; they come from the split itself, cost nothing and
-        can't be deleted.
+        money invested and adds no cost. Change type corrects how a transaction was recorded, with the price it has; to
+        correct anything else, delete it and record it again. <strong>Company equity</strong>: shares bought through a
+        company equity plan; they count as a normal purchase at the price recorded. <strong>Split</strong>: shares a
+        stock split added to (or a reverse split removed from) the shares you held the day before, rounded down to whole
+        shares; they come from the split itself, cost nothing and can't be deleted.
       </p>
     </>
   );
@@ -117,10 +172,19 @@ const TYPES = {
   split: {label: 'Split', color: 'orange'},
 } satisfies Record<Transaction['type'], {label: string; color: string; help?: string}>;
 
-function Type({transaction: {type, shares, split_ratio: ratio}}: {transaction: Transaction}) {
+const RECOGNIZED =
+  'Recorded as Buy, but it counts as the shares of a scrip dividend: it is the purchase worth closest to a dividend ' +
+  'that is marked as scrip in the Dividend history. If you received that dividend in cash, choose Cash for it there.';
+
+function Type({transaction}: {transaction: Transaction}) {
+  const {type, recorded_type: recorded, shares, split_ratio: ratio} = transaction;
   const {label, color, help}: {label: string; color: string; help?: string} = TYPES[type];
   const explanation =
-    ratio === null ? help : `Stock split ${splitRatio(ratio)}: shares ${shares > 0 ? 'added' : 'removed'} at no cost`;
+    type === 'scrip' && recorded === 'buy'
+      ? RECOGNIZED
+      : ratio === null
+        ? help
+        : `Stock split ${splitRatio(ratio)}: shares ${shares > 0 ? 'added' : 'removed'} at no cost`;
   return (
     <span className={`with-help ${color}`}>
       {label}

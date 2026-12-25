@@ -101,8 +101,8 @@ function ReceivedAs({payment: {symbol, ex_date: date, kind, recorded}, disabled,
       </select>
       {recorded && (
         <Help>
-          Scrip dividends recorded as transactions stay scrip: delete the Scrip dividend transaction in Transactions to
-          receive them in cash.
+          Scrip dividends recorded as transactions stay scrip: to receive them in cash, delete the Scrip dividend
+          transaction in Transactions, or change its type.
         </Help>
       )}
     </span>

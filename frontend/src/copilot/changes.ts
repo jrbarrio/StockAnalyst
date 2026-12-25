@@ -94,7 +94,7 @@ async function changeableDividend(symbol: string, date: string) {
   const payment = dividends?.payments.find(paid => paid.symbol === symbol && paid.ex_date === date);
   if (!dividends || !payment) return `No dividend of ${symbol} was received with the ex-dividend date ${date}.`;
   if (payment.recorded) {
-    return 'That dividend is recorded as a Scrip dividend transaction, which would have to be deleted first.';
+    return 'That dividend is recorded as a Scrip dividend transaction, which would have to be deleted first, or changed to another type.';
   }
   return {amount: payment.amount, currency: dividends.base_currency};
 }

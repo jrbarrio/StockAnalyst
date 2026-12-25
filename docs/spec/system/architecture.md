@@ -54,7 +54,8 @@ React client ─► HTTP API ─┐                                  ┌─ Post
 
 ## Behaviour across features
 
-- **ARC-03** The browser keeps ticker details for 15 minutes; any change the customer makes discards them. It asks for the
+- **ARC-03** The browser keeps ticker details for 15 minutes; any change the customer makes discards them, also one that
+  fails, as something changed in another tab can be the reason. It asks for the
   portfolio, transactions, followed tickers and alerts again each time their page opens. The server caches nothing, so
   reloading the page shows at once what the loader has stored.
 - **ARC-04** If the database can't be reached, the page says so, with the reason, and suggests `make db-up`. If

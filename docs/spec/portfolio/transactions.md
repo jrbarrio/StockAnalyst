@@ -55,6 +55,12 @@ Transactions are the only source of a customer's holdings. Shares, cost, gains a
   dividend. So can a Scrip dividend, for a dividend other than its own.
 - **TX-22** A transaction that is no longer recorded can't be changed, and the message says so. Changing it to the type that
   it already has does nothing.
+- **TX-23** Change type, in each row but those of splits, opens a list with the type recorded and the other three. Pressing
+  one makes the change at once, without confirmation. Escape, or pressing elsewhere, closes the list.
+- **TX-24** Meanwhile, and until the history has been read again, no other row can be changed or deleted. Then one message
+  says what the last change did, or why it wasn't made: the new type, the dividend marked as cash (TX-19) and the
+  dividend for which a Buy is shown as Scrip (TX-21). If the answer doesn't arrive, the page stops (ARC-04), and once it is
+  back the history shows the type that it has.
 
 ## Splits
 
@@ -81,8 +87,11 @@ importing a file, which checks them with the same rules.
 
 - **TX-12** All transactions, oldest first: date, ticker, type, shares, price and amount in the ticker's currency.
 - **TX-13** A purchase is labelled Scrip if it was recorded as such or was
-  [recognized as scrip](../dividends/dividends-received.md#shares-received-for-scrip-dividends).
+  [recognized as scrip](../dividends/dividends-received.md#shares-received-for-scrip-dividends). In that case its help says
+  that it was recorded as Buy, and how to make it a normal purchase.
 
 Code: `application/customers.py` (`record`, `delete_transaction`, `change_type`), `domain/portfolio.py` (`position`,
-`split_transactions`, `type_change`), `adapters/api/transactions.py`, `frontend/src/pages/portfolio/Transactions.tsx`.
-Tests: `tests/test_customers.py`, `tests/test_transaction_type.py`, `tests/test_portfolio.py`, `tests/test_api.py`.
+`split_transactions`, `type_change`), `adapters/api/transactions.py`, `frontend/src/pages/portfolio/Transactions.tsx`,
+`ChangeType.tsx`.
+Tests: `tests/test_customers.py`, `tests/test_transaction_type.py`, `tests/test_portfolio.py`, `tests/test_api.py`, `frontend/src/pages/portfolio/ChangeType.test.tsx`,
+`tests/ui/test_transactions.py`.

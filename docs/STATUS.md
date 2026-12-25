@@ -13,7 +13,7 @@ the intent and plan of each one.
 | 04 React frontend | Implemented | Merged into `main` | [intent](changes/04-react-frontend/intent.md), [plan](changes/04-react-frontend/plan.md) |
 | 05 Copilot | Implemented | Merged into `main` | [intent](changes/05-copilot/intent.md), [plan](changes/05-copilot/plan.md) |
 | 06 Export and import the portfolio | Implemented | Merged into `main` | [intent](changes/06-export-import/intent.md), [plan](changes/06-export-import/plan.md) |
-| 07 Change the type of a transaction | Step 1 of 4 done | `update-existing-transactions` | [intent](changes/07-transaction-type/intent.md), [plan](changes/07-transaction-type/plan.md) |
+| 07 Change the type of a transaction | Step 2 of 4 done | `update-existing-transactions` | [intent](changes/07-transaction-type/intent.md), [plan](changes/07-transaction-type/plan.md) |
 
 ## Pending
 

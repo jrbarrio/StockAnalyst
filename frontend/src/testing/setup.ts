@@ -14,7 +14,9 @@ for (const [name, value] of Object.entries(MAP)) {
 }
 Object.defineProperty(document, 'fonts', {value: {ready: Promise.resolve()}});
 Element.prototype.scrollTo = () => {};
-HTMLElement.prototype.showPopover ??= () => {};
+HTMLElement.prototype.showPopover ??= function (this: HTMLElement) {
+  this.style.display = 'block'; // jsdom hides those that aren't open
+};
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.open = true;
 };
