@@ -21,6 +21,7 @@ class Error(Model):
         'forbidden_origin',
         'not_found',
         'ticker_not_found',
+        'transaction_not_found',
         'oversold',
         'transactions_changed',
         'exchange_rate_not_loaded',
@@ -499,10 +500,24 @@ class RecordedTransaction(Model):
     price: float
 
 
+class NewType(Model):
+    type: RecordedType
+
+
+class ChangedTransaction(Model):
+    symbol: str
+    type: RecordedType
+    date: date
+    shares: float
+    marked_as_cash: date | None  # the ex-dividend date of the dividend that it was the shares of, now marked as cash
+    recognized_for: date | None  # that of the dividend for which it is shown as scrip, although it is a buy
+
+
 class Transaction(Model):
     id: int | None  # None: a split, which comes from the market data
     symbol: str
-    type: Literal['buy', 'company_equity', 'scrip', 'sell', 'split']
+    type: Literal['buy', 'company_equity', 'scrip', 'sell', 'split']  # scrip also if a buy is recognized as such
+    recorded_type: RecordedType | None  # None: a split
     date: date
     shares: float  # negative for those a reverse split removed
     price: float | None  # this and the amount, in the ticker's currency

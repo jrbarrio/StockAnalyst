@@ -135,9 +135,39 @@ export const portfolio: Schemas['Portfolio'] = {
 };
 
 export const transactions: Schemas['Transaction'][] = [
-  {id: 2, symbol: 'FLAT.MC', type: 'scrip', date: '2026-09-20', shares: 5, price: 10, amount: 50, split_ratio: null},
-  {id: null, symbol: 'SPLT.MC', type: 'split', date: '2025-12-24', shares: 14, price: 0, amount: null, split_ratio: 3},
-  {id: 1, symbol: 'FLAT.MC', type: 'buy', date: '2024-10-15', shares: 100, price: 8, amount: 800, split_ratio: null},
+  {
+    id: 2,
+    symbol: 'FLAT.MC',
+    type: 'scrip',
+    recorded_type: 'scrip',
+    date: '2026-09-20',
+    shares: 5,
+    price: 10,
+    amount: 50,
+    split_ratio: null,
+  },
+  {
+    id: null,
+    symbol: 'SPLT.MC',
+    type: 'split',
+    recorded_type: null,
+    date: '2025-12-24',
+    shares: 14,
+    price: 0,
+    amount: null,
+    split_ratio: 3,
+  },
+  {
+    id: 1,
+    symbol: 'FLAT.MC',
+    type: 'buy',
+    recorded_type: 'buy',
+    date: '2024-10-15',
+    shares: 100,
+    price: 8,
+    amount: 800,
+    split_ratio: null,
+  },
 ];
 
 export const dividends: Schemas['Dividends'] = {

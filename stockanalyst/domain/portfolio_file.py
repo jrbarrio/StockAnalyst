@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 
-from stockanalyst.domain.portfolio import BUY, CASH, SCRIP, SELL, PortfolioHistory, Transaction
+from stockanalyst.domain.portfolio import BUY, CASH, SCRIP, SELL, PortfolioHistory, Transaction, TransactionType
 
 
 class RowType(StrEnum):
@@ -19,6 +19,13 @@ class RowType(StrEnum):
     DIVIDEND_IN_SHARES = 'Dividend in shares'
 
 
+TRANSACTION_TYPES = {
+    RowType.BUY: TransactionType.BUY,
+    RowType.COMPANY_EQUITY: TransactionType.COMPANY_EQUITY,
+    RowType.SCRIP_DIVIDEND: TransactionType.SCRIP,
+    RowType.SELL: TransactionType.SELL,
+}
+ROW_TYPES = {type_: row_type for row_type, type_ in TRANSACTION_TYPES.items()}
 CHOICE_TYPES = {CASH: RowType.DIVIDEND_IN_CASH, SCRIP: RowType.DIVIDEND_IN_SHARES}
 RECEIVED = {CASH: 'Cash', SCRIP: 'Shares'}  # the same, in the files that have the dividends apart
 KINDS = {type_: kind for kind, type_ in CHOICE_TYPES.items()}
@@ -26,11 +33,7 @@ KINDS = {type_: kind for kind, type_ in CHOICE_TYPES.items()}
 
 def type_of(transaction):
     """The type that was recorded, whatever the transaction was recognized as afterwards (TX-13)."""
-    if transaction.scrip_dividend:
-        return RowType.SCRIP_DIVIDEND
-    if transaction.company_equity:
-        return RowType.COMPANY_EQUITY
-    return RowType.SELL if transaction.side == SELL else RowType.BUY
+    return ROW_TYPES[transaction.type]
 
 
 def side_of(type_):
@@ -39,15 +42,7 @@ def side_of(type_):
 
 def transaction_of(type_, symbol, trade_date, shares, price):
     """The transaction whose type_of is `type_`."""
-    return Transaction(
-        symbol,
-        trade_date,
-        side_of(type_),
-        shares,
-        price,
-        company_equity=type_ is RowType.COMPANY_EQUITY,
-        scrip_dividend=type_ is RowType.SCRIP_DIVIDEND,
-    )
+    return Transaction(symbol, trade_date, BUY, shares, price).with_type(TRANSACTION_TYPES[type_])
 
 
 @dataclass(frozen=True)

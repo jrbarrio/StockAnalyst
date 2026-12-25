@@ -109,7 +109,7 @@ def test_nothing_is_lost_in_any_portfolio(services, ana, seed, extension):
         flags = {} if sells else chance.choice([{}, {'company_equity': True}, {'scrip_dividend': True}])
         day = date(2021, 1, 1) + timedelta(days=30 * n)
         transaction = Transaction(symbol, day, SELL if sells else BUY, shares, price, **flags)
-        repository.add_transaction(ana.id, transaction, repository.transaction_ids_of(ana.id))
+        repository.add_transaction(ana.id, transaction, repository.recorded(ana.id))
         if chance.random() < 0.3:
             repository.set_dividend_kind(ana.id, symbol, day, chance.choice([CASH, SCRIP]))
     traded = {t.symbol for t in repository.transactions(ana.id)}

@@ -49,7 +49,9 @@ class GetPortfolio(Use):
 
 
 class ListTransactions(Use):
-    """The customer's recorded purchases, sales, scrip dividends and splits, oldest first."""
+    """The customer's recorded purchases, sales, scrip dividends and splits, oldest first. `type` is what each one counts
+    as and `recorded_type` what the customer recorded: a buy that counts as scrip was recognized as the shares of a
+    dividend."""
 
     tool: Literal['list_transactions'] = 'list_transactions'
     symbol: OnlySymbol = None

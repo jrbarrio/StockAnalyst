@@ -24,6 +24,7 @@ from stockanalyst.domain.errors import (
     StorageUnavailable,
     TickerNotFound,
     TickerNotLoaded,
+    TransactionNotFound,
     TransactionsChanged,
 )
 from stockanalyst.domain.portfolio import OversoldError
@@ -39,6 +40,10 @@ class CustomerChanged(Exception):
 
 class CannotDelete(Exception):
     """A transaction that a later sale needs."""
+
+
+class CannotChangeType(Exception):
+    """With that type of a transaction, a sale would lack shares."""
 
 
 def error_response(status, code, message):
@@ -79,6 +84,16 @@ async def oversold(request, error):
 
 async def cannot_delete(request, error):
     return error_response(409, 'oversold', f"Can't delete it: a later sale needs these shares ({error}).")
+
+
+async def cannot_change_type(request, error):
+    return error_response(409, 'oversold', f"Can't change the type: there wouldn't be enough shares ({error}).")
+
+
+async def transaction_not_found(request, error):
+    return error_response(
+        404, 'transaction_not_found', 'This transaction is no longer recorded, so nothing was changed.'
+    )
 
 
 async def transactions_changed(request, error):
@@ -205,6 +220,8 @@ HANDLERS: dict[int | type[Exception], Callable[[Request, Any], Coroutine[Any, An
     TickerNotLoaded: ticker_not_loaded,
     OversoldError: oversold,
     CannotDelete: cannot_delete,
+    CannotChangeType: cannot_change_type,
+    TransactionNotFound: transaction_not_found,
     TransactionsChanged: transactions_changed,
     MarketDataUnavailable: market_data_unavailable,
     ImportChanged: import_changed,

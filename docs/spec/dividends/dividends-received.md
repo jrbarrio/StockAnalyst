@@ -26,10 +26,14 @@ Yahoo's dividend history.
 - **DIV-06** A normal purchase in that same window, for 0.5 to 1.5 times the dividend's amount, suggests that the nearest
   such dividend was taken as shares. Company equity purchases never suggest it.
 - **DIV-07** The customer can change "Received as" for any payment in the Dividend history, except those of rule 1: for
-  these, the scrip transaction has to be deleted.
+  these, the scrip transaction has to be deleted or [changed to another type](../portfolio/transactions.md).
 - **DIV-08** Only cash dividends count as dividends collected. Scrip dividends count as the shares received, so nothing is
   counted twice.
 
+- **DIV-17** When a Scrip dividend transaction is changed to Buy, the dividend that it marked (DIV-05) is recorded as cash if
+  it would still count as scrip, whether the customer had chosen it, or that purchase or another one suggested it. It
+  isn't if another Scrip dividend transaction marks it. No other change of type records how a dividend was received,
+  and a dividend recorded as cash stays so if the transaction becomes a Scrip dividend again, without effect (rule 1).
 - **DIV-16** "Received as" is a menu in each row, disabled for the payments of rule 1 with an explanation beside it.
 
 ## Shares received for scrip dividends
@@ -48,6 +52,6 @@ Yahoo's dividend history.
   share, amount and how it was received, with totals and the number of suggested scrip payments to check.
 - **DIV-14** The [projection of future dividends](future-dividends.md).
 
-Code: `domain/portfolio.py` (`dividend_payments`, `recorded_scrip`, `suggest_scrip`, `scrip_purchases`),
+Code: `domain/portfolio.py` (`dividend_payments`, `recorded_scrip`, `suggest_scrip`, `scrip_purchases`, `type_change`),
 `application/portfolio.py`, `adapters/api/dividends.py`, `frontend/src/pages/portfolio/Dividends.tsx`.
 Tests: `tests/test_portfolio.py`, `tests/test_api.py`.

@@ -62,6 +62,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/transactions/{transaction_id}/type': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Change Type
+     * @description Changes nothing else of the transaction. With the type it already has, does nothing.
+     */
+    put: operations['change_type'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/transactions/{transaction_id}': {
     parameters: {
       query?: never;
@@ -563,6 +583,27 @@ export interface components {
       /** Value */
       value: number | null;
     };
+    /** ChangedTransaction */
+    ChangedTransaction: {
+      /** Symbol */
+      symbol: string;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type: 'buy' | 'company_equity' | 'scrip' | 'sell';
+      /**
+       * Date
+       * Format: date
+       */
+      date: string;
+      /** Shares */
+      shares: number;
+      /** Marked As Cash */
+      marked_as_cash: string | null;
+      /** Recognized For */
+      recognized_for: string | null;
+    };
     /**
      * CheckedCall
      * @description A tool that the language model wants to use: with `use`, or with the `problem` it has.
@@ -697,6 +738,7 @@ export interface components {
         | 'forbidden_origin'
         | 'not_found'
         | 'ticker_not_found'
+        | 'transaction_not_found'
         | 'oversold'
         | 'transactions_changed'
         | 'exchange_rate_not_loaded'
@@ -1232,7 +1274,9 @@ export interface components {
     };
     /**
      * ListTransactions
-     * @description The customer's recorded purchases, sales, scrip dividends and splits, oldest first.
+     * @description The customer's recorded purchases, sales, scrip dividends and splits, oldest first. `type` is what each one counts
+     *     as and `recorded_type` what the customer recorded: a buy that counts as scrip was recognized as the shares of a
+     *     dividend.
      */
     ListTransactions: {
       /**
@@ -1297,6 +1341,14 @@ export interface components {
       shares?: number | null;
       /** Price */
       price?: number | null;
+    };
+    /** NewType */
+    NewType: {
+      /**
+       * Type
+       * @enum {string}
+       */
+      type: 'buy' | 'company_equity' | 'scrip' | 'sell';
     };
     /** NewsArticle */
     NewsArticle: {
@@ -1863,6 +1915,8 @@ export interface components {
        * @enum {string}
        */
       type: 'buy' | 'company_equity' | 'scrip' | 'sell' | 'split';
+      /** Recorded Type */
+      recorded_type: ('buy' | 'company_equity' | 'scrip' | 'sell') | null;
       /**
        * Date
        * Format: date
@@ -2047,6 +2101,43 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['RecordedTransaction'];
+        };
+      };
+      /** @description Default Response */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  change_type: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-customer'?: number | null;
+      };
+      path: {
+        transaction_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['NewType'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChangedTransaction'];
         };
       };
       /** @description Default Response */

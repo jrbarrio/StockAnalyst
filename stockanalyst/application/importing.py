@@ -81,8 +81,7 @@ class ImportService:
 
     def _recorded(self, customer):
         repository = self.customers.repository
-        ids = frozenset(t.id for t in repository.transactions(customer.id))
-        return Recorded(ids, repository.dividend_kinds(customer.id))
+        return Recorded.of(repository.transactions(customer.id), repository.dividend_kinds(customer.id))
 
     def _stored_stocks(self, read: ReadFile):
         symbols = {row.symbol for row in [*read.transactions, *read.choices]}

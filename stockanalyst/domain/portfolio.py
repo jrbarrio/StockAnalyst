@@ -16,6 +16,7 @@ splits as transactions of their own (see split_transactions).
 import math
 from dataclasses import dataclass, field, replace
 from datetime import date
+from enum import StrEnum
 
 import pandas as pd
 
@@ -28,6 +29,16 @@ BUY, SELL = 'buy', 'sell'
 # collected; scrip dividends count as the shares received.
 CASH, SCRIP = 'cash', 'scrip'
 DIVIDEND_KINDS = (CASH, SCRIP)
+
+
+class TransactionType(StrEnum):
+    """What the customer records a transaction as."""
+
+    BUY = 'buy'
+    COMPANY_EQUITY = 'company_equity'
+    SCRIP = 'scrip'
+    SELL = 'sell'
+
 
 # Quotes in minor units: currency code -> (major currency, factor). London prices are in pence ('GBp').
 MINOR_UNITS = {'GBp': ('GBP', 0.01), 'GBX': ('GBP', 0.01), 'ZAc': ('ZAR', 0.01), 'ILA': ('ILS', 0.01)}
@@ -89,6 +100,23 @@ class Transaction:
         return self.split_ratio is not None
 
     @property
+    def type(self) -> TransactionType:
+        """As it was recorded, whatever it is recognized as afterwards (see scrip_purchases)."""
+        if self.scrip_dividend:
+            return TransactionType.SCRIP
+        if self.company_equity:
+            return TransactionType.COMPANY_EQUITY
+        return TransactionType.SELL if self.side == SELL else TransactionType.BUY
+
+    def with_type(self, type_: TransactionType):
+        return replace(
+            self,
+            side=SELL if type_ is TransactionType.SELL else BUY,
+            company_equity=type_ is TransactionType.COMPANY_EQUITY,
+            scrip_dividend=type_ is TransactionType.SCRIP,
+        )
+
+    @property
     def signed_shares(self):
         return self.shares if self.side == BUY else -self.shares
 
@@ -102,8 +130,12 @@ class Transaction:
 class Recorded:
     """What a customer has recorded at some moment, to notice if it changes."""
 
-    transaction_ids: frozenset
+    types: dict  # {transaction id: TransactionType}: nothing else of a transaction can change
     kinds: dict  # {(symbol, ex_date): kind}
+
+    @classmethod
+    def of(cls, transactions, kinds):
+        return cls({t.id: t.type for t in transactions}, kinds)
 
 
 def chronological(transactions):
@@ -364,25 +396,40 @@ SCRIP_WINDOW_DAYS = (-15, 60)
 SCRIP_AMOUNT_RATIO = (0.5, 1.5)
 
 
+def dividends_earned(symbol, transactions, dividends):
+    """{ex_date: what it paid for the shares held the day before, in the ticker's currency}, without those that paid
+    nothing. `dividends` is as in dividend_payments."""
+    per_share = dividends.get(symbol)
+    if per_share is None or per_share.empty:
+        return {}
+    own = [t for t in transactions if t.symbol == symbol]
+    held = shares_held(own, pd.DatetimeIndex(per_share.index) - pd.Timedelta(days=1))[symbol]
+    return {
+        timestamp(day).date(): shares * amount
+        for day, amount, shares in zip(per_share.index, per_share.values, held.values)
+        if shares > 0 and amount > 0
+    }
+
+
+def nearest_dividend(transaction, ex_dates):
+    """The one of `ex_dates` nearest to the transaction, if it is within SCRIP_WINDOW_DAYS of any."""
+    candidates = [
+        (abs(days), day)
+        for day in ex_dates
+        if SCRIP_WINDOW_DAYS[0] <= (days := (transaction.trade_date - day).days) <= SCRIP_WINDOW_DAYS[1]
+    ]
+    return min(candidates)[1] if candidates else None
+
+
 def recorded_scrip(transactions, dividends):
     """{(symbol, ex_date)} of the dividends the customer recorded scrip dividend shares for: each such transaction
     marks the nearest ex-dividend date (on which shares were held) within SCRIP_WINDOW_DAYS of it."""
     recorded = set()
-    for t in transactions:
-        per_share = dividends.get(t.symbol)
-        if not t.scrip_dividend or per_share is None or per_share.empty:
-            continue
-        own = [o for o in transactions if o.symbol == t.symbol]
-        held = shares_held(own, pd.DatetimeIndex(per_share.index) - pd.Timedelta(days=1))[t.symbol]
-        candidates = [
-            (abs((t.trade_date - day).days), day)
-            for day, amount, shares in (
-                (pd.Timestamp(d).date(), a, h) for d, a, h in zip(per_share.index, per_share.values, held.values)
-            )
-            if shares > 0 and amount > 0 and SCRIP_WINDOW_DAYS[0] <= (t.trade_date - day).days <= SCRIP_WINDOW_DAYS[1]
-        ]
-        if candidates:
-            recorded.add((t.symbol, min(candidates)[1]))
+    for symbol in sorted({t.symbol for t in transactions if t.scrip_dividend}):
+        earned = dividends_earned(symbol, transactions, dividends)
+        for t in transactions:
+            if t.symbol == symbol and t.scrip_dividend and (day := nearest_dividend(t, earned)):
+                recorded.add((symbol, day))
     return recorded
 
 
@@ -394,47 +441,41 @@ def suggest_scrip(transactions, dividends, kinds=None):
     kinds = kinds or {}
     suggested = set()
     for symbol in sorted({t.symbol for t in transactions}):
-        per_share = dividends.get(symbol)
-        if per_share is None or per_share.empty:
-            continue
-        own = [t for t in transactions if t.symbol == symbol]
-        held = shares_held(own, pd.DatetimeIndex(per_share.index) - pd.Timedelta(days=1))[symbol]
-        earned = {
-            pd.Timestamp(d).date(): shares * amount
-            for d, amount, shares in zip(per_share.index, per_share.values, held.values)
-            if shares > 0
-        }
-        for t in own:
-            if t.side != BUY or t.company_equity or t.scrip_dividend or t.split:  # none of these is a guess at scrip
+        earned = dividends_earned(symbol, transactions, dividends)
+        for t in transactions:
+            if t.symbol != symbol or t.type is not TransactionType.BUY or t.split:  # none of these is a guess at scrip
                 continue
-            candidates = [
-                (abs((t.trade_date - day).days), day)
+            alike = [
+                day
                 for day, value in earned.items()
-                if SCRIP_WINDOW_DAYS[0] <= (t.trade_date - day).days <= SCRIP_WINDOW_DAYS[1]
-                and value
-                and SCRIP_AMOUNT_RATIO[0] <= t.amount / value <= SCRIP_AMOUNT_RATIO[1]
+                if SCRIP_AMOUNT_RATIO[0] <= t.amount / value <= SCRIP_AMOUNT_RATIO[1]
             ]
-            if candidates:
-                day = min(candidates)[1]
-                if (symbol, day) not in kinds:
-                    suggested.add((symbol, day))
+            day = nearest_dividend(t, alike)
+            if day and (symbol, day) not in kinds:
+                suggested.add((symbol, day))
     return suggested
 
 
 def scrip_purchases(transactions, payments):
-    """Ids of the purchases that are shares received for scrip dividends.
+    """Ids of the purchases that are shares received for scrip dividends: those recorded as such, and those recognized
+    (see recognized_scrip)."""
+    recorded = {t.id for t in transactions if t.scrip_dividend and t.id is not None}
+    return recorded | recognized_scrip(transactions, payments).keys()
 
-    Shares recorded as a scrip dividend always are. Any other dividend marked SCRIP claims at most one purchase of the
+
+def recognized_scrip(transactions, payments):
+    """{purchase id: ex-dividend date} of the normal purchases that are taken for the shares of a scrip dividend.
+
+    Any dividend marked SCRIP without a transaction recorded as such claims at most one purchase of the
     same stock within SCRIP_WINDOW_DAYS of its ex-dividend date: the one worth closest to the dividend, up to
     SCRIP_AMOUNT_RATIO[1] times it. The lower ratio applies too unless the customer marked the dividend (they may have
     taken only part of it as shares). A purchase counts for the nearest dividend it qualifies for; company equity
     purchases never count.
     """
-    ids = {t.id for t in transactions if t.scrip_dividend and t.id is not None}
     scrip = [p for p in payments if p.kind == SCRIP and p.source != 'recorded' and p.local_amount]
     claims = {}  # (symbol, ex_date) -> [(distance from the dividend's amount, days from its ex-date, purchase id)]
     for t in transactions:
-        if t.side != BUY or t.id is None or t.split or t.scrip_dividend or t.company_equity:
+        if t.type is not TransactionType.BUY or t.id is None or t.split:
             continue
         matches = []
         for p in scrip:
@@ -449,7 +490,35 @@ def scrip_purchases(transactions, payments):
         if matches:
             days, ex_date, distance = min(matches)
             claims.setdefault((t.symbol, ex_date), []).append((distance, days, t.id))
-    return ids | {min(claim)[2] for claim in claims.values()}
+    return {min(claim)[2]: ex_date for (_, ex_date), claim in claims.items()}
+
+
+@dataclass(frozen=True)
+class TypeChange:
+    """What changing the type of a transaction does, besides calculating the figures again."""
+
+    transaction: Transaction  # with its new type
+    marked_as_cash: date | None = None  # ex-dividend date of the dividend that it was the shares of
+    recognized_for: date | None = None  # that of the one for which it still counts as scrip, although it is a Buy
+
+
+def type_change(changed, previous, transactions, dividends, kinds):
+    """`transactions` are those there will be, splits included, with `changed`, whose type was `previous`.
+
+    With a scrip dividend that becomes a normal purchase, the customer says that it isn't the shares of its dividend.
+    That dividend is marked as cash if it would still count as scrip: usually this same purchase would be recognized."""
+    if changed.type is not TransactionType.BUY:
+        return TypeChange(changed)
+    symbol, marked = changed.symbol, None
+    payments = dividend_payments(transactions, dividends, {}, kinds)
+    if previous is TransactionType.SCRIP:
+        own = nearest_dividend(changed, dividends_earned(symbol, transactions, dividends))
+        if any(
+            p.ex_date == own and p.symbol == symbol and p.kind == SCRIP and p.source != 'recorded' for p in payments
+        ):
+            marked = own
+            payments = dividend_payments(transactions, dividends, {}, {**kinds, (symbol, own): CASH})
+    return TypeChange(changed, marked, recognized_scrip(transactions, payments).get(changed.id))
 
 
 def as_free_shares(transactions, scrip_ids):

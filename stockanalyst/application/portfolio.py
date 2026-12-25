@@ -74,7 +74,7 @@ class PortfolioService:
 
     def _payments(self, customer, transactions, fx):
         symbols = sorted({t.symbol for t in transactions})
-        dividends = {s: accounting.unadjust(self.tickers.dividends(s), self.tickers.splits(s)) for s in symbols}
+        dividends = {s: self.tickers.paid_dividends(s) for s in symbols}
         return accounting.dividend_payments(transactions, dividends, fx, self.customers.dividend_kinds(customer))
 
     def scrip_purchase_ids(self, customer: Customer) -> set:
@@ -156,6 +156,6 @@ class PortfolioService:
             return []
         currencies = self._currencies(held)
         today = self.clock().date()
-        dividends = {s: accounting.unadjust(self.tickers.dividends(s), self.tickers.splits(s)) for s in held}
+        dividends = {s: self.tickers.paid_dividends(s) for s in held}
         rates = {s: accounting.rate_on(self.fx_rates(currencies[s]), today) for s in held}
         return accounting.project_dividends(held, dividends, rates, today, years)

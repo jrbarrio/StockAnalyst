@@ -5,7 +5,7 @@ from decimal import Decimal
 from stockanalyst.adapters.postgres import PostgresAdapter
 from stockanalyst.domain.customers import Customer, WatchlistEntry
 from stockanalyst.domain.errors import ImportChanged, PortfolioChanged
-from stockanalyst.domain.portfolio import Recorded, Transaction
+from stockanalyst.domain.portfolio import CASH, Recorded, Transaction
 
 SIGN_IN_SQL = """
     INSERT INTO customers (auth_provider, subject, email, name)
@@ -21,6 +21,15 @@ INSERT_TRANSACTION = """
     INSERT INTO customer_transactions (customer_id, ticker, trade_date, side, shares, price, company_equity,
                                        scrip_dividend)
     VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+"""
+SET_KIND = """
+    INSERT INTO customer_dividends (customer_id, ticker, ex_date, kind) VALUES (%s, %s, %s, %s)
+    ON CONFLICT (customer_id, ticker, ex_date) DO UPDATE SET kind = EXCLUDED.kind
+"""
+SELECT_TRANSACTIONS = """
+    SELECT ticker, trade_date, side, shares::float8, price::float8, id, company_equity, scrip_dividend
+    FROM customer_transactions
+    WHERE customer_id = %s ORDER BY trade_date, id
 """
 SELECT_KINDS = 'SELECT ticker, ex_date, kind FROM customer_dividends WHERE customer_id = %s'
 
@@ -63,15 +72,7 @@ class PostgresCustomerRepository(PostgresAdapter):
             conn.execute('DELETE FROM customer_watchlist WHERE customer_id = %s AND ticker = %s', (customer_id, symbol))
 
     def transactions(self, customer_id):
-        rows = self._query(
-            """
-            SELECT ticker, trade_date, side, shares::float8, price::float8, id, company_equity, scrip_dividend
-            FROM customer_transactions
-            WHERE customer_id = %s ORDER BY trade_date, id
-        """,
-            (customer_id,),
-        )
-        return [Transaction(*r) for r in rows]
+        return [Transaction(*r) for r in self._query(SELECT_TRANSACTIONS, (customer_id,))]
 
     def add_transaction(self, customer_id, transaction, checked):
         with self._connect() as conn:
@@ -81,9 +82,7 @@ class PostgresCustomerRepository(PostgresAdapter):
 
     def add_import(self, customer_id, expected, symbols, transactions, kinds):
         with self._connect() as conn, conn.cursor() as cur:  # one connection is one database transaction
-            ids = locked_transaction_ids(cur, customer_id)
-            cur.execute(SELECT_KINDS, (customer_id,))
-            if Recorded(ids, kinds_in(cur.fetchall())) != expected:
+            if locked(cur, customer_id) != expected:
                 raise ImportChanged
             cur.executemany(INSERT_FOLLOWED, [(customer_id, symbol) for symbol in symbols])
             cur.executemany(INSERT_TRANSACTION, [stored(customer_id, transaction) for transaction in transactions])
@@ -99,33 +98,47 @@ class PostgresCustomerRepository(PostgresAdapter):
                 'DELETE FROM customer_transactions WHERE customer_id = %s AND id = %s', (customer_id, transaction_id)
             )
 
+    def change_type(self, customer_id, transaction, cash_dividend, checked):
+        with self._connect() as conn:  # one connection is one database transaction
+            check_unchanged(conn, customer_id, checked)
+            conn.execute(
+                """
+                UPDATE customer_transactions SET side = %s, company_equity = %s, scrip_dividend = %s
+                WHERE customer_id = %s AND id = %s
+            """,
+                (
+                    transaction.side,
+                    transaction.company_equity,
+                    transaction.scrip_dividend,
+                    customer_id,
+                    transaction.id,
+                ),
+            )
+            if cash_dividend is not None:
+                conn.execute(SET_KIND, (customer_id, transaction.symbol, cash_dividend, CASH))
+
     def dividend_kinds(self, customer_id):
         return kinds_in(self._query(SELECT_KINDS, (customer_id,)))
 
     def set_dividend_kind(self, customer_id, symbol, ex_date, kind):
         with self._connect() as conn:
             conn.execute(LOCK_CUSTOMER, (customer_id,))  # an import could be adding the same one
-            conn.execute(
-                """
-                INSERT INTO customer_dividends (customer_id, ticker, ex_date, kind) VALUES (%s, %s, %s, %s)
-                ON CONFLICT (customer_id, ticker, ex_date) DO UPDATE SET kind = EXCLUDED.kind
-            """,
-                (customer_id, symbol, ex_date, kind),
-            )
+            conn.execute(SET_KIND, (customer_id, symbol, ex_date, kind))
 
     def watched_symbols(self):
         return [r[0] for r in self._query('SELECT DISTINCT ticker FROM customer_watchlist')]
 
 
-def locked_transaction_ids(connection, customer_id):
-    """Those that the customer has. They stay the same until the end of the database transaction."""
+def locked(connection, customer_id) -> Recorded:
+    """What the customer has recorded. It stays the same until the end of the database transaction."""
     connection.execute(LOCK_CUSTOMER, (customer_id,))
-    rows = connection.execute('SELECT id FROM customer_transactions WHERE customer_id = %s', (customer_id,)).fetchall()
-    return frozenset(row[0] for row in rows)
+    transactions = connection.execute(SELECT_TRANSACTIONS, (customer_id,)).fetchall()
+    kinds = connection.execute(SELECT_KINDS, (customer_id,)).fetchall()
+    return Recorded.of([Transaction(*row) for row in transactions], kinds_in(kinds))
 
 
 def check_unchanged(connection, customer_id, checked):
-    if locked_transaction_ids(connection, customer_id) != checked:
+    if locked(connection, customer_id) != checked:
         raise PortfolioChanged
 
 

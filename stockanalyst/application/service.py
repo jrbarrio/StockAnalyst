@@ -53,6 +53,10 @@ class TickerService:
     def dividends(self, symbol):
         return self.repository.dividends(symbol)
 
+    def paid_dividends(self, symbol):
+        """Dividend per share as it was paid, not adjusted for later splits, by ex-dividend date."""
+        return unadjust(self.dividends(symbol), self.splits(symbol))
+
     def technical_analysis(self, symbol):
         """Indicators, signals, risk metrics and a reading of the trend from the stored daily prices (see
         domain.technical.analyze). None if there are no prices."""

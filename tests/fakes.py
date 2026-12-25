@@ -11,7 +11,7 @@ from stockanalyst.domain.chat import Reply
 from stockanalyst.domain.customers import Customer, WatchlistEntry
 from stockanalyst.domain.errors import ImportChanged, PortfolioChanged
 from stockanalyst.domain.models import PRICE_COLUMNS, CompanyInfo, Identity, MarketData, TickerSnapshot
-from stockanalyst.domain.portfolio import Recorded
+from stockanalyst.domain.portfolio import CASH, Recorded
 
 
 def daily_prices(start='2024-01-01', end='2026-09-25', close=10.0):
@@ -140,11 +140,11 @@ class FakeCustomerRepository:
         if symbol not in symbols:
             symbols.append(symbol)
 
-    def transaction_ids_of(self, customer_id):
-        return frozenset(t.id for t in self.trades.get(customer_id, []))
+    def recorded(self, customer_id):
+        return Recorded.of(self.trades.get(customer_id, []), self.dividend_kinds(customer_id))
 
     def check_unchanged(self, customer_id, checked):
-        if self.transaction_ids_of(customer_id) != checked:
+        if self.recorded(customer_id) != checked:
             raise PortfolioChanged
 
     def remove_from_watchlist(self, customer_id, symbol, checked):
@@ -168,6 +168,12 @@ class FakeCustomerRepository:
         self.check_unchanged(customer_id, checked)
         self.trades[customer_id] = [t for t in self.trades.get(customer_id, []) if t.id != transaction_id]
 
+    def change_type(self, customer_id, transaction, cash_dividend, checked):
+        self.check_unchanged(customer_id, checked)
+        self.trades[customer_id] = [transaction if t.id == transaction.id else t for t in self.trades[customer_id]]
+        if cash_dividend is not None:
+            self.set_dividend_kind(customer_id, transaction.symbol, cash_dividend, CASH)
+
     def dividend_kinds(self, customer_id):
         return dict(self.kinds.get(customer_id, {}))
 
@@ -176,14 +182,14 @@ class FakeCustomerRepository:
         self.kinds.setdefault(customer_id, {})[symbol, ex_date] = kind
 
     def add_import(self, customer_id, expected, symbols, transactions, kinds):
-        if Recorded(self.transaction_ids_of(customer_id), self.dividend_kinds(customer_id)) != expected:
+        if self.recorded(customer_id) != expected:
             raise ImportChanged
         before = [deepcopy(kept.get(customer_id)) for kept in (self.watchlists, self.trades, self.kinds)]
         try:
             for symbol in symbols:
                 self.add_to_watchlist(customer_id, symbol)
             for transaction in transactions:
-                self.add_transaction(customer_id, transaction, self.transaction_ids_of(customer_id))
+                self.add_transaction(customer_id, transaction, self.recorded(customer_id))
             for (symbol, ex_date), kind in kinds.items():
                 self.set_dividend_kind(customer_id, symbol, ex_date, kind)
         except Exception:  # like a database transaction

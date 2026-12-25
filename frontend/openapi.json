@@ -222,6 +222,74 @@
         }
       }
     },
+    "/api/transactions/{transaction_id}/type": {
+      "put": {
+        "summary": "Change Type",
+        "description": "Changes nothing else of the transaction. With the type it already has, does nothing.",
+        "operationId": "change_type",
+        "parameters": [
+          {
+            "name": "transaction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Transaction Id"
+            }
+          },
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewType"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedTransaction"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/transactions/{transaction_id}": {
       "delete": {
         "summary": "Delete",
@@ -1859,6 +1927,55 @@
         "title": "AtAGlance",
         "description": "Each part is null if it couldn't be worked out."
       },
+      "ChangedTransaction": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["buy", "company_equity", "scrip", "sell"],
+            "title": "Type"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "shares": {
+            "type": "number",
+            "title": "Shares"
+          },
+          "marked_as_cash": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marked As Cash"
+          },
+          "recognized_for": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recognized For"
+          }
+        },
+        "type": "object",
+        "required": ["symbol", "type", "date", "shares", "marked_as_cash", "recognized_for"],
+        "title": "ChangedTransaction"
+      },
       "CheckedCall": {
         "properties": {
           "id": {
@@ -2190,6 +2307,7 @@
               "forbidden_origin",
               "not_found",
               "ticker_not_found",
+              "transaction_not_found",
               "oversold",
               "transactions_changed",
               "exchange_rate_not_loaded",
@@ -3544,7 +3662,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ListTransactions",
-        "description": "The customer's recorded purchases, sales, scrip dividends and splits, oldest first."
+        "description": "The customer's recorded purchases, sales, scrip dividends and splits, oldest first. `type` is what each one counts\nas and `recorded_type` what the customer recorded: a buy that counts as scrip was recognized as the shares of a\ndividend."
       },
       "MajorHolder": {
         "properties": {
@@ -3694,6 +3812,18 @@
         "type": "object",
         "required": ["symbol", "type", "date"],
         "title": "NewTransaction"
+      },
+      "NewType": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["buy", "company_equity", "scrip", "sell"],
+            "title": "Type"
+          }
+        },
+        "type": "object",
+        "required": ["type"],
+        "title": "NewType"
       },
       "NewsArticle": {
         "properties": {
@@ -5523,6 +5653,18 @@
             "enum": ["buy", "company_equity", "scrip", "sell", "split"],
             "title": "Type"
           },
+          "recorded_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["buy", "company_equity", "scrip", "sell"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Type"
+          },
           "date": {
             "type": "string",
             "format": "date",
@@ -5567,7 +5709,7 @@
           }
         },
         "type": "object",
-        "required": ["id", "symbol", "type", "date", "shares", "price", "amount", "split_ratio"],
+        "required": ["id", "symbol", "type", "recorded_type", "date", "shares", "price", "amount", "split_ratio"],
         "title": "Transaction"
       },
       "ValueChart": {

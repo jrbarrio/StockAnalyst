@@ -29,6 +29,10 @@ class TransactionsChanged(Exception):
         super().__init__(f'{symbol} now has {count} recorded transaction{"" if count == 1 else "s"}')
 
 
+class TransactionNotFound(Exception):
+    """The customer has no such transaction: they may have deleted it in another tab."""
+
+
 class TickerNotFound(Exception):
     """The market data provider has no prices for this symbol."""
 

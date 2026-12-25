@@ -8,8 +8,14 @@ from stockanalyst.application.ports import CustomerRepository
 from stockanalyst.application.service import TickerService
 from stockanalyst.domain import portfolio, screening
 from stockanalyst.domain.customers import Customer, VerifiedIdentity, WatchlistItem, normalize_symbol
-from stockanalyst.domain.errors import InvalidInput, PortfolioChanged, TickerNotLoaded, TransactionsChanged
-from stockanalyst.domain.portfolio import Transaction
+from stockanalyst.domain.errors import (
+    InvalidInput,
+    PortfolioChanged,
+    TickerNotLoaded,
+    TransactionNotFound,
+    TransactionsChanged,
+)
+from stockanalyst.domain.portfolio import Recorded, Transaction, TransactionType, TypeChange
 
 
 class CustomerService:
@@ -96,12 +102,13 @@ class CustomerService:
         with any other number it raises TransactionsChanged."""
         symbol = normalize_symbol(symbol)
 
-        def check(recorded):
+        def prepare(recorded, _):
             count = sum(t.symbol == symbol for t in recorded)
             if count != agreed:
                 raise TransactionsChanged(symbol, count)
+            return partial(self.repository.remove_from_watchlist, customer.id, symbol)
 
-        self._change(customer, check, partial(self.repository.remove_from_watchlist, customer.id, symbol))
+        self._change(customer, prepare)
 
     # --- Transactions --------------------------------------------------------
 
@@ -157,14 +164,12 @@ class CustomerService:
             scrip_dividend=bool(scrip_dividend),
         )
 
-        def check(recorded):
+        def prepare(recorded, _):
             own = [t for t in recorded if t.symbol == symbol]
             portfolio.position(symbol, self.with_splits([*own, transaction]))  # raises if oversold
+            return partial(self.repository.add_transaction, customer.id, transaction)
 
-        transaction_id = self._change(
-            customer, check, partial(self.repository.add_transaction, customer.id, transaction)
-        )
-        return replace(transaction, id=transaction_id)
+        return replace(transaction, id=self._change(customer, prepare))
 
     def sell_all(self, customer: Customer, symbol, trade_date, price=None) -> Transaction | None:
         """Sell every share held (the ticker moves to the observation list). None if nothing is held."""
@@ -176,20 +181,48 @@ class CustomerService:
     def delete_transaction(self, customer: Customer, transaction_id) -> None:
         """Delete a transaction, unless that would leave a later sale selling shares that were never bought."""
 
-        def check(recorded):
+        def prepare(recorded, _):
             if any(t.id == transaction_id for t in recorded):
                 portfolio.positions(self.with_splits([t for t in recorded if t.id != transaction_id]))
+            return partial(self.repository.delete_transaction, customer.id, transaction_id)
 
-        self._change(customer, check, partial(self.repository.delete_transaction, customer.id, transaction_id))
+        self._change(customer, prepare)
 
-    def _change(self, customer, check, change):
-        """Make a change that `check` allows with the transactions recorded. If they change meanwhile, such as in another
-        tab, it is checked again with the new ones."""
+    def change_type(self, customer: Customer, transaction_id, type_: TransactionType) -> TypeChange:
+        """Change only the type of a transaction. A scrip dividend that becomes a normal purchase can leave its dividend
+        marked as cash (see domain.portfolio.type_change). Raises TransactionNotFound, or OversoldError if a sale would
+        lack shares."""
+
+        def prepare(recorded, kinds):
+            current = next((t for t in recorded if t.id == transaction_id), None)
+            if current is None:
+                raise TransactionNotFound
+            symbol, changed = current.symbol, current.with_type(type_)
+            own = [changed if t.id == transaction_id else t for t in recorded if t.symbol == symbol]
+            with_splits = self.with_splits(own)
+            # Any type can leave a sale without shares: rounding down after a split, more shares can become fewer.
+            portfolio.position(symbol, with_splits)
+            dividends = {symbol: self.tickers.paid_dividends(symbol)}
+            effect = portfolio.type_change(changed, current.type, with_splits, dividends, kinds)
+
+            def save(checked):
+                if changed != current:
+                    self.repository.change_type(customer.id, changed, effect.marked_as_cash, checked)
+                return effect
+
+            return save
+
+        return self._change(customer, prepare)
+
+    def _change(self, customer, prepare):
+        """Make the change that `prepare` gives for the transactions and dividend choices recorded, unless it raises. If
+        they change meanwhile, such as in another tab, it is prepared again with the new ones."""
         while True:
             recorded = self.repository.transactions(customer.id)
-            check(recorded)
+            kinds = self.repository.dividend_kinds(customer.id)
+            change = prepare(recorded, kinds)
             try:
-                return change(checked=frozenset(t.id for t in recorded))
+                return change(checked=Recorded.of(recorded, kinds))
             except PortfolioChanged:
                 continue
 

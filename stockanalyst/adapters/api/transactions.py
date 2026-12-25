@@ -4,8 +4,8 @@ from fastapi import APIRouter
 
 from stockanalyst.adapters.api import schemas
 from stockanalyst.adapters.api.dependencies import Services, SignedInCustomer
-from stockanalyst.adapters.api.errors import CannotDelete
-from stockanalyst.domain.portfolio import BUY, SELL, OversoldError
+from stockanalyst.adapters.api.errors import CannotChangeType, CannotDelete
+from stockanalyst.domain.portfolio import BUY, SELL, OversoldError, TransactionType
 
 router = APIRouter(prefix='/api/transactions')
 
@@ -23,7 +23,8 @@ def listed(transaction, scrip):
     return schemas.Transaction(
         id=transaction.id,
         symbol=transaction.symbol,
-        type='split' if split else type_of(transaction, scrip),
+        type='split' if split else 'scrip' if transaction.id in scrip else type_of(transaction),
+        recorded_type=None if split else type_of(transaction),
         date=transaction.trade_date,
         shares=transaction.signed_shares if split else transaction.shares,
         price=None if split else transaction.price,
@@ -32,12 +33,8 @@ def listed(transaction, scrip):
     )
 
 
-def type_of(transaction, scrip=()) -> schemas.RecordedType:
-    if transaction.scrip_dividend or transaction.id in scrip:
-        return 'scrip'
-    if transaction.company_equity:
-        return 'company_equity'
-    return 'buy' if transaction.side == BUY else 'sell'
+def type_of(transaction) -> schemas.RecordedType:
+    return transaction.type.value
 
 
 @router.post('', status_code=201)
@@ -58,6 +55,26 @@ def record(new: schemas.NewTransaction, customer: SignedInCustomer, services: Se
         date=recorded.trade_date,
         shares=recorded.shares,
         price=recorded.price,
+    )
+
+
+@router.put('/{transaction_id}/type')
+def change_type(
+    transaction_id: schemas.TransactionId, new: schemas.NewType, customer: SignedInCustomer, services: Services
+) -> schemas.ChangedTransaction:
+    """Changes nothing else of the transaction. With the type it already has, does nothing."""
+    try:
+        change = services.customers.change_type(customer, transaction_id, TransactionType(new.type))
+    except OversoldError as error:
+        raise CannotChangeType(str(error)) from error
+    changed = change.transaction
+    return schemas.ChangedTransaction(
+        symbol=changed.symbol,
+        type=type_of(changed),
+        date=changed.trade_date,
+        shares=changed.shares,
+        marked_as_cash=change.marked_as_cash,
+        recognized_for=change.recognized_for,
     )
 
 

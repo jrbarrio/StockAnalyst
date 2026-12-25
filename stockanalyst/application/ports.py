@@ -89,19 +89,25 @@ class CustomerRepository(Protocol):
     def add_to_watchlist(self, customer_id: int, symbol: str) -> None:
         """Follow a ticker that is already stored. Adding it twice is a no-op."""
 
-    # The changes that depend on the transactions recorded say with which ones they were checked, by their ids. With any
-    # others they raise PortfolioChanged. Changes of the same customer at the same time wait for each other.
+    # The changes that depend on what is recorded say with what they were checked. If it is no longer that, they raise
+    # PortfolioChanged. Changes of the same customer at the same time wait for each other.
 
-    def remove_from_watchlist(self, customer_id: int, symbol: str, checked: frozenset) -> None:
+    def remove_from_watchlist(self, customer_id: int, symbol: str, checked: Recorded) -> None:
         """Stop following a ticker; its transactions are removed too."""
 
     def transactions(self, customer_id: int) -> list[Transaction]:
         """All the customer's transactions, oldest first."""
 
-    def add_transaction(self, customer_id: int, transaction: Transaction, checked: frozenset) -> int:
+    def add_transaction(self, customer_id: int, transaction: Transaction, checked: Recorded) -> int:
         """Store a transaction for a ticker the customer follows. Returns its id."""
 
-    def delete_transaction(self, customer_id: int, transaction_id: int, checked: frozenset) -> None: ...
+    def delete_transaction(self, customer_id: int, transaction_id: int, checked: Recorded) -> None: ...
+
+    def change_type(
+        self, customer_id: int, transaction: Transaction, cash_dividend: date | None, checked: Recorded
+    ) -> None:
+        """Store the type of `transaction`, and mark as cash the dividend of its ticker with the ex-dividend date
+        `cash_dividend`, if any: both, or nothing."""
 
     def dividend_kinds(self, customer_id: int) -> dict:
         """{(symbol, ex_date): 'cash' | 'scrip'} for the payments whose type the customer has set."""

@@ -657,6 +657,7 @@ def test_only_the_customer_can_export_their_portfolio(app, sign_in):
     [
         ('delete', 'transactions/99999999999999999999'),
         ('delete', 'transactions/0'),
+        ('put', 'transactions/0/type'),
         ('delete', 'watchlist/%00?transactions=0'),
         ('put', 'dividends/%00/2026-03-02'),
         ('put', 'dividends/TEF.MC/yesterday'),
@@ -665,3 +666,42 @@ def test_only_the_customer_can_export_their_portfolio(app, sign_in):
 def test_addresses_the_database_cannot_hold(sign_in, method, path):
     body = {'json': {'kind': 'cash'}} if method == 'put' else {}
     assert code(getattr(sign_in(), method)(f'/api/{path}', **body)) == (422, 'invalid_input')
+
+
+def test_change_the_type_of_a_transaction(services, sign_in):
+    prices = daily_prices()
+    prices.loc['2026-03-02', 'dividends'] = 0.5
+    services.tickers.repository.save(snapshot('TEF.MC', prices))
+    client = sign_in()
+    record(client)
+    record(client, shares=0.5, price=10, date='2026-03-10', type='company_equity')
+    address = f'/api/transactions/{client.get("/api/transactions").json()[1]["id"]}/type'
+
+    def changed(type_):
+        answer = client.put(address, json={'type': type_}).json()
+        shown = client.get('/api/transactions').json()[1]
+        assert answer['type'] == shown['recorded_type'] == type_
+        return shown['type'], answer['marked_as_cash'], answer['recognized_for']
+
+    assert changed('buy') == ('scrip', None, '2026-03-02')
+    assert changed('scrip') == ('scrip', None, None)
+    assert changed('buy') == ('buy', '2026-03-02', None)
+    assert client.get('/api/dividends').json()['payments'][0]['kind'] == 'cash'
+    assert changed('sell') == ('sell', None, None)
+    assert code(client.put(address, json={'type': 'split'})) == (422, 'invalid_input')
+    assert code(client.put(address, json={'type': 'buy'}, headers={'Origin': 'https://evil.example'})) == (
+        403,
+        'forbidden_origin',
+    )
+
+
+def test_types_that_cannot_be_changed(sign_in):
+    ana, luis = sign_in(ANA), sign_in(LUIS)
+    record(ana)
+    before = ana.get('/api/transactions').json()
+    address = f'/api/transactions/{before[0]["id"]}/type'
+    refused = ana.put(address, json={'type': 'sell'})
+    assert code(refused) == (409, 'oversold')
+    assert refused.json()['message'].startswith("Can't change the type: there wouldn't be enough shares (selling 10")
+    assert code(luis.put(address, json={'type': 'scrip'})) == (404, 'transaction_not_found')
+    assert ana.get('/api/transactions').json() == before

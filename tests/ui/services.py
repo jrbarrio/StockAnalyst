@@ -24,7 +24,7 @@ class ScenarioCustomerRepository(FakeCustomerRepository):
             for symbol in symbols:
                 self.add_to_watchlist(customer.id, symbol)
             for transaction in transactions:
-                self.add_transaction(customer.id, transaction, self.transaction_ids_of(customer.id))
+                self.add_transaction(customer.id, transaction, self.recorded(customer.id))
         return customer
 
 

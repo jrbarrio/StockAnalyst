@@ -33,11 +33,28 @@ Transactions are the only source of a customer's holdings. Shares, cost, gains a
 
 ## Correcting
 
-- **TX-09** Transactions can't be edited: delete and record again.
+- **TX-09** The type of a transaction can be changed, into any of the other three. Its ticker, date, shares and price
+  can't: delete it and record it again.
 - **TX-10** A deletion that would leave a later sale without enough shares is refused.
 - **TX-11** Deletion is immediate, without confirmation.
 - **TX-16** A change is checked again if the transactions have changed meanwhile, such as in another tab or by an import, so
-  that a sale never lacks shares. It holds for recording, deleting, and removing a ticker with its transactions.
+  that a sale never lacks shares. It holds for recording, deleting, changing a type, and removing a ticker with its
+  transactions. A type that has changed counts as a change, and so does how a dividend was received.
+
+### Changing the type
+
+- **TX-17** Everything is calculated as if the transaction had been recorded with its new type, with the price it has: that
+  of a scrip dividend, only for reference until then, becomes the price paid. Changing it back gives the previous
+  figures, except in TX-20.
+- **TX-18** A change that leaves a sale without enough shares, the transaction itself or another, is refused and changes
+  nothing. It is checked for every type: as a split rounds down to whole shares (SPL-03), more shares can become fewer.
+- **TX-19** A Scrip dividend changed to Buy leaves its dividend in cash ([DIV-17](../dividends/dividends-received.md)).
+- **TX-20** A Buy that was recognized as scrip, changed to Scrip dividend and back to Buy, is no longer recognized, because
+  of TX-19.
+- **TX-21** Any other transaction changed to Buy can be recognized as scrip at once (TX-13), and the answer says for which
+  dividend. So can a Scrip dividend, for a dividend other than its own.
+- **TX-22** A transaction that is no longer recorded can't be changed, and the message says so. Changing it to the type that
+  it already has does nothing.
 
 ## Splits
 
@@ -66,6 +83,6 @@ importing a file, which checks them with the same rules.
 - **TX-13** A purchase is labelled Scrip if it was recorded as such or was
   [recognized as scrip](../dividends/dividends-received.md#shares-received-for-scrip-dividends).
 
-Code: `application/customers.py` (`record`, `delete_transaction`), `domain/portfolio.py` (`position`,
-`split_transactions`), `adapters/api/transactions.py`, `frontend/src/pages/portfolio/Transactions.tsx`.
-Tests: `tests/test_customers.py`, `tests/test_portfolio.py`, `tests/test_api.py`.
+Code: `application/customers.py` (`record`, `delete_transaction`, `change_type`), `domain/portfolio.py` (`position`,
+`split_transactions`, `type_change`), `adapters/api/transactions.py`, `frontend/src/pages/portfolio/Transactions.tsx`.
+Tests: `tests/test_customers.py`, `tests/test_transaction_type.py`, `tests/test_portfolio.py`, `tests/test_api.py`.
