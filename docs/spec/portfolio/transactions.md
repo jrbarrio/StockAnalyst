@@ -36,6 +36,8 @@ Transactions are the only source of a customer's holdings. Shares, cost, gains a
 - **TX-09** Transactions can't be edited: delete and record again.
 - **TX-10** A deletion that would leave a later sale without enough shares is refused.
 - **TX-11** Deletion is immediate, without confirmation.
+- **TX-16** A change is checked again if the transactions have changed meanwhile, such as in another tab or by an import, so
+  that a sale never lacks shares. It holds for recording, deleting, and removing a ticker with its transactions.
 
 ## Splits
 

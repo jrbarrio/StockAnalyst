@@ -196,6 +196,23 @@ def test_columns_and_sheets_in_another_order(services, ana):
     assert preview.unused_columns == ['Notes']
 
 
+def strict(content):
+    """As Excel saves the kind of file that it calls Strict Open XML."""
+    names = {
+        b'"http://schemas.openxmlformats.org/officeDocument/2006/relationships"': b'"http://purl.oclc.org/ooxml/officeDocument/relationships"',
+        b'http://schemas.openxmlformats.org/spreadsheetml/2006/main': b'http://purl.oclc.org/ooxml/spreadsheetml/main',
+    }
+    for path in ('xl/workbook.xml', SHEET, TEXTS):
+        for usual, other in names.items():
+            content = changed(content, path, lambda xml, usual=usual, other=other: xml.replace(usual, other))
+    return content
+
+
+def test_strict_files_are_read(check):
+    [new] = check(strict(workbook([PURCHASE]))).added
+    assert (new.transaction.symbol, new.transaction.shares, new.transaction.price) == ('TEF.MC', 10, 4.5)
+
+
 def test_rows_left_empty_are_ignored(check):
     assert len(check(workbook([PURCHASE, [''] * 7 + [0], [None], PURCHASE])).added) == 2
 

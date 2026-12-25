@@ -67,12 +67,14 @@ them.
   last one, as a small file could otherwise take all the memory. Over them, the message says to divide the file and
   import the oldest rows first. Excel files are opened in a process of their own, two at once at most, which is stopped
   if it needs more than 1 GB or 20 seconds.
+- **IMP-28** The app works with four files at once at most, of all the customers, so that the pages still answer. Another
+  one isn't checked or recorded: the page says that the app is busy, and offers to check it again.
 - **IMP-05** The columns are found by their names, in any order and without regard to upper case. Name isn't needed. If
   another one is missing or repeated, the file is rejected; those that aren't of the format are named and not used. Amount
   is only needed in a CSV.
 - **IMP-06** A CSV can be in UTF-8 or Windows-1252, with `;`, `,` or tabs between columns. Empty rows are ignored.
 
-- **IMP-25** Of an Excel file, only the sheets Transactions and Dividends are read. Both are needed, although one can be
+- **IMP-25** Of an Excel file (`.xlsx`, also of the kind Strict Open XML), only the sheets Transactions and Dividends are read. Both are needed, although one can be
   empty. In Dividends, Received as is `Cash` or `Shares`. A row with nothing but its amount is empty.
 - **IMP-26** A cell with an error, or with a formula that nobody has calculated, is wrong: an empty price would be taken as
   the close of the day. A cell of text is read as in a CSV, and a time beside a date is ignored.

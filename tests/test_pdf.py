@@ -128,7 +128,8 @@ def test_nothing_is_lost_in_many_pages(services, ana, pages):
     repository = services.customers.repository
     repository.add_to_watchlist(ana.id, 'TEF.MC')
     for n in range(1, 5001):
-        repository.add_transaction(ana.id, Transaction('TEF.MC', date(2021, 1, 4) + timedelta(n // 4), BUY, n, 1))
+        purchase = Transaction('TEF.MC', date(2021, 1, 4) + timedelta(n // 4), BUY, n, 1)
+        repository.add_transaction(ana.id, purchase, repository.transaction_ids_of(ana.id))
     for n in range(60):
         repository.set_dividend_kind(ana.id, 'TEF.MC', date(2021, 1, 4) + timedelta(n), CASH)
     started = time.monotonic()

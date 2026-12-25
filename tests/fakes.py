@@ -9,7 +9,7 @@ import pandas as pd
 
 from stockanalyst.domain.chat import Reply
 from stockanalyst.domain.customers import Customer, WatchlistEntry
-from stockanalyst.domain.errors import ImportChanged
+from stockanalyst.domain.errors import ImportChanged, PortfolioChanged
 from stockanalyst.domain.models import PRICE_COLUMNS, CompanyInfo, Identity, MarketData, TickerSnapshot
 from stockanalyst.domain.portfolio import Recorded
 
@@ -140,7 +140,15 @@ class FakeCustomerRepository:
         if symbol not in symbols:
             symbols.append(symbol)
 
-    def remove_from_watchlist(self, customer_id, symbol):
+    def transaction_ids_of(self, customer_id):
+        return frozenset(t.id for t in self.trades.get(customer_id, []))
+
+    def check_unchanged(self, customer_id, checked):
+        if self.transaction_ids_of(customer_id) != checked:
+            raise PortfolioChanged
+
+    def remove_from_watchlist(self, customer_id, symbol, checked):
+        self.check_unchanged(customer_id, checked)
         if symbol in self.watchlists.get(customer_id, []):
             self.watchlists[customer_id].remove(symbol)
             self.trades[customer_id] = [t for t in self.trades.get(customer_id, []) if t.symbol != symbol]
@@ -149,13 +157,15 @@ class FakeCustomerRepository:
     def transactions(self, customer_id):
         return sorted(self.trades.get(customer_id, []), key=lambda t: (t.trade_date, t.id))
 
-    def add_transaction(self, customer_id, transaction):
+    def add_transaction(self, customer_id, transaction, checked):
+        self.check_unchanged(customer_id, checked)
         assert transaction.symbol in self.watchlists.get(customer_id, [])  # like the database foreign key
         transaction_id = next(self.transaction_ids)
         self.trades.setdefault(customer_id, []).append(replace(transaction, id=transaction_id))
         return transaction_id
 
-    def delete_transaction(self, customer_id, transaction_id):
+    def delete_transaction(self, customer_id, transaction_id, checked):
+        self.check_unchanged(customer_id, checked)
         self.trades[customer_id] = [t for t in self.trades.get(customer_id, []) if t.id != transaction_id]
 
     def dividend_kinds(self, customer_id):
@@ -166,15 +176,14 @@ class FakeCustomerRepository:
         self.kinds.setdefault(customer_id, {})[symbol, ex_date] = kind
 
     def add_import(self, customer_id, expected, symbols, transactions, kinds):
-        ids = frozenset(t.id for t in self.transactions(customer_id))
-        if Recorded(ids, self.dividend_kinds(customer_id)) != expected:
+        if Recorded(self.transaction_ids_of(customer_id), self.dividend_kinds(customer_id)) != expected:
             raise ImportChanged
         before = [deepcopy(kept.get(customer_id)) for kept in (self.watchlists, self.trades, self.kinds)]
         try:
             for symbol in symbols:
                 self.add_to_watchlist(customer_id, symbol)
             for transaction in transactions:
-                self.add_transaction(customer_id, transaction)
+                self.add_transaction(customer_id, transaction, self.transaction_ids_of(customer_id))
             for (symbol, ex_date), kind in kinds.items():
                 self.set_dividend_kind(customer_id, symbol, ex_date, kind)
         except Exception:  # like a database transaction

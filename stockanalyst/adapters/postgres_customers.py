@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from stockanalyst.adapters.postgres import PostgresAdapter
 from stockanalyst.domain.customers import Customer, WatchlistEntry
-from stockanalyst.domain.errors import ImportChanged
+from stockanalyst.domain.errors import ImportChanged, PortfolioChanged
 from stockanalyst.domain.portfolio import Recorded, Transaction
 
 SIGN_IN_SQL = """
@@ -15,6 +15,7 @@ SIGN_IN_SQL = """
     RETURNING id, email, name, created_at, last_login_at
 """
 
+LOCK_CUSTOMER = 'SELECT id FROM customers WHERE id = %s FOR UPDATE'  # until the end of the database transaction
 INSERT_FOLLOWED = 'INSERT INTO customer_watchlist (customer_id, ticker) VALUES (%s, %s) ON CONFLICT DO NOTHING'
 INSERT_TRANSACTION = """
     INSERT INTO customer_transactions (customer_id, ticker, trade_date, side, shares, price, company_equity,
@@ -56,8 +57,9 @@ class PostgresCustomerRepository(PostgresAdapter):
         with self._connect() as conn:
             conn.execute(INSERT_FOLLOWED, (customer_id, symbol))
 
-    def remove_from_watchlist(self, customer_id, symbol):
+    def remove_from_watchlist(self, customer_id, symbol, checked):
         with self._connect() as conn:
+            check_unchanged(conn, customer_id, checked)
             conn.execute('DELETE FROM customer_watchlist WHERE customer_id = %s AND ticker = %s', (customer_id, symbol))
 
     def transactions(self, customer_id):
@@ -71,14 +73,15 @@ class PostgresCustomerRepository(PostgresAdapter):
         )
         return [Transaction(*r) for r in rows]
 
-    def add_transaction(self, customer_id, transaction):
-        return self._query(f'{INSERT_TRANSACTION} RETURNING id', stored(customer_id, transaction))[0][0]
+    def add_transaction(self, customer_id, transaction, checked):
+        with self._connect() as conn:
+            check_unchanged(conn, customer_id, checked)
+            [row] = conn.execute(f'{INSERT_TRANSACTION} RETURNING id', stored(customer_id, transaction)).fetchall()
+            return row[0]
 
     def add_import(self, customer_id, expected, symbols, transactions, kinds):
         with self._connect() as conn, conn.cursor() as cur:  # one connection is one database transaction
-            cur.execute('SELECT id FROM customers WHERE id = %s FOR UPDATE', (customer_id,))
-            cur.execute('SELECT id FROM customer_transactions WHERE customer_id = %s', (customer_id,))
-            ids = frozenset(row[0] for row in cur.fetchall())
+            ids = locked_transaction_ids(cur, customer_id)
             cur.execute(SELECT_KINDS, (customer_id,))
             if Recorded(ids, kinds_in(cur.fetchall())) != expected:
                 raise ImportChanged
@@ -89,8 +92,9 @@ class PostgresCustomerRepository(PostgresAdapter):
                 [(customer_id, symbol, ex_date, kind) for (symbol, ex_date), kind in kinds.items()],
             )
 
-    def delete_transaction(self, customer_id, transaction_id):
+    def delete_transaction(self, customer_id, transaction_id, checked):
         with self._connect() as conn:
+            check_unchanged(conn, customer_id, checked)
             conn.execute(
                 'DELETE FROM customer_transactions WHERE customer_id = %s AND id = %s', (customer_id, transaction_id)
             )
@@ -100,6 +104,7 @@ class PostgresCustomerRepository(PostgresAdapter):
 
     def set_dividend_kind(self, customer_id, symbol, ex_date, kind):
         with self._connect() as conn:
+            conn.execute(LOCK_CUSTOMER, (customer_id,))  # an import could be adding the same one
             conn.execute(
                 """
                 INSERT INTO customer_dividends (customer_id, ticker, ex_date, kind) VALUES (%s, %s, %s, %s)
@@ -110,6 +115,18 @@ class PostgresCustomerRepository(PostgresAdapter):
 
     def watched_symbols(self):
         return [r[0] for r in self._query('SELECT DISTINCT ticker FROM customer_watchlist')]
+
+
+def locked_transaction_ids(connection, customer_id):
+    """Those that the customer has. They stay the same until the end of the database transaction."""
+    connection.execute(LOCK_CUSTOMER, (customer_id,))
+    rows = connection.execute('SELECT id FROM customer_transactions WHERE customer_id = %s', (customer_id,)).fetchall()
+    return frozenset(row[0] for row in rows)
+
+
+def check_unchanged(connection, customer_id, checked):
+    if locked_transaction_ids(connection, customer_id) != checked:
+        raise PortfolioChanged
 
 
 def stored(customer_id, transaction):

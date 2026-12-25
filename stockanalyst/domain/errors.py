@@ -14,6 +14,14 @@ class ImportChanged(Exception):
     """Importing the file would no longer do what the customer agreed to."""
 
 
+class PortfolioChanged(Exception):
+    """The customer's transactions are no longer those with which a change was checked: it has to be checked again."""
+
+
+class ImportsBusy(Exception):
+    """Too many files are being imported at this moment."""
+
+
 class TransactionsChanged(Exception):
     """A ticker has other transactions than those the customer agreed to delete with it."""
 

@@ -183,6 +183,62 @@ def test_deleting_a_purchase_that_a_later_sale_needs_is_refused(setup):
     assert [i.shares for i in customers.portfolio(ana)] == [6]
 
 
+@pytest.fixture
+def meanwhile(setup, monkeypatch):
+    """Makes another change just after the transactions are read, as another tab can."""
+    repository = setup[0].repository
+    read = repository.transactions
+
+    def arrange(change):
+        def read_once(customer_id):
+            recorded = read(customer_id)
+            monkeypatch.setattr(repository, 'transactions', read)
+            change()
+            return recorded
+
+        monkeypatch.setattr(repository, 'transactions', read_once)
+
+    return arrange
+
+
+def test_a_purchase_sold_meanwhile_is_not_deleted(setup, meanwhile):
+    customers, _ = setup
+    ana = customers.sign_in(ANA)
+    purchase = buy(customers, ana, 'TEF.MC', 10)
+    meanwhile(lambda: customers.record(ana, 'TEF.MC', SELL, 10, date(2026, 9, 5), 11))
+    with pytest.raises(OversoldError):
+        customers.delete_transaction(ana, purchase.id)
+    assert [t.side for t in customers.transactions(ana)] == [BUY, SELL]
+
+
+def test_two_sales_of_the_same_shares_are_not_recorded(setup, meanwhile):
+    customers, _ = setup
+    ana = customers.sign_in(ANA)
+    buy(customers, ana, 'TEF.MC', 10)
+    meanwhile(lambda: customers.record(ana, 'TEF.MC', SELL, 10, date(2026, 9, 5), 11))
+    with pytest.raises(OversoldError):
+        customers.record(ana, 'TEF.MC', SELL, 10, date(2026, 9, 5), 11)
+    assert len(customers.transactions(ana)) == 2
+
+
+def test_a_change_that_is_still_right_is_made(setup, meanwhile):
+    customers, _ = setup
+    ana = customers.sign_in(ANA)
+    meanwhile(lambda: buy(customers, ana, 'TEF.MC', 5))
+    buy(customers, ana, 'TEF.MC', 10)
+    assert [i.shares for i in customers.portfolio(ana)] == [15]
+
+
+def test_a_transaction_recorded_meanwhile_is_not_deleted_with_its_ticker(setup, meanwhile):
+    customers, _ = setup
+    ana = customers.sign_in(ANA)
+    buy(customers, ana, 'TEF.MC', 10)
+    meanwhile(lambda: buy(customers, ana, 'TEF.MC', 5))
+    with pytest.raises(TransactionsChanged, match='now has 2'):
+        customers.unwatch(ana, 'TEF.MC', agreed=1)
+    assert len(customers.transactions(ana)) == 2
+
+
 def test_unwatch_deletes_the_tickers_transactions(setup):
     customers, _ = setup
     ana = customers.sign_in(ANA)

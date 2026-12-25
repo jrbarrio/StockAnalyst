@@ -89,16 +89,19 @@ class CustomerRepository(Protocol):
     def add_to_watchlist(self, customer_id: int, symbol: str) -> None:
         """Follow a ticker that is already stored. Adding it twice is a no-op."""
 
-    def remove_from_watchlist(self, customer_id: int, symbol: str) -> None:
+    # The changes that depend on the transactions recorded say with which ones they were checked, by their ids. With any
+    # others they raise PortfolioChanged. Changes of the same customer at the same time wait for each other.
+
+    def remove_from_watchlist(self, customer_id: int, symbol: str, checked: frozenset) -> None:
         """Stop following a ticker; its transactions are removed too."""
 
     def transactions(self, customer_id: int) -> list[Transaction]:
         """All the customer's transactions, oldest first."""
 
-    def add_transaction(self, customer_id: int, transaction: Transaction) -> int:
+    def add_transaction(self, customer_id: int, transaction: Transaction, checked: frozenset) -> int:
         """Store a transaction for a ticker the customer follows. Returns its id."""
 
-    def delete_transaction(self, customer_id: int, transaction_id: int) -> None: ...
+    def delete_transaction(self, customer_id: int, transaction_id: int, checked: frozenset) -> None: ...
 
     def dividend_kinds(self, customer_id: int) -> dict:
         """{(symbol, ex_date): 'cash' | 'scrip'} for the payments whose type the customer has set."""
@@ -108,7 +111,7 @@ class CustomerRepository(Protocol):
 
     def add_import(self, customer_id: int, expected: Recorded, symbols, transactions, kinds) -> None:
         """Follow `symbols` and store `transactions` and `kinds`, {(symbol, ex_date): kind}: all of it, or nothing.
-        Raises ImportChanged if what the customer has isn't `expected`; two at the same time wait for each other."""
+        Raises ImportChanged if what the customer has isn't `expected`."""
 
     def watched_symbols(self) -> list[str]:
         """Every ticker followed by at least one customer."""

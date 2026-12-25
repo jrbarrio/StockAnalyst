@@ -1,5 +1,7 @@
 """The portfolio as a file, to download, and the files that can be added to it."""
 
+from contextlib import contextmanager
+from threading import BoundedSemaphore
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -8,7 +10,7 @@ from stockanalyst.adapters.api import schemas
 from stockanalyst.adapters.api.dependencies import Services, SignedInCustomer
 from stockanalyst.adapters.api.errors import sentence
 from stockanalyst.adapters.api.transactions import type_of
-from stockanalyst.domain.errors import FileRejected
+from stockanalyst.domain.errors import FileRejected, ImportsBusy
 
 MEDIA_TYPES = {
     'csv': 'text/csv',
@@ -16,6 +18,8 @@ MEDIA_TYPES = {
     'pdf': 'application/pdf',
 }
 LARGEST_FILE = 5 * 1024 * 1024  # bytes; the client also checks it, in importing.ts
+
+FILES_AT_ONCE = BoundedSemaphore(4)  # each takes a thread of the server for seconds, and the pages need them too
 
 router = APIRouter(prefix='/api')
 
@@ -47,6 +51,17 @@ async def uploaded_file(request: Request, customer: SignedInCustomer):
     return bytes(content)
 
 
+@contextmanager
+def turn():
+    """For the work with a file, once received: a slow connection takes no turn."""
+    if not FILES_AT_ONCE.acquire(blocking=False):
+        raise ImportsBusy
+    try:
+        yield
+    finally:
+        FILES_AT_ONCE.release()
+
+
 UploadedFile = Annotated[bytes, Depends(uploaded_file)]
 FILE_AS_BODY = {
     'requestBody': {
@@ -59,7 +74,8 @@ FILE_AS_BODY = {
 @router.post('/imports/check', openapi_extra=FILE_AS_BODY)
 def check_import(content: UploadedFile, customer: SignedInCustomer, services: Services) -> schemas.ImportPreview:
     """Records nothing."""
-    return described(services.importing.check(customer, content))
+    with turn():
+        return described(services.importing.check(customer, content))
 
 
 @router.post('/imports/tickers')
@@ -71,7 +87,8 @@ def download_ticker(ticker: schemas.NewTicker, customer: SignedInCustomer, servi
 @router.post('/imports', status_code=201, openapi_extra=FILE_AS_BODY)
 def import_file(agreed: str, content: UploadedFile, customer: SignedInCustomer, services: Services) -> schemas.Imported:
     """Records the file, if it still does what the customer agreed to: `agreed` comes from the check."""
-    plan = services.importing.record(customer, content, agreed)
+    with turn():
+        plan = services.importing.record(customer, content, agreed)
     return schemas.Imported(transactions=len(plan.added), dividends=len(plan.choices_added))
 
 

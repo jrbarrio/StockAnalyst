@@ -422,6 +422,16 @@ test.each([
   expect(importing.current()).toEqual({step: 'closed'});
 });
 
+test('a busy app says that nothing was imported, and the file can be checked again', async () => {
+  const busy = failure(503, 'imports_busy', 'The app is busy, so nothing was imported.');
+  const {user} = await importFile({[CHECK]: ready, [IMPORT]: inTurn(busy, {transactions: 1, dividends: 2})});
+  await user.click(await button(/^Add/));
+  expect(await panel().findByRole('alert')).toHaveTextContent('The app is busy, so nothing was imported.');
+  await user.click(await button('Check it again'));
+  await user.click(await button(/^Add/));
+  expect(await panel().findByText('Added 1 transaction and 2 choices.')).toBeVisible();
+});
+
 test('when the session has ended, the sign-in page appears', async () => {
   const signedOut = {...session, customer: null};
   await importFile({

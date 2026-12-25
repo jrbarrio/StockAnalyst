@@ -27,6 +27,7 @@ class Error(Model):
         'invalid_input',
         'file_rejected',
         'import_changed',
+        'imports_busy',
         'market_data_unavailable',
         'copilot_not_configured',
         'copilot_limit',

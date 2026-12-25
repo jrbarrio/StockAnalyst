@@ -35,7 +35,10 @@ AT_ONCE = BoundedSemaphore(2)  # processes; the other files wait
 PROJECT = Path(__file__).parents[3]
 WORKBOOK = 'xl/workbook.xml'
 WORKBOOK_LINKS = 'xl/_rels/workbook.xml.rels'
-LINKS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+LINK_IDS = (  # the second one, in the files that Excel calls Strict Open XML
+    'http://schemas.openxmlformats.org/officeDocument/2006/relationships id',
+    'http://purl.oclc.org/ooxml/officeDocument/relationships id',
+)
 TEXTS = 'xl/sharedstrings.xml'  # in lower case
 CELL_REFERENCE = re.compile('([A-Z]{1,3})([0-9]{1,7})')
 TOO_LARGE = 'The Excel file is too large inside. Divide it into several files, and import the oldest rows first.'
@@ -148,7 +151,7 @@ def sheet_paths(archive):
         if name == 'sheet':
             if attributes['name'] in sheets:
                 raise FileRejected(UNREADABLE)  # each library could read a different one
-            sheets[attributes['name']] = links[attributes[f'{LINKS} id']]
+            sheets[attributes['name']] = links[next(attributes[key] for key in LINK_IDS if key in attributes)]
 
     parse(archive.read(WORKBOOK_LINKS), link)
     parse(archive.read(WORKBOOK), sheet)

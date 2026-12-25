@@ -1,13 +1,14 @@
 """Customer use cases: signing in, the tickers each customer follows, and their purchases and sales."""
 
 from dataclasses import replace
+from functools import partial
 
 from stockanalyst.application.loader import TickerLoader
 from stockanalyst.application.ports import CustomerRepository
 from stockanalyst.application.service import TickerService
 from stockanalyst.domain import portfolio, screening
 from stockanalyst.domain.customers import Customer, VerifiedIdentity, WatchlistItem, normalize_symbol
-from stockanalyst.domain.errors import InvalidInput, TickerNotLoaded, TransactionsChanged
+from stockanalyst.domain.errors import InvalidInput, PortfolioChanged, TickerNotLoaded, TransactionsChanged
 from stockanalyst.domain.portfolio import Transaction
 
 
@@ -94,10 +95,13 @@ class CustomerService:
         """Stop following a ticker. Its transactions are deleted too: `agreed` is how many the customer was told, and
         with any other number it raises TransactionsChanged."""
         symbol = normalize_symbol(symbol)
-        recorded = sum(t.symbol == symbol for t in self.repository.transactions(customer.id))
-        if recorded != agreed:
-            raise TransactionsChanged(symbol, recorded)
-        self.repository.remove_from_watchlist(customer.id, symbol)
+
+        def check(recorded):
+            count = sum(t.symbol == symbol for t in recorded)
+            if count != agreed:
+                raise TransactionsChanged(symbol, count)
+
+        self._change(customer, check, partial(self.repository.remove_from_watchlist, customer.id, symbol))
 
     # --- Transactions --------------------------------------------------------
 
@@ -152,9 +156,14 @@ class CustomerService:
             company_equity=bool(company_equity),
             scrip_dividend=bool(scrip_dividend),
         )
-        recorded = [t for t in self.repository.transactions(customer.id) if t.symbol == symbol]
-        portfolio.position(symbol, self.with_splits([*recorded, transaction]))  # raises if oversold
-        transaction_id = self.repository.add_transaction(customer.id, transaction)
+
+        def check(recorded):
+            own = [t for t in recorded if t.symbol == symbol]
+            portfolio.position(symbol, self.with_splits([*own, transaction]))  # raises if oversold
+
+        transaction_id = self._change(
+            customer, check, partial(self.repository.add_transaction, customer.id, transaction)
+        )
         return replace(transaction, id=transaction_id)
 
     def sell_all(self, customer: Customer, symbol, trade_date, price=None) -> Transaction | None:
@@ -166,12 +175,23 @@ class CustomerService:
 
     def delete_transaction(self, customer: Customer, transaction_id) -> None:
         """Delete a transaction, unless that would leave a later sale selling shares that were never bought."""
-        transactions = self.repository.transactions(customer.id)
-        remaining = [t for t in transactions if t.id != transaction_id]
-        if len(remaining) == len(transactions):
-            return
-        portfolio.positions(self.with_splits(remaining))  # raises OversoldError
-        self.repository.delete_transaction(customer.id, transaction_id)
+
+        def check(recorded):
+            if any(t.id == transaction_id for t in recorded):
+                portfolio.positions(self.with_splits([t for t in recorded if t.id != transaction_id]))
+
+        self._change(customer, check, partial(self.repository.delete_transaction, customer.id, transaction_id))
+
+    def _change(self, customer, check, change):
+        """Make a change that `check` allows with the transactions recorded. If they change meanwhile, such as in another
+        tab, it is checked again with the new ones."""
+        while True:
+            recorded = self.repository.transactions(customer.id)
+            check(recorded)
+            try:
+                return change(checked=frozenset(t.id for t in recorded))
+            except PortfolioChanged:
+                continue
 
     # --- Dividends -------------------------------------------------------------
 
