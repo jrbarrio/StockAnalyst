@@ -2,6 +2,7 @@
 the real one: only the network is replaced."""
 
 import json
+import time
 from itertools import count
 from typing import Any
 
@@ -52,8 +53,14 @@ def yahoo(monkeypatch, tmp_path_factory):
 
     class Yahoo:
         answer: Any = (200, chart(PRICES))
+        ends: list[int]  # of the prices asked for
+
+        def __init__(self):
+            self.ends = []
 
         def get(self, url, **options):
+            if 'period2' in (params := options.get('params') or {}):
+                self.ends.append(params['period2'])
             if isinstance(self.answer, Exception):
                 raise self.answer
             status, text = self.answer
@@ -85,6 +92,24 @@ def test_each_answer_of_yahoo(yahoo, answer, reason):
     assert len(provider.fetch(symbol).prices) == 2  # trying again doesn't get the old answer
 
 
+@pytest.fixture(params=['America/New_York', 'UTC', 'Europe/Madrid', 'Asia/Tokyo'])
+def time_zone(request, monkeypatch):
+    """That of the computer, which isn't always that of the exchange: on GitHub it is UTC."""
+    with monkeypatch.context() as patch:
+        patch.setenv('TZ', request.param)
+        time.tzset()
+        yield
+    time.tzset()
+
+
+@pytest.mark.usefixtures('time_zone')
+def test_the_prices_are_asked_for_until_now(yahoo):
+    before = int(time.time())
+    YFinanceProvider().fetch(next(symbols))
+    assert yahoo.ends and all(before <= end <= time.time() for end in yahoo.ends)
+
+
+@pytest.mark.usefixtures('time_zone')
 def test_a_failure_after_finding_the_time_zone(yahoo):
     symbol, provider = next(symbols), YFinanceProvider()
     provider.fetch(symbol)

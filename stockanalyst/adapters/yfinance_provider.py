@@ -181,7 +181,7 @@ class YFinanceProvider:
 
     @staticmethod
     def _prices(t):
-        end = datetime.now()
+        end = datetime.now(UTC)  # yfinance takes a time without a zone as that of the exchange
         try:
             data = t.history(start=end - timedelta(days=365 * HISTORY_YEARS), end=end, auto_adjust=False)
         except YFRateLimitError:

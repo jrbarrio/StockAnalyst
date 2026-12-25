@@ -19,7 +19,8 @@ the stored copy.
 
 - **LOAD-03** The full daily price history (up to 100 years) with dividends and splits; company info; annual and quarterly
   statements; analyst ratings and price targets; holders; news.
-- **LOAD-04** Days without a close are discarded. Dates are the exchange's trading days.
+- **LOAD-04** Days without a close are discarded. Dates are the exchange's trading days. Prices are asked for up to
+  the present moment, whatever the time zone of the computer.
 - **LOAD-05** A symbol without prices is treated as not found and nothing is stored.
 - **LOAD-06** Everything other than prices is optional: a section that fails is logged and skipped.
 
