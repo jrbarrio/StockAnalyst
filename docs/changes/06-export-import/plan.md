@@ -4,7 +4,7 @@ Implements the [intent](intent.md). There are seven steps, each in its own commi
 importing it, and Excel and PDF are added to what already works. Each step updates its specs first, and ends with
 `npm run check` passing.
 
-Status: agreed on 2026-12-25. All the steps are done; the merge is left.
+Status: agreed on 2026-12-25. All the steps are done and merged into `main`.
 
 ## Before starting
 
