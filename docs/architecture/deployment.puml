@@ -9,6 +9,7 @@ Deployment_Node(machine, "Local machine", "Linux") {
   }
   Deployment_Node(venv, "Python environment", "Python 3.14, uv") {
     Container(web, "HTTP API", "FastAPI, uvicorn, port 8501", "make app. Also serves the client's files, built into frontend/dist/. Accepts connections only from this machine")
+    Container(excel, "Excel process", "Python, python-calamine", "One for each Excel file imported, two at once at most. Stopped if it needs more than 1 GB or 20 s")
     Container(loader, "Loader", "Python CLI", "make load, run on demand")
   }
   Deployment_Node(systemd, "systemd user timer", "stockanalyst-backup, optional: make db-backup-schedule") {
@@ -28,13 +29,14 @@ System_Ext(google, "Google Identity", "OpenID Connect provider")
 System_Ext(yahoo, "Yahoo Finance", "Market data")
 System_Ext(openrouter, "OpenRouter", "Language models, by default free ones")
 
-Rel(page, web, "Asks and changes", "HTTP, localhost:8501")
+Rel(page, web, "Asks and changes, downloads the portfolio and sends files to import", "HTTP, localhost:8501")
+Rel(web, excel, "Starts, to open a file", "stdin, stdout")
 Rel(web, db, "Reads and writes", "SQL, localhost:5432")
 Rel(loader, db, "Reads and writes", "SQL, localhost:5432")
 Rel(backup, db, "Dumps and restores", "pg_dump, pg_restore through docker compose exec")
 Rel(backup, backups, "Writes and reads", "Files")
 Rel(web, google, "Signs customers in", "OpenID Connect")
-Rel(web, yahoo, "Downloads a newly added ticker and its exchange rate", "HTTPS")
+Rel(web, yahoo, "Downloads a newly added or imported ticker and its exchange rate", "HTTPS")
 Rel(web, openrouter, "Relays each step of the Copilot", "HTTPS")
 Rel(loader, yahoo, "Downloads tickers and exchange rates", "HTTPS")
 

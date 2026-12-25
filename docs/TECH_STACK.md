@@ -86,8 +86,8 @@ The `stockanalyst` package is hexagonal (ports and adapters):
 
 `frontend/` is the React client: `src/api/` asks the API, with types generated from its description, `src/pages/` and
 `src/components/` have the pages and their parts, `src/charts/` the charts, and `src/format.ts` writes the figures as
-Python does. The font, Red Hat Text, is there too, with its licence. `adapters/files/fonts/` has the same one in the two weights that
-the PDF uses, as TTF.
+Python does. The font, Red Hat Text, is there too, with its licence. `adapters/files/fonts/` has the
+same one in the two weights that the PDF uses, as TTF.
 
 `tests/test_architecture.py` fails if the domain or application code imports an adapter or an I/O library, or if the API
 imports another adapter or `bootstrap.py`.

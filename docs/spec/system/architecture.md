@@ -3,8 +3,9 @@
 A web app and a loader command, both over one Postgres database. Hexagonal: the core knows nothing about the web, Postgres,
 Yahoo Finance, OpenRouter or the formats of files.
 
-The web app is an HTTP API with a React client in the browser. One process serves both, and starts another
-for a moment to open each Excel file that is imported (IMP-04).
+The web app is an HTTP API with a React client in the browser. One process serves both, and starts another for a
+moment to open each Excel file that is imported ([IMP-04](../portfolio/export-and-import.md)). It works with four files at
+once at most, exported or imported (IMP-28).
 
 ```
 React client ─► HTTP API ─┐                                  ┌─ Postgres repositories ── Postgres
@@ -24,8 +25,8 @@ React client ─► HTTP API ─┐                                  ┌─ Post
 | Client | `frontend/` | The React client of the API, in TypeScript. No calculations: only formats and draws |
 
 - **ARC-01** Domain and application must not import adapters, `bootstrap`, FastAPI, Starlette, uvicorn, httpx2,
-  psycopg, yfinance, python-calamine, XlsxWriter or fpdf2. pandas, NumPy and TA-Lib are allowed. The API must not import other adapters or `bootstrap`.
-  `tests/test_architecture.py` enforces both.
+  psycopg, yfinance, python-calamine, XlsxWriter or fpdf2. pandas, NumPy and TA-Lib are allowed. The API must not import
+  other adapters or `bootstrap`. `tests/test_architecture.py` enforces both.
 - **ARC-02** The API talks only to the services, and the React client only to the API.
 
 ## Services
@@ -62,12 +63,14 @@ React client ─► HTTP API ─┐                                  ┌─ Post
   doesn't answer. The page stops there, instead of waiting again for each section. It has a button to try again.
   If it happens while signing in, the reason is only in the log.
 - **ARC-05** Each repository call takes a connection from a pool shared by all repositories, committing on success and
-  rolling back on error.
+  rolling back on error. Those that change a customer's transactions or dividend choices also lock that customer until
+  they end, so they wait for each other ([TX-16](../portfolio/transactions.md), IMP-20).
 - **ARC-06** Services take "today" from a clock that tests can replace. By default it is in UTC.
 - **ARC-07** The core is tested with in-memory adapters (`tests/fakes.py`). The pages are tested in a real browser over
   those adapters (`tests/ui/`), and the API without one (`tests/test_api.py`). The client has
-  tests of its own over a stand-in for the API (`frontend/src/**/*.test.ts`, `*.test.tsx`). The Postgres and yfinance adapters have almost no
-  automated tests.
+  tests of its own over a stand-in for the API (`frontend/src/**/*.test.ts`, `*.test.tsx`). The Postgres adapters have almost no
+  automated tests. The yfinance one has tests of how it tells errors apart (`tests/test_yfinance_provider.py`), but
+  hardly any of the data that it reads.
   In the UI tests a script stands in for the Copilot's language model, and `COPILOT_WITHOUT_KEY`, which only they read,
   starts the app as if there were no key.
 - **ARC-08** Every page has the same dark theme, whatever the browser prefers; there is no light one. The

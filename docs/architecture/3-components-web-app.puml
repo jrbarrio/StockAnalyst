@@ -6,7 +6,7 @@ title StockAnalyst - Web app components (C4 level 3)
 Person(customer, "Customer")
 
 Container_Boundary(client, "React client, frontend/src/, in the browser") {
-  Component(pages, "Pages", "App.tsx, pages/, components/, format.ts", "Pages, forms, the portfolio map and the alerts grid. Formats the values, and calculates nothing")
+  Component(pages, "Pages", "App.tsx, pages/, components/, format.ts", "Pages, forms, the portfolio map and the alerts grid. Formats the values, and calculates nothing. An import goes on while the customer is on other pages")
   Component(panel, "Copilot panel", "copilot/", "Keeps the conversation, uses the tools that the model asks for and asks the customer to confirm each change")
   Component(charts, "Charts", "charts/, theme.ts, Plotly", "Draws the charts, loaded only by the pages that have them")
   Component(queries, "Queries", "api/, TanStack Query", "Asks the API, with types generated from its description, and says whose page it is. Keeps ticker details for 15 minutes")
@@ -18,7 +18,7 @@ Container_Boundary(web, "HTTP API, stockanalyst/") {
     Component(session, "Sign-in and session", "session.py, dependencies.py, Authlib", "Google sign-in and the signed cookie. Finds the customer of each request")
     Component(routes, "Operations", "a module per area, schemas.py, errors.py", "Turn the results of the services into JSON, and their errors into a status, a code and a message")
     Component(copilotapi, "Copilot operation", "copilot.py, copilot_tools.py", "Relays a step of the conversation. Describes the tools to the model and checks the arguments it writes")
-    Component(fileapi, "File operations", "files.py", "Give the portfolio as a file, and receive those to import, up to 5 MB, without storing them")
+    Component(fileapi, "File operations", "files.py", "Give the portfolio as a file, and receive those to import, up to 5 MB, without storing them. Work with four at once at most")
     Component(files, "Client files", "app.py", "Serves the built client, frontend/dist/")
   }
 
@@ -31,14 +31,15 @@ Container_Boundary(web, "HTTP API, stockanalyst/") {
     Component(tickerloader, "TickerLoader", "application/loader.py", "Downloads a ticker, and its exchange rate, if not stored")
   }
 
-  Component(domain, "Domain", "domain/*.py, pandas, TA-Lib", "Models and pure logic: portfolio accounting, dividends, prices, technical analysis and screening. No I/O")
+  Component(domain, "Domain", "domain/*.py, pandas, TA-Lib", "Models and pure logic: portfolio accounting, dividends, prices, technical analysis, screening, and what an imported file says and adds. No I/O")
 
   Boundary(driven, "Driven adapters", "implement the ports in application/ports.py") {
-    Component(customerrepo, "PostgresCustomerRepository", "adapters/postgres_customers.py", "Implements CustomerRepository")
+    Component(customerrepo, "PostgresCustomerRepository", "adapters/postgres_customers.py", "Implements CustomerRepository. The changes to a customer's transactions wait for each other")
     Component(tickerrepo, "PostgresTickerRepository", "adapters/postgres_repository.py", "Implements TickerRepository")
-    Component(provider, "YFinanceProvider", "adapters/yfinance_provider.py", "Implements MarketDataProvider")
+    Component(provider, "YFinanceProvider", "adapters/yfinance_provider.py", "Implements MarketDataProvider. Tells a symbol that doesn't exist from one that can't be known now")
     Component(chatmodel, "OpenRouter", "adapters/openrouter.py, httpx2", "Implements ChatModel")
-    Component(fileadapters, "Files", "adapters/files/, python-calamine, XlsxWriter, fpdf2", "Implement PortfolioFileWriter for CSV, Excel and PDF, and PortfolioFileReader for CSV and Excel")
+    Component(fileadapters, "Files", "adapters/files/, XlsxWriter, fpdf2", "Implement PortfolioFileWriter for CSV, Excel and PDF, and PortfolioFileReader for CSV and Excel")
+    Component(exceltables, "Excel process", "adapters/files/excel_tables.py, python-calamine", "Opens one Excel file and ends. Has limits of memory and time, as the file comes from outside")
   }
 
   Component(pool, "Connection pool", "psycopg_pool, created in bootstrap.py", "Up to 10 connections shared by both repositories, each checked before use")
@@ -54,7 +55,7 @@ Rel(pages, charts, "Draws with")
 Rel(pages, queries, "Gets and changes data with")
 Rel(customer, panel, "Asks, and confirms changes")
 Rel(panel, queries, "Gets and changes data with")
-Rel(queries, guard, "Asks and changes", "HTTP, JSON")
+Rel(queries, guard, "Asks and changes", "HTTP, JSON, files")
 Rel(guard, session, "Passes requests to")
 Rel(guard, routes, "Passes requests to")
 Rel(guard, files, "Passes requests to")
@@ -79,9 +80,11 @@ Rel(customers, tickerloader, "Loads a newly added ticker")
 
 Rel(transfer, portfolio, "Gets what the portfolio is worth")
 Rel(transfer, customers, "Gets transactions and dividend types")
+Rel(transfer, tickers, "Gets prices, dividends and splits")
 Rel(transfer, tickerloader, "Loads the tickers that a file needs")
 Rel(transfer, customerrepo, "Stores an import")
 Rel(transfer, fileadapters, "Writes and reads files with")
+Rel(fileadapters, exceltables, "Starts for each Excel file to import", "stdin, stdout")
 
 Rel(application, domain, "Applies logic from")
 

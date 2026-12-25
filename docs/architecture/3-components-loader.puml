@@ -18,7 +18,7 @@ Container_Boundary(loader, "Loader") {
   Boundary(driven, "Driven adapters", "implement the ports in application/ports.py") {
     Component(tickerrepo, "PostgresTickerRepository", "adapters/postgres_repository.py", "Saves each snapshot in one transaction")
     Component(customerrepo, "PostgresCustomerRepository", "adapters/postgres_customers.py", "Implements CustomerRepository")
-    Component(provider, "YFinanceProvider", "adapters/yfinance_provider.py", "Implements MarketDataProvider")
+    Component(provider, "YFinanceProvider", "adapters/yfinance_provider.py", "Implements MarketDataProvider. Tells a symbol that doesn't exist from one that can't be known now")
   }
 
   Component(pool, "Connection pool", "psycopg_pool, created in bootstrap.py", "Up to 10 connections shared by both repositories, each checked before use")

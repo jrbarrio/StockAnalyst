@@ -12,7 +12,7 @@ System_Ext(google, "Google Identity", "OpenID Connect provider")
 System_Ext(yahoo, "Yahoo Finance", "Prices, exchange rates, company data, dividends, analyst ratings and news")
 System_Ext(openrouter, "OpenRouter", "Language models, by default free ones")
 
-Rel(customer, stockanalyst, "Browses stocks and manages their portfolio", "Browser")
+Rel(customer, stockanalyst, "Browses stocks and manages their portfolio, which they can export and import as a file", "Browser")
 Rel(operator, stockanalyst, "Refreshes stored data, backs it up and restores it", "Command line")
 Rel(stockanalyst, google, "Signs customers in", "OpenID Connect")
 Rel(stockanalyst, yahoo, "Downloads ticker data and exchange rates", "HTTPS, yfinance")
