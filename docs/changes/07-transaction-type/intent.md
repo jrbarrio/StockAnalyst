@@ -1,6 +1,6 @@
 # 07 Change the type of a transaction: intent
 
-Status: decided, 2026-12-25. The plan is still to be written.
+Status: decided, 2026-12-25. The [plan](plan.md) is agreed.
 
 ## Problem
 
