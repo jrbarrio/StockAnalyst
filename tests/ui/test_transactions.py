@@ -257,19 +257,29 @@ def test_a_recognized_purchase(transactions):
 @pytest.mark.spec('TX-10', 'TX-16', 'TX-22')
 def test_changes_in_another_tab(transactions):
     app = transactions('trader')
+    app.record('FLAT.MC', 'Buy', 5, 10, day=trading_day(95))
     other = AppPage(app.page.context.new_page(), app.url, app.screenshots)
     other.open()
     other.open_tab('Transactions')
-    app.change_type(2, 'Company equity')
-    app.change_type(2, 'Sell')
-    expect(app.alert).to_contain_text(f'of {trading_day(200)} to Sell')
-    other.panel.get_by_role('button', name='Delete').first.click()
-    expect(other.alert).to_contain_text('a later sale needs these shares')
+    app.change_type(3, 'Company equity')
+    app.change_type(3, 'Sell')
+    expect(app.panel.get_by_text(f'Changed 5 FLAT.MC of {trading_day(95)} to Sell')).to_be_visible()
+    # Only the new sale needs this purchase: without the change, it could be deleted.
+    assert [row[2:4] for row in other.list_rows('Date')[1:]] == [
+        ['Buy', '10'],
+        ['Sell', '6'],
+        ['Buy', '1'],
+        ['Buy', '5'],
+    ]
+    other.panel.get_by_role('button', name='Delete').nth(2).click()
+    expect(other.alert).to_contain_text(f'a later sale needs these shares (selling 5 FLAT.MC on {trading_day(95)}')
 
     app.panel.get_by_role('button', name='Delete').last.click()
-    expect(app.panel).to_contain_text('Transaction history (2)')
-    other.change_type(2, 'Buy')
+    expect(app.panel).to_contain_text('Transaction history (3)')
+    other.change_type(3, 'Buy')
     expect(other.alert).to_contain_text('This transaction is no longer recorded')
+    expect(other.panel).to_contain_text('Transaction history (3)')
+    other.panel.get_by_role('button', name='Delete').nth(2).click()
     expect(other.panel).to_contain_text('Transaction history (2)')
 
 
