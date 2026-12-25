@@ -1,6 +1,6 @@
 # Status
 
-Where each change stands, as of 2026-12-24. Update it when a change is started, finished or merged. The details are in
+Where each change stands, as of 2026-12-25. Update it when a change is started, finished or merged. The details are in
 the intent and plan of each one.
 
 ## Changes
@@ -12,10 +12,13 @@ the intent and plan of each one.
 | 03 Map redesign | Implemented, one check not done | Merged into `main` | [intent](changes/03-map-redesign/intent.md), [plan](changes/03-map-redesign/plan.md) |
 | 04 React frontend | Implemented | Merged into `main` | [intent](changes/04-react-frontend/intent.md), [plan](changes/04-react-frontend/plan.md) |
 | 05 Copilot | Implemented | Merged into `main` | [intent](changes/05-copilot/intent.md), [plan](changes/05-copilot/plan.md) |
+| 06 Export and import the portfolio | Decided, plan to be written | None yet | [intent](changes/06-export-import/intent.md) |
 
 ## Pending
 
-Nothing. The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
+The plan of [change 06](changes/06-export-import/intent.md).
+
+The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
 
 Known defects are in [known gaps](spec/known-gaps.md).
 
