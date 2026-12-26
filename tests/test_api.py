@@ -760,6 +760,15 @@ def test_choose_whether_a_split_counts(with_a_split):
     assert split() == [True, 10, None, None] and shares() == 30
 
 
+def test_the_question_says_if_the_purchase_counts_as_scrip(services, with_a_split):
+    prices = services.tickers.repository.prices('TEF.MC')
+    prices.loc['2026-03-09', 'dividends'] = 4.0  # 20 shares give the 80 EUR that the purchase of 10 at 8 is worth
+    services.tickers.repository.save(snapshot('TEF.MC', prices))
+    split, purchase = with_a_split.get('/api/transactions').json()[1:]
+    assert (purchase['type'], purchase['recorded_type']) == ('scrip', 'buy')
+    assert split['looks_recorded_by']['type'] == 'scrip'
+
+
 def test_choices_about_splits_that_are_refused(with_a_split, sign_in):
     before = with_a_split.get('/api/transactions').json()
 

@@ -192,13 +192,14 @@ def test_the_closest_purchase_and_then_the_oldest(services, ana):
     assert asked(services, ana) == {SPLIT: closest.id}
 
 
-def test_a_purchase_is_only_of_the_last_split_before_it(services):
+@pytest.mark.parametrize('counted', [True, False])
+def test_a_purchase_is_only_of_the_last_split_before_it(services, counted):
     services.tickers.repository.save(stock('VID.MC', splits={'2021-11-03': 1.05, '2021-12-01': 1.05}))
     ana = services.customers.sign_in(ANA)
     buy(services, ana, 1000, date(2020, 1, 13), 'VID.MC')
-    purchase = buy(services, ana, 52, date(2021, 12, 10), 'VID.MC')
+    purchase = buy(services, ana, 51, date(2021, 12, 10), 'VID.MC')  # they add 50 and 52: it looks like both
     assert asked(services, ana) == {date(2021, 12, 1): purchase.id}
-    services.customers.count_split(ana, 'VID.MC', date(2021, 12, 1), True)
+    services.customers.count_split(ana, 'VID.MC', date(2021, 12, 1), counted)
     assert asked(services, ana) == {}  # nor about the first one
 
 

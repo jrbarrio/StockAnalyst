@@ -297,6 +297,10 @@ SCENARIOS = {
     'splits': ([], [bought('SPLT.MC', 700, 7, 30), bought('MERGE.MC', 700, 10, 10)]),
     # Splits that were really scrip issues: they add 260 and 160 shares.
     'bonus': ([], [bought('BONUS.MC', 700, 6000, 2), bought('FIFTH.MC', 700, 800, 5)]),
+    'longbonus': (
+        [],
+        [bought('BONUS.MC', 700, 6000, 2), *(bought('FLAT.MC', 800 + n, 1, 10) for n in range(30))],
+    ),
     'scrip': (
         [],
         [

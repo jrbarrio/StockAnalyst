@@ -121,7 +121,8 @@ Bought 260 SAN.MC on 2020-12-03 at 2.4000.
   counts: 260 shares fewer." If the question was about a Buy with a price, it adds that those shares count at
   that cost, and that if they were free, their type can be changed to Scrip dividend.
 - While it is sent, and until the history has been read again, the buttons of the questions and of every row are disabled.
-  Then the focus goes to the button of the row of that split.
+  Then the focus goes to the message after a question, and stays on the button of the row otherwise. The first plan sent it
+  always to the row, which in a long history hid the message; the review found it.
 - On a phone the two buttons of a question are one above the other.
 
 ### The import
@@ -201,7 +202,7 @@ They need no other limit.
 Check: success criteria 1 to 6 in the browser.
 
 Result on 2026-12-26: criteria 2 to 6 pass in the browser, with a split that adds 260 shares to 6,000 and another that adds
-160 to 800. The focus moves to the row as soon as the choice is made, because with a quick answer the page can show that
+160 to 800. The focus moves as soon as the choice is made, because with a quick answer the page can show that
 before the new history.
 
 ## Step 3: the import and the Copilot
@@ -219,14 +220,33 @@ nothing of splits. The question is in Transactions in any case.
 
 ## Step 4: finish
 
-- [ ] GAP-06 goes from `known-gaps.md`, and what the intent leaves out is added. `STATUS.md`, `TECH_STACK.md` and the diagrams
+- [x] GAP-06 goes from `known-gaps.md`, and what the intent leaves out is added. `STATUS.md`, `TECH_STACK.md` and the diagrams
       if something in them changed.
-- [ ] The owner runs `make db-backup` and `make db-schema`, and tries it with SAN.MC. The app of this branch doesn't work
-      with their database before that.
-- [ ] A security review, and a review against `docs/REVIEW.md`, by an agent that didn't write the change.
-- [ ] `docs/IMPROVE.md`.
+- [x] The owner runs `make db-backup` and `make db-schema`. The app of this branch doesn't work with their database before
+      that.
+- [x] The owner tries it with SAN.MC. Done on 2026-12-26: it works.
+- [x] A security review, and a review against `docs/REVIEW.md`, by an agent that didn't write the change.
+- [x] `docs/IMPROVE.md`.
 
 Check: the six success criteria.
+
+Result of the review on 2026-12-26, tried with the real server and a temporary Postgres: nothing about security, one important
+finding and three nits, all fixed.
+
+| Finding | Fix |
+|---|---|
+| After answering a question in a long history, the page went down to the row and the message was out of view, also the reason of a refusal | The focus goes to the message. A browser test has a history longer than the screen |
+| No test noticed a purchase being compared with an earlier split when the last one doesn't count (SPL-10) | A test with 51 shares, which look like those of both |
+| No test noticed the question calling a recognized scrip a purchase | A test |
+| The `id` of a row's button had spaces | Hyphens |
+
+The review also compared the preview of 1,407 random imports with what the page asks afterwards: they were always the same.
+A backup from before this change is restored over the new table only after deleting `customer_splits`, as `TECH_STACK.md` says.
+
+Left open: the message of Delete, Change type and the button of a split is also out of view in a long history (GAP-19), which
+came with change 07 or before. On a phone the question is just
+below what is in view after recording (GAP-20). No real model has been asked about splits that don't count: the Copilot was tried with its
+stand-in.
 
 ## Agreed by the owner
 

@@ -103,9 +103,10 @@ Yahoo reports some scrip issues as splits. The customer may have recorded those 
 - **SPL-13** A choice is of the date of the split, not of the purchase. If Yahoo moves the split, it counts again. If the
   purchase is deleted, the split still doesn't count.
 - **SPL-14** The questions are between the form and the history, three at most and how many more there are. Each has two
-  answers: the shares are the same, and the split stops counting, or they are different, and both count.
+  answers: the shares are the same, and the split stops counting, or they are different, and both count. Then the focus
+  goes to the message that says what was done, or why not, so it is in view however long the history is.
 - **SPL-15** The row of a split that adds shares has a button that makes it stop counting, or count again. The choice is made
-  at once, without confirmation, and the focus stays in that row. The row of one that doesn't count shows no shares, and
+  at once, without confirmation, and the focus stays on it. The row of one that doesn't count shows no shares, and
   its help says how many it would add.
 - **SPL-16** When a split stops counting, the shares of the purchase in the question keep the price recorded as their cost,
   and the message says how to make them free: with Change type, into Scrip dividend.

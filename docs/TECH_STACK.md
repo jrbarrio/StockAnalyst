@@ -187,10 +187,12 @@ open page to see the new data: the browser keeps ticker details for 15 minutes.
 ```bash
 git pull
 uv sync
+make db-backup
 make db-schema   # applies schema changes and keeps the data
 ```
 
-Then restart the app.
+Then restart the app. If `make db-schema` is left out and there is a new table, the pages that use it fail with "Something went
+wrong", and the log names it.
 
 ### Back up and restore
 

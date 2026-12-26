@@ -4,7 +4,7 @@ Status: decided, 2026-12-26. The [plan](plan.md) is agreed.
 
 ## Problem
 
-Yahoo reports some scrip issues as splits ([GAP-06](../../spec/known-gaps.md)). The app adds the shares of every split to
+Yahoo reports some scrip issues as splits (it was GAP-06 of the [known gaps](../../spec/known-gaps.md)). The app adds the shares of every split to
 those held ([SPL-01](../../spec/portfolio/transactions.md#splits)), and this is wrong in two cases:
 
 1. **The customer recorded the shares too.** They count twice, so the value and the later dividends are too high.

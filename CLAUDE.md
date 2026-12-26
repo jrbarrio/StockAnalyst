@@ -35,7 +35,7 @@ npm run check:quick              # the same without test-ui
 npm run format                   # fix the formatting
 ```
 
-`make db-reset` deletes all data, after a backup unless `SKIP_BACKUP=1`. Market data can be downloaded again; customers' transactions and dividend choices can't.
+`make db-reset` deletes all data, after a backup unless `SKIP_BACKUP=1`. Market data can be downloaded again; customers' transactions and choices about dividends and splits can't.
 
 The app and loader read `DATABASE_URL` from the environment. `.env` configures the Postgres container and the Copilot (`OPENROUTER_API_KEY`, `OPENROUTER_MODEL`): `make app` loads all of it, the loader none.
 
@@ -64,7 +64,7 @@ Hexagonal: `domain/` (pure logic) ← `application/` (use cases and `ports.py` P
 
 These rules span several modules and are easy to break:
 
-- Holdings are derived entirely from transactions. Use `CustomerService.transactions()`, which adds split shares, rather than the repository's raw rows. Split transactions are derived on read, never stored, and have no id.
+- Holdings are derived entirely from transactions. Use `CustomerService.transactions()`, which adds split shares, rather than the repository's raw rows. Split transactions are derived on read, never stored, and have no id. A customer can choose that a split doesn't count (SPL-07): it adds no shares then, but prices and dividends are still unadjusted with it.
 - Yahoo's prices and dividends are split-adjusted, but customers record the shares and prices they actually had. Apply `portfolio.unadjust` to historical prices and dividends before combining them with shares held.
 - Scrip dividends are shares received instead of cash: they count as holdings with zero cost and not as money invested. They are either recorded as such or matched to a dividend by date and amount.
 - Transactions are in the ticker's quote currency, which may be a minor unit such as pence (`GBp`, see `MINOR_UNITS`). Portfolio totals are in `BASE_CURRENCY` (EUR), using exchange rates stored as ordinary tickers (`USDEUR=X`).

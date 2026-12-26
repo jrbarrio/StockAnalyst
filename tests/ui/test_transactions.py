@@ -444,9 +444,10 @@ def test_choose_about_a_split_with_the_keyboard_only(transactions):
     record_the_shares_of_the_split(app)
     app.split_questions.get_by_role('button', name=SAME).focus()
     app.page.keyboard.press('Enter')
-    count = app.split_button('Count', 'BONUS.MC')
-    expect(count).to_be_focused()
-    app.page.keyboard.press('Enter')
+    expect(app.alert.last.locator('xpath=..')).to_be_focused()
+    app.page.keyboard.press('Tab')
+    expect(app.panel.get_by_role('button', name='Change type').first).to_be_focused()
+    app.split_button('Count', 'BONUS.MC').press('Enter')
     expect(app.split_button("Don't count", 'BONUS.MC')).to_be_focused()
 
 
@@ -460,3 +461,18 @@ def test_the_question_about_a_split_on_a_phone(transactions):
     app.page.screenshot(path=app.screenshots / 'phone-split-question.png')
     assert same.bounding_box()['y'] < different.bounding_box()['y']
     assert app.main.evaluate('main => main.scrollWidth <= main.clientWidth')
+
+
+@pytest.mark.spec('SPL-14', 'ARC-09')
+@pytest.mark.parametrize(
+    'sold, told', [(None, 'no longer counts: 260 shares fewer'), (6520, "there wouldn't be enough")]
+)
+def test_what_an_answer_did_is_in_view_in_a_long_history(transactions, sold, told):
+    app = transactions('longbonus')
+    record_the_shares_of_the_split(app)
+    if sold:
+        app.record('BONUS.MC', 'Sell', sold, 3, day=trading_day(300))
+    answer(app, SAME)
+    message = app.panel.get_by_text(told)
+    expect(message).to_be_in_viewport(ratio=1)
+    expect(message.locator('xpath=ancestor::*[@tabindex="-1"][1]')).to_be_focused()

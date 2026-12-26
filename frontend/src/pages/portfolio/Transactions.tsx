@@ -45,7 +45,8 @@ function History({transactions}: {transactions: Transaction[]}) {
   const changes = [remove, changeType, chooseSplit];
   const failed = changes.find(({error}) => error)?.error;
   const disabled = changes.some(({isPending}) => isPending);
-  const splitToFocus = useRef<string>(null);
+  const result = useRef<HTMLDivElement>(null);
+  const focusIsDue = useRef(false);
   const forgetLast = () => changes.forEach(change => change.reset()); // only what the last one did is told
   const actions = {
     disabled,
@@ -59,17 +60,19 @@ function History({transactions}: {transactions: Transaction[]}) {
     },
     chooseSplit: (choice: SplitChoice) => {
       forgetLast();
-      splitToFocus.current = splitButton(choice.split);
+      focusIsDue.current = true;
       chooseSplit.mutate(choice);
     },
   };
 
   useEffect(() => {
-    if (!splitToFocus.current || !(chooseSplit.isSuccess || chooseSplit.isError)) return;
-    const button = document.getElementById(splitToFocus.current);
-    splitToFocus.current = null;
+    if (!focusIsDue.current || !(chooseSplit.isSuccess || chooseSplit.isError)) return;
+    focusIsDue.current = false;
+    const {split, purchase} = chooseSplit.variables;
     // Its question goes, or being disabled took the focus from the button. Anywhere else, the customer moved it.
-    if (document.activeElement?.matches('body, :disabled, .split-question *')) button?.focus();
+    if (!document.activeElement?.matches('body, :disabled, .split-question *')) return;
+    // The row can be far below the question, and what happened wouldn't be seen.
+    (purchase ? result.current : document.getElementById(splitButton(split)))?.focus();
   }); // in any render: a quick answer leaves none in between with the buttons disabled
 
   return (
@@ -81,9 +84,17 @@ function History({transactions}: {transactions: Transaction[]}) {
         <ImportButton />
       </div>
       <ImportPanel />
-      {failed && <Message kind="error">{failed.message}</Message>}
+      {failed && (
+        <div ref={result} tabIndex={-1}>
+          <Message kind="error">{failed.message}</Message>
+        </div>
+      )}
       {changeType.isSuccess && <Message kind="success">{changed(changeType.data)}</Message>}
-      {chooseSplit.isSuccess && <Message kind="success">{chosen(chooseSplit.data, chooseSplit.variables)}</Message>}
+      {chooseSplit.isSuccess && (
+        <div ref={result} tabIndex={-1}>
+          <Message kind="success">{chosen(chooseSplit.data, chooseSplit.variables)}</Message>
+        </div>
+      )}
       {transactions.length ? (
         <HistoryTable transactions={transactions} actions={actions} />
       ) : (
@@ -93,7 +104,7 @@ function History({transactions}: {transactions: Transaction[]}) {
   );
 }
 
-const splitButton = ({symbol, date}: Transaction) => `split ${symbol} ${date}`;
+const splitButton = ({symbol, date}: Transaction) => `split-${symbol}-${date}`;
 
 function changed({
   symbol,

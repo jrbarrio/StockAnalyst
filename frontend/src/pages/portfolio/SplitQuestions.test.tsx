@@ -82,7 +82,7 @@ test('the same shares: the split stops counting, and its row can make it count a
   const row = screen.getByRole('button', {name: COUNT}).closest('tr')!;
   expect(within(row).getByRole('cell', {name: /Split, not counted/})).toBeVisible();
   expect(within(row).queryByText('+260')).toBeNull();
-  await waitFor(() => expect(screen.getByRole('button', {name: COUNT})).toHaveFocus());
+  expect(screen.getByText(/no longer counts/).closest('[tabindex]')).toHaveFocus();
 
   await press(COUNT);
   expect(await screen.findByText(/counts again: it adds 260 shares/)).toBeVisible();
@@ -167,6 +167,7 @@ test.each([
   });
   await press(SAME);
   expect(await screen.findByRole('alert')).toHaveTextContent('The reason.');
+  expect(screen.getByRole('alert').parentElement).toHaveFocus();
   expect(readings(requests)).toBe(2);
   expect(question() !== null).toBe(isAsked);
   expect(screen.queryByText(/no longer counts/)).toBeNull();
