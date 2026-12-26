@@ -14,11 +14,11 @@ the intent and plan of each one.
 | 05 Copilot | Implemented | Merged into `main` | [intent](changes/05-copilot/intent.md), [plan](changes/05-copilot/plan.md) |
 | 06 Export and import the portfolio | Implemented | Merged into `main` | [intent](changes/06-export-import/intent.md), [plan](changes/06-export-import/plan.md) |
 | 07 Change the type of a transaction | Implemented | Merged into `main` | [intent](changes/07-transaction-type/intent.md), [plan](changes/07-transaction-type/plan.md) |
-| 08 Splits already recorded | Intent agreed, no plan yet | `choose-which-splits-count` | [intent](changes/08-splits-already-recorded/intent.md) |
+| 08 Splits already recorded | Plan proposed, not agreed | `choose-which-splits-count` | [intent](changes/08-splits-already-recorded/intent.md), [plan](changes/08-splits-already-recorded/plan.md) |
 
 ## Pending
 
-The plan of change 08. The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
+The owner's agreement on the [plan of change 08](changes/08-splits-already-recorded/plan.md#decisions-to-make). The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
 
 Known defects are in [known gaps](spec/known-gaps.md).
 
