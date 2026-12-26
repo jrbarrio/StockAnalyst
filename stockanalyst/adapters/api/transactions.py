@@ -95,6 +95,7 @@ def record(new: schemas.NewTransaction, customer: SignedInCustomer, services: Se
         scrip_dividend=new.type == 'scrip',
     )
     return schemas.RecordedTransaction(
+        id=recorded.id,
         symbol=recorded.symbol,
         type=type_of(recorded),
         date=recorded.trade_date,

@@ -401,7 +401,7 @@ def test_a_purchase_and_what_it_is_worth(sign_in):
     response = record(client)
     assert (response.status_code, response.json()) == (
         201,
-        {'symbol': 'TEF.MC', 'type': 'buy', 'date': '2026-01-05', 'shares': 10.0, 'price': 8.0},
+        {'id': 1, 'symbol': 'TEF.MC', 'type': 'buy', 'date': '2026-01-05', 'shares': 10.0, 'price': 8.0},
     )
     portfolio = client.get('/api/portfolio?period=max').json()
     assert (portfolio['figures']['value'], portfolio['figures']['total_gain']) == (100.0, 20.0)
@@ -537,6 +537,7 @@ def test_check_a_file(sign_in):
         'at_close': False,
         'far_close': None,
         'recorded_as': None,
+        'like_split': None,
     }
     dividend = {'row': 4, 'symbol': 'TEF.MC', 'ex_date': '2026-03-02', 'kind': 'cash', 'has_dividend': False}
     assert preview.json() == {

@@ -496,6 +496,7 @@ class NewTransaction(Model):
 
 
 class RecordedTransaction(Model):
+    id: int
     symbol: str
     type: RecordedType
     date: date
@@ -580,6 +581,7 @@ class FileTransaction(Model):
     recorded_as: (
         RecordedType | None
     )  # to add: the type of a recorded one equal in everything else, perhaps the same one
+    like_split: date | None  # to add: the date of the split whose shares it looks like, which would count twice
 
 
 class FileDividend(Model):

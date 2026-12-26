@@ -8,7 +8,7 @@ interface Props {
 }
 
 /** A change that the Copilot wants to make. Only its Confirm button makes it. */
-export function ConfirmationCard({entry: {proposal, state, problem}, onConfirm, onCancel}: Props) {
+export function ConfirmationCard({entry: {proposal, state, problem, remark}, onConfirm, onCancel}: Props) {
   const {title, details, note} = proposal;
   return (
     <div className="card stack confirmation" role="group" aria-label={title}>
@@ -34,6 +34,7 @@ export function ConfirmationCard({entry: {proposal, state, problem}, onConfirm, 
       )}
       {state === 'sending' && <p className="caption">Sending…</p>}
       {state === 'done' && <p className="green">✓ Done</p>}
+      {remark && <Message kind="warning">{remark}</Message>}
       {state === 'cancelled' && <p className="caption">Cancelled. Nothing was changed.</p>}
       {state === 'failed' && <Message kind="error">{problem}</Message>}
     </div>

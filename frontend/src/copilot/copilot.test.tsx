@@ -3,7 +3,7 @@ import {expect, test, vi} from 'vitest';
 import {type Schemas} from '../api/client';
 import {discardKeptData, queryClient} from '../api/queries';
 import {Failure, openApp} from '../testing/app';
-import {customer, news, prices, session, watchlist} from '../testing/data';
+import {customer, news, prices, session, transactions, watchlist} from '../testing/data';
 import {thinned} from './tools';
 
 type Use = NonNullable<Schemas['CheckedCall']['use']>;
@@ -338,7 +338,7 @@ test('long series are thinned, keeping the first and the last date', () => {
 // --- Changes ------------------------------------------------------------------------
 
 const BUY: Use = {tool: 'record_transaction', symbol: 'FLAT.MC', type: 'buy', date: '2026-12-01', shares: 123456789.5};
-const RECORDED = {symbol: 'FLAT.MC', type: 'buy', date: '2026-12-01', shares: 123456789.5, price: 11};
+const RECORDED = {id: 9, symbol: 'FLAT.MC', type: 'buy', date: '2026-12-01', shares: 123456789.5, price: 11};
 const SCRIP: Use = {tool: 'set_dividend_kind', symbol: 'DIVI.MC', ex_date: '2026-07-27', kind: 'scrip'};
 const card = (name: RegExp | string = 'Record this transaction?') => screen.findByRole('group', {name});
 const changesIn = (used: string[]) => used.filter(request => !/^GET|copilot/.test(request));
@@ -375,6 +375,38 @@ test.each([
   const shown = within(await card());
   expect(shown.getByText(shownShares)).toBeVisible();
   expect(shown.getByText(`${shownPrice}, in the ticker's currency`)).toBeVisible();
+});
+
+const split = transactions.find(({type}) => type === 'split')!;
+const alike = {id: 9, type: 'buy' as const, date: '2026-01-05', shares: 14, price: 11};
+
+test('the card says if what was recorded looks like the shares of a split', async () => {
+  const {ask, user, log} = await openCopilot([step(BUY), answer('Recorded.')], {
+    'POST /api/transactions': RECORDED,
+    'GET /api/transactions': [{...split, looks_recorded_by: alike}],
+  });
+  await ask('Buy');
+  await user.click(within(await card()).getByRole('button', {name: 'Confirm'}));
+  await within(log).findByText('Recorded.');
+  const remark = await within(await card()).findByText(/look like the 14 shares that the split of SPLT.MC/);
+  expect(remark).toHaveTextContent('say so in Transactions');
+});
+
+test.each<[string, Use, unknown]>([
+  ['another purchase looks like them', BUY, [{...split, looks_recorded_by: {...alike, id: 8}}]],
+  ['it is a sale', {...BUY, type: 'sell'}, [{...split, looks_recorded_by: alike}]],
+  ['it is not known', BUY, new Failure(500, {code: 'internal', message: 'Oops.'})],
+])('the card says nothing of splits if %s, and the change is made', async (_, use, listed) => {
+  const {ask, asked, user, log} = await openCopilot([step(use), answer('Recorded.')], {
+    'POST /api/transactions': RECORDED,
+    'GET /api/transactions': listed,
+  });
+  await ask('Buy');
+  await user.click(within(await card()).getByRole('button', {name: 'Confirm'}));
+  await within(log).findByText('Recorded.');
+  expect(await card()).toHaveTextContent('✓ Done');
+  expect(await card()).not.toHaveTextContent(/look like/);
+  expect(results(asked()[1]!)[0]).toContain('Done.');
 });
 
 test('cancelling changes nothing, and the model knows', async () => {

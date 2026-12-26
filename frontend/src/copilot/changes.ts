@@ -1,8 +1,8 @@
 /** The changes that the Copilot can make. What the customer confirms comes from the checked arguments of the tool, never
  * from the text of the model. */
 import {request} from '../api/client';
-import {dividendsQuery, lookUp, makeChange, watchlistQuery} from '../api/queries';
-import {number} from '../format';
+import {dividendsQuery, lookUp, makeChange, transactionsQuery, watchlistQuery} from '../api/queries';
+import {general, number} from '../format';
 import {DIVIDEND_KINDS, TRANSACTION_TYPES} from '../labels';
 import type {ChangingUse} from './tools';
 
@@ -13,6 +13,8 @@ export interface Proposal {
   /** Why it can't be made any more, if something changed on the page while the card was waiting. */
   obstacle?: () => Promise<string | null>;
   send: () => Promise<unknown>;
+  /** What the customer should know once it is made. */
+  remark?: () => Promise<string | null>;
 }
 
 type UseOf<N extends ChangingUse['tool']> = Extract<ChangingUse, {tool: N}>;
@@ -44,6 +46,7 @@ export function prepare(use: ChangingUse): Promise<Proposal | string> {
 async function transaction(use: UseOf<'record_transaction'>): Promise<Proposal> {
   const {symbol, type, date, shares, price} = use;
   const body = {symbol, type, date, shares, price};
+  let id: number;
   return {
     title: 'Record this transaction?',
     details: [
@@ -54,8 +57,22 @@ async function transaction(use: UseOf<'record_transaction'>): Promise<Proposal> 
       ['Date', date],
     ],
     note: (await follows(symbol)) ? undefined : `You don't follow ${symbol}: it will be followed too. ${DOWNLOAD}`,
-    send: () => makeChange(() => request('post', '/api/transactions', {body})),
+    send: async () => {
+      const recorded = await makeChange(() => request('post', '/api/transactions', {body}));
+      id = recorded.id;
+      return recorded;
+    },
+    remark: async () => (['buy', 'scrip'].includes(type) ? splitLike(id) : null),
   };
+}
+
+async function splitLike(id: number) {
+  const split = (await lookUp(transactionsQuery)).find(({looks_recorded_by: purchase}) => purchase?.id === id);
+  if (!split) return null;
+  return (
+    `These look like the ${general(split.shares)} shares that the split of ${split.symbol} on ${split.date} already ` +
+    'added. If they are the same, they count twice: say so in Transactions, in My portfolio.'
+  );
 }
 
 async function following({symbol}: UseOf<'follow_ticker'>): Promise<Proposal | string> {

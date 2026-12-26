@@ -216,6 +216,7 @@ function Verdict({preview, unknown}: {preview: Preview; unknown: Preview['missin
 /** What can be imported, but may be a mistake. */
 function RowsToCheck({added}: {added: Preview['added']}) {
   const far = added.filter(({far_close: close}) => close !== null).map(({row}) => row);
+  const likeSplit = added.filter(({like_split: split}) => split !== null).map(({row}) => row);
   const retyped = added.filter(({recorded_as: recorded}) => recorded !== null).map(({row}) => row);
   return (
     <>
@@ -227,6 +228,11 @@ function RowsToCheck({added}: {added: Preview['added']}) {
       {retyped.length > 0 && (
         <Message kind="warning">
           {`Check row${retyped.length > 1 ? 's' : ''} ${shortened(retyped)}: already recorded with another type, perhaps because you changed it after exporting the file. If you confirm, ${retyped.length > 1 ? 'they are' : 'it is'} added as well.`}
+        </Message>
+      )}
+      {likeSplit.length > 0 && (
+        <Message kind="warning">
+          {`Check row${likeSplit.length > 1 ? 's' : ''} ${shortened(likeSplit)}: ${likeSplit.length > 1 ? 'they look' : 'it looks'} like shares that a split already adds, and would count twice. After importing, the page asks whether they are the same.`}
         </Message>
       )}
     </>
@@ -265,6 +271,7 @@ function TransactionList({title, transactions}: {title: string; transactions: Sc
           at_close: atClose,
           far_close: farClose,
           recorded_as: recorded,
+          like_split: likeSplit,
         }) => (
           <tr key={row}>
             <td>{row}</td>
@@ -276,7 +283,10 @@ function TransactionList({title, transactions}: {title: string; transactions: Sc
               {TRANSACTION_TYPES[type]}
               {recorded && ` (already recorded as ${TRANSACTION_TYPES[recorded]})`}
             </td>
-            <td>{general(shares)}</td>
+            <td>
+              {general(shares)}
+              {likeSplit && ` (like the split of ${likeSplit})`}
+            </td>
             <td>
               {wholePrice(price)} {currency}
               {atClose && " (day's close)"}

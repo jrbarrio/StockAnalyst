@@ -2588,6 +2588,18 @@
               }
             ],
             "title": "Recorded As"
+          },
+          "like_split": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Like Split"
           }
         },
         "type": "object",
@@ -2601,7 +2613,8 @@
           "currency",
           "at_close",
           "far_close",
-          "recorded_as"
+          "recorded_as",
+          "like_split"
         ],
         "title": "FileTransaction"
       },
@@ -3790,7 +3803,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ListTransactions",
-        "description": "The customer's recorded purchases, sales, scrip dividends and splits, oldest first. `type` is what each one counts\nas and `recorded_type` what the customer recorded: a buy that counts as scrip was recognized as the shares of a\ndividend."
+        "description": "The customer's recorded purchases, sales, scrip dividends and splits, oldest first. `type` is what each one counts\nas and `recorded_type` what the customer recorded: a buy that counts as scrip was recognized as the shares of a\ndividend. `counted` is false for a split that the customer chose not to count: its `shares` are 0, and\n`shares_left_out` what it would add. `looks_recorded_by` is a purchase that may be the same shares that the split\nadded, and then they count twice: only the customer knows, and they answer in Transactions, in My portfolio."
       },
       "MajorHolder": {
         "properties": {
@@ -4774,6 +4787,10 @@
       },
       "RecordedTransaction": {
         "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
           "symbol": {
             "type": "string",
             "title": "Symbol"
@@ -4798,7 +4815,7 @@
           }
         },
         "type": "object",
-        "required": ["symbol", "type", "date", "shares", "price"],
+        "required": ["id", "symbol", "type", "date", "shares", "price"],
         "title": "RecordedTransaction"
       },
       "Risk": {

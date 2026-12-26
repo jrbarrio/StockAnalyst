@@ -17,6 +17,7 @@ export type Entry = {id: number} & (
       proposal: Proposal;
       state: 'waiting' | 'sending' | 'done' | 'cancelled' | 'failed';
       problem?: string;
+      remark?: string | null;
     }
 );
 export type ProposalEntry = Extract<Entry, {kind: 'proposal'}>;
@@ -190,6 +191,7 @@ export class Conversation {
       sent = true;
       const result = await proposal.send();
       this.change(id, {state: 'done'});
+      void this.addRemark(id, proposal);
       this.changes.push(`The customer confirmed this change and it is made: ${JSON.stringify(use)}.`);
       return `Done. The customer confirmed it and the change is made. ${JSON.stringify(result ?? {})}`;
     } catch (error) {
@@ -199,6 +201,15 @@ export class Conversation {
       if (!unclear) return refusal(error);
       this.changes.push(`The customer confirmed this change, but it may or may not be made: ${JSON.stringify(use)}.`);
       throw new ApiError('internal', 'The conversation has stopped because of the change above.');
+    }
+  }
+
+  /** The change is made: if this can't be known, there is just nothing else to say, and nothing waits for it. */
+  private async addRemark(id: number, proposal: Proposal) {
+    try {
+      this.change(id, {remark: await proposal.remark?.()});
+    } catch {
+      // The page has already noticed the error, if it stops it.
     }
   }
 

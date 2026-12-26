@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import pytest
 
 from stockanalyst.domain.errors import FileRejected, ImportChanged, MarketDataUnavailable, TickerNotFound
-from stockanalyst.domain.portfolio import BUY, CASH, SCRIP, SELL, Transaction, TransactionType
+from stockanalyst.domain.portfolio import BUY, CASH, SCRIP, SELL, Transaction, TransactionType, split_questions
 from tests.portfolios import (
     ANA,
     LUIS,
@@ -462,6 +462,71 @@ def test_a_type_changed_after_the_preview_stops_the_import(services, ana):
         services.importing.record(ana, content, agreed)
     services.importing.record(ana, content, services.importing.check(ana, content).plan.fingerprint)
     assert len(services.customers.transactions(ana)) == 2
+
+
+# --- Those that look like the shares of a split ----------------------------------
+
+SPLIT_DAY = date(2020, 11, 16)
+BEFORE_SPLIT = date(2020, 1, 13)
+SAME_SHARES = row('2020-12-03', 'SAN.MC', shares='260', price='2,4', amount='624')
+
+
+@pytest.fixture
+def ana_with_a_split(services, ana):
+    """Its split adds 260 shares to her 6,000."""
+    services.tickers.repository.save(stock('SAN.MC', splits={'2020-11-16': 1.043478}))
+    services.customers.record(ana, 'SAN.MC', BUY, 6000, BEFORE_SPLIT, 2)
+    return ana
+
+
+def alike(plan):
+    assert plan.ready
+    return [new.like_split for new in plan.added]
+
+
+def test_the_shares_of_a_split_are_marked_and_then_asked_about(services, ana_with_a_split, check, import_file):
+    plan = check(row(), SAME_SHARES)
+    assert alike(plan) == [None, SPLIT_DAY]
+    import_file(content_of(row(), SAME_SHARES), ana_with_a_split)
+    recorded, splits = services.customers.recorded_and_splits(ana_with_a_split)
+    [(split, purchase)] = split_questions(recorded, splits).items()
+    assert (split, purchase.shares) == (('SAN.MC', SPLIT_DAY), 260)
+
+
+def test_the_purchases_before_the_split_can_be_in_the_file_too(services, ana, check):
+    services.tickers.repository.save(stock('SAN.MC', splits={'2020-11-16': 1.043478}))
+    before = row('2020-01-13', 'SAN.MC', shares='6000', price='2', amount='12000')
+    assert alike(check(SAME_SHARES, before)) == [SPLIT_DAY, None]
+
+
+@pytest.mark.parametrize('counted', [True, False])
+def test_with_a_choice_already_made_nothing_is_marked(services, ana_with_a_split, check, counted):
+    services.customers.count_split(ana_with_a_split, 'SAN.MC', SPLIT_DAY, counted)
+    assert alike(check(SAME_SHARES)) == [None]
+
+
+@pytest.mark.parametrize(
+    'other', [{'shares': '400', 'amount': '960'}, {'day': '2021-03-01'}, {'day': '2020-11-13'}, {'type_': 'Sell'}]
+)
+def test_others_are_not_marked(ana_with_a_split, check, other):
+    written = {'day': '2020-12-03', 'ticker': 'SAN.MC', 'shares': '260', 'price': '2,4', 'amount': '624', **other}
+    assert alike(check(row(**written))) == [None]
+
+
+def test_only_the_one_that_the_page_will_ask_about_is_marked(services, ana_with_a_split, check):
+    assert alike(check(SAME_SHARES, SAME_SHARES)) == [SPLIT_DAY, None]
+    services.customers.record(ana_with_a_split, 'SAN.MC', BUY, 260, date(2020, 11, 20), 2)
+    assert alike(check(SAME_SHARES)) == [None]  # the recorded one is older
+
+
+def test_a_mark_that_appears_after_the_preview_stops_the_import(services, ana):
+    services.tickers.repository.save(stock('SAN.MC', splits={'2020-11-16': 1.043478}))
+    content = content_of(SAME_SHARES)
+    agreed = services.importing.check(ana, content).plan.fingerprint
+    services.customers.record(ana, 'SAN.MC', BUY, 6000, BEFORE_SPLIT, 2)  # now its split adds shares
+    with pytest.raises(ImportChanged):
+        services.importing.record(ana, content, agreed)
+    assert len(services.customers.repository.transactions(ana.id)) == 1
 
 
 # --- What the customer agrees to -------------------------------------------------

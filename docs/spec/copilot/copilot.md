@@ -38,6 +38,8 @@ confirm it, with the same requests as the pages.
 - **COP-16** It can make three changes: `record_transaction`, `follow_ticker` and `set_dividend_kind` (cash or scrip). The
   rules of the pages apply to them: see [Transactions](../portfolio/transactions.md),
   [Followed tickers](../tickers/followed-tickers.md) and [Dividends received](../dividends/dividends-received.md).
+  It can't choose whether a split counts. If what it records looks like the shares of a split (SPL-09), the card says so
+  once it is done, and that the choice is in Transactions. If that can't be known, the card says nothing.
 - **COP-15** Of what the pages get, the model isn't sent the value of each stock in the portfolio's chart, the moving
   averages of the prices or the addresses of the news. Series of more than 60 dates are cut to 60, evenly spaced, with the
   first and the last, and the model is told.

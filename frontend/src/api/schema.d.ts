@@ -866,6 +866,8 @@ export interface components {
       far_close: number | null;
       /** Recorded As */
       recorded_as: ('buy' | 'company_equity' | 'scrip' | 'sell') | null;
+      /** Like Split */
+      like_split: string | null;
     };
     /** FinancialStatement */
     FinancialStatement: {
@@ -1315,7 +1317,9 @@ export interface components {
      * ListTransactions
      * @description The customer's recorded purchases, sales, scrip dividends and splits, oldest first. `type` is what each one counts
      *     as and `recorded_type` what the customer recorded: a buy that counts as scrip was recognized as the shares of a
-     *     dividend.
+     *     dividend. `counted` is false for a split that the customer chose not to count: its `shares` are 0, and
+     *     `shares_left_out` what it would add. `looks_recorded_by` is a purchase that may be the same shares that the split
+     *     added, and then they count twice: only the customer knows, and they answer in Transactions, in My portfolio.
      */
     ListTransactions: {
       /**
@@ -1644,6 +1648,8 @@ export interface components {
     };
     /** RecordedTransaction */
     RecordedTransaction: {
+      /** Id */
+      id: number;
       /** Symbol */
       symbol: string;
       /**

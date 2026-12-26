@@ -144,6 +144,17 @@ def test_record_a_purchase(sign_in, button, rows, answer):
     assert any('9.5' in cell for cell in listed[-1]) == (button == 'Confirm')
 
 
+@pytest.mark.spec('COP-16', 'SPL-09')
+def test_record_the_shares_of_a_split(sign_in):
+    app = sign_in('bonus')
+    app.open_tab('Transactions')
+    app.ask_copilot('Buy 260 BONUS.MC at 2.4')
+    app.answer_proposal('Confirm')
+    expect(app.proposal).to_contain_text('These look like the 260 shares that the split of BONUS.MC')
+    expect(app.split_questions).to_have_count(1)
+    app.page.screenshot(path=app.screenshots / 'copilot-shares-of-a-split.png')
+
+
 @pytest.mark.spec('COP-16', 'COP-17')
 @pytest.mark.parametrize('button, count', [('Confirm', 4), ('Cancel', 3)])
 def test_follow_a_ticker(sign_in, button, count):

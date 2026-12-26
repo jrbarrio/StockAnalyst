@@ -42,6 +42,10 @@ SCRIPTS = {
         uses('record_transaction', symbol='FLAT.MC', type='buy', date=str(trading_day(10)), shares=3, price=9.5),
         tells_the_result,
     ],
+    'Buy 260 BONUS.MC at 2.4': [
+        uses('record_transaction', symbol='BONUS.MC', type='buy', date=str(trading_day(350)), shares=260, price=2.4),
+        tells_the_result,
+    ],
     'Follow FRESH.MC': [uses('follow_ticker', symbol='FRESH.MC'), tells_the_result],
     'I took the last FLAT.MC dividend in shares': [
         uses('set_dividend_kind', symbol='FLAT.MC', ex_date=str(trading_day(100)), kind='scrip'),

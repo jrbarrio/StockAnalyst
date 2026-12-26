@@ -206,9 +206,16 @@ before the new history.
 
 ## Step 3: the import and the Copilot
 
-- [ ] Specs: a new IMP-30, IMP-19 and COP-16.
-- [ ] The mark in `plan_import`, in `agreed` and in the preview. The description, the instructions and the line in the card.
-- [ ] Tests: a file with the purchase; one whose split already has a choice; a mark that appears after the preview; the card.
+- [x] Specs: a new IMP-30, IMP-19 and COP-16.
+- [x] The mark in `plan_import`, in `agreed` and in the preview. The description, the instructions and the line in the card.
+- [x] Tests: a file with the purchase; one whose split already has a choice; a mark that appears after the preview; the card.
+
+Result on 2026-12-26: marking takes 0.06 s at most for a file of 5,000 rows of 1 ticker, also with the same row repeated, or
+of 200 tickers, and 0.13 s with 1,000 tickers, all of them with nine splits.
+
+To know which purchase the card is about, `POST /api/transactions` also answers its `id`. The card reads the transactions
+again after recording: it is done meanwhile, the conversation goes on without waiting, and if they can't be read it says
+nothing of splits. The question is in Transactions in any case.
 
 ## Step 4: finish
 
