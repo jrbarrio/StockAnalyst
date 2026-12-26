@@ -145,6 +145,9 @@ export const transactions: Schemas['Transaction'][] = [
     price: 10,
     amount: 50,
     split_ratio: null,
+    counted: null,
+    shares_left_out: null,
+    looks_recorded_by: null,
   },
   {
     id: null,
@@ -156,6 +159,9 @@ export const transactions: Schemas['Transaction'][] = [
     price: 0,
     amount: null,
     split_ratio: 3,
+    counted: true,
+    shares_left_out: null,
+    looks_recorded_by: null,
   },
   {
     id: 1,
@@ -167,6 +173,9 @@ export const transactions: Schemas['Transaction'][] = [
     price: 8,
     amount: 800,
     split_ratio: null,
+    counted: null,
+    shares_left_out: null,
+    looks_recorded_by: null,
   },
 ];
 

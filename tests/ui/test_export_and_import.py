@@ -212,3 +212,14 @@ def test_a_file_exported_before_a_type_was_changed(transactions):
     expect(app.import_panel.get_by_role('button', name='Add 1 transaction')).to_be_enabled()
     app.import_panel.get_by_role('button', name='Cancel').click()
     expect(app.panel).to_contain_text('Transaction history (4)')
+
+
+@pytest.mark.spec('IMP-30', 'SPL-09')
+def test_a_file_with_the_shares_of_a_split(transactions):
+    app = transactions('bonus')
+    app.choose_file(file_of(f'{trading_day(350)};BONUS.MC;;Buy;260;2,4;EUR;624'))
+    expect(app.import_panel).to_contain_text('like shares that a split already adds')
+    expect(app.import_panel).to_contain_text(f'260 (like the split of {trading_day(365)})')
+    app.capture('import-shares-of-a-split')
+    app.import_panel.get_by_role('button', name='Add 1 transaction').click()
+    expect(app.split_questions).to_have_count(1)

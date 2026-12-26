@@ -45,6 +45,14 @@ class TickerNotFound(Exception):
         self.symbol = symbol
 
 
+class SplitNotFound(Exception):
+    """There is no such split of shares that the customer held."""
+
+
+class QuestionChanged(Exception):
+    """The purchase that the customer was asked about no longer looks like the shares of the split."""
+
+
 class TickerNotLoaded(TickerNotFound):
     """The ticker is not in the database yet; the loader (update_db.py) has to download it first."""
 

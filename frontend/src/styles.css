@@ -946,6 +946,10 @@ dialog::backdrop {
 .type-list .button {
   text-align: left;
 }
+.split-question {
+  display: grid;
+  gap: 0.6rem;
+}
 .transaction-form {
   display: grid;
   grid-template-columns: 2fr 1.4fr 1.4fr 1.3fr 1.6fr 1.2fr;
@@ -1023,6 +1027,9 @@ dialog::backdrop {
 @container (max-width: 736px) {
   .transaction-form {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .split-question .actions {
+    flex-direction: column;
   }
 }
 

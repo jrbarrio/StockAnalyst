@@ -4,6 +4,7 @@ or removes what is recorded."""
 import hashlib
 import json
 from dataclasses import dataclass, field, replace
+from datetime import date
 
 import pandas as pd
 
@@ -14,8 +15,10 @@ from stockanalyst.domain.portfolio import (
     Transaction,
     TransactionType,
     close_on,
+    customer_splits,
     position,
     rounded_as_stored,
+    split_questions,
     split_transactions,
 )
 from stockanalyst.domain.portfolio_file import transaction_of, type_of
@@ -41,6 +44,7 @@ class NewTransaction:
     at_close: bool = False  # the file has no price, and this is the close of that day
     far_close: float | None = None  # the close of that day, if the price is so far from it that it may be wrong
     recorded_as: TransactionType | None = None  # that of a recorded one equal in all but its type
+    like_split: date | None = None  # the date of the split whose shares it looks like, which would count twice
 
 
 @dataclass(frozen=True)
@@ -75,6 +79,7 @@ class ImportPlan:
         shown = [
             *([sorted(described(n.transaction) for n in listed)] for listed in (self.added, self.skipped)),
             sorted([*described(n.transaction), n.recorded_as.value] for n in self.added if n.recorded_as),
+            sorted([*described(n.transaction), n.like_split.isoformat()] for n in self.added if n.like_split),
             *(
                 sorted([n.written.symbol, n.written.ex_date.isoformat(), n.written.kind] for n in listed)
                 for listed in (self.choices_added, self.choices_skipped, self.choices_kept)
@@ -98,9 +103,9 @@ def described_without_type(transaction):
     return [symbol, day, shares, price]
 
 
-def plan_import(file: ReadFile, stocks: dict[str, StoredStock], recorded, kinds) -> ImportPlan:
+def plan_import(file: ReadFile, stocks: dict[str, StoredStock], recorded, kinds, split_choices) -> ImportPlan:
     """`stocks` has the tickers of the file that are stored; `recorded` is what the customer has, without the shares of
-    splits, and `kinds` how they said that they received each dividend."""
+    splits, `kinds` how they said that they received each dividend, and `split_choices` whether each split counts for them."""
     plan = ImportPlan(problems=list(file.problems))
     troubled = set(file.troubled)
     read = []
@@ -121,7 +126,8 @@ def plan_import(file: ReadFile, stocks: dict[str, StoredStock], recorded, kinds)
         else:
             plan.added.append(new)
     plan.added = with_recorded_types(plan.added, without(recorded, plan.skipped))
-    check_sales(plan, stocks, recorded, troubled)
+    check_sales(plan, stocks, recorded, split_choices, troubled)
+    plan.added = with_splits_alike(plan.added, stocks, recorded, split_choices)
     plan_choices(plan, file, stocks, {t.symbol for t in recorded} | file.traded, kinds)
     return plan
 
@@ -136,6 +142,19 @@ def with_recorded_types(added, recorded):
     it may be the same one, whose type was changed after the file was exported."""
     alike = already_recorded(added, recorded, described_without_type)
     return [replace(new, recorded_as=alike[n].type) if n in alike else new for n, new in enumerate(added)]
+
+
+def with_splits_alike(added, stocks, recorded, split_choices):
+    """Says which ones the app would ask about once they are recorded, because they look like the shares of a split."""
+    symbols = {new.transaction.symbol for new in added}
+    first_id = (
+        max((t.id for t in recorded), default=0) + 1
+    )  # as they will have: the oldest of two equal ones is asked about
+    everything = [t for t in recorded if t.symbol in symbols]
+    everything += [replace(new.transaction, id=first_id + n) for n, new in enumerate(added)]
+    splits = customer_splits(everything, {symbol: stocks[symbol].splits for symbol in symbols}, split_choices)
+    asked = {purchase.id: day for (_, day), purchase in split_questions(everything, splits).items()}
+    return [replace(new, like_split=asked.get(first_id + n)) for n, new in enumerate(added)]
 
 
 def already_recorded(read, recorded, described=described):
@@ -182,13 +201,14 @@ def as_transaction(written, stock):
     return transaction_of(written.type, symbol, written.date, written.shares, price)
 
 
-def check_sales(plan, stocks, recorded, troubled):
+def check_sales(plan, stocks, recorded, split_choices, troubled):
     """Over everything that there would be, so the order of the rows doesn't matter. The tickers with a wrong row wait
     until it is right."""
     for symbol in sorted({new.transaction.symbol for new in plan.added} - troubled):
         own = [t for t in [*recorded, *(new.transaction for new in plan.added)] if t.symbol == symbol]
         try:
-            position(symbol, [*own, *split_transactions(own, {symbol: stocks[symbol].splits})])
+            splits = split_transactions(own, {symbol: stocks[symbol].splits}, split_choices)
+            position(symbol, [*own, *splits])
         except OversoldError as error:
             plan.problems.append(Problem(str(error)))
 

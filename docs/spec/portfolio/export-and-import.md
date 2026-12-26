@@ -112,6 +112,9 @@ All the rows are checked, and each one tells its first problem:
 - **IMP-29** One that equals a recorded transaction in all but its type is added, as both can be real, but the preview marks
   it with the type recorded and warns of it: the type may have been [changed](transactions.md) after exporting the file.
   They are counted as in IMP-14, among the recorded ones that aren't in the file.
+- **IMP-30** One that the page would ask about once recorded, because it looks like the shares of a split
+  ([SPL-09 and SPL-10](transactions.md#splits-that-dont-count)), is added too, but the preview marks it with the date of
+  the split and warns that the page will ask. What the customer chooses about each split isn't in the files.
 - **IMP-15** Sales are checked over what is recorded and what would be added, with the shares of splits, so the order of
   the rows doesn't matter. A ticker without enough shares gives one problem, with the date of the sale that lacks them,
   which can be one already recorded. It is checked once all the rows of the ticker are right.
@@ -131,7 +134,7 @@ All the rows are checked, and each one tells its first problem:
 ### Recording
 
 - **IMP-19** The file is checked again when it is confirmed. If it would do something other than what the customer was
-  shown, or the warnings of IMP-29 would be others, nothing is recorded.
+  shown, or the warnings of IMP-29 and IMP-30 would be others, nothing is recorded.
 - **IMP-20** It is recorded whole or not at all, and the tickers of its new transactions become followed. Two confirmations
   at the same time wait for each other, and the second one finds that the portfolio has changed.
 

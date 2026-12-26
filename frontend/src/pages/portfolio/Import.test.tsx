@@ -25,6 +25,7 @@ const purchase: Schemas['FileTransaction'] = {
   at_close: false,
   far_close: null,
   recorded_as: null,
+  like_split: null,
 };
 const dividend: Schemas['FileDividend'] = {
   row: 3,
@@ -459,5 +460,16 @@ test.each([
   const message = await panel().findByText(new RegExp(warning));
   expect(message).toHaveTextContent(effect);
   expect(panel().getAllByRole('cell', {name: 'Buy (already recorded as Scrip dividend)'})).toHaveLength(count);
+  expect(await button(new RegExp(`^Add ${count} transaction`))).toBeEnabled();
+});
+
+test.each([
+  [1, 'Check row 2: it looks like shares that a split already adds'],
+  [2, 'Check rows 2, 3: they look like shares that a split already adds'],
+])('%i like the shares of a split is told, and can be added', async (count, warning) => {
+  const added = [2, 3].slice(0, count).map(row => ({...purchase, row, like_split: '2025-12-24'}));
+  await importFile({[CHECK]: {...ready, added}});
+  expect(await panel().findByText(new RegExp(warning))).toHaveTextContent('the page asks whether they are the same');
+  expect(panel().getAllByRole('cell', {name: '10 (like the split of 2025-12-24)'})).toHaveLength(count);
   expect(await button(new RegExp(`^Add ${count} transaction`))).toBeEnabled();
 });

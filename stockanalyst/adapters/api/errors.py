@@ -22,6 +22,8 @@ from stockanalyst.domain.errors import (
     ImportChanged,
     InvalidInput,
     MarketDataUnavailable,
+    QuestionChanged,
+    SplitNotFound,
     StorageUnavailable,
     TickerNotFound,
     TickerNotLoaded,
@@ -45,6 +47,10 @@ class CannotDelete(Exception):
 
 class CannotChangeType(Exception):
     """With that type of a transaction, a sale would lack shares."""
+
+
+class CannotChooseSplit(Exception):
+    """With that choice about a split, a sale would lack shares."""
 
 
 def error_response(status, code, message):
@@ -89,6 +95,22 @@ async def cannot_delete(request, error):
 
 async def cannot_change_type(request, error):
     return error_response(409, 'oversold', f"Can't change the type: there wouldn't be enough shares ({error}).")
+
+
+async def cannot_choose_split(request, error):
+    return error_response(
+        409, 'oversold', f"Can't change whether the split counts: there wouldn't be enough shares ({error})."
+    )
+
+
+async def split_not_found(request, error):
+    return error_response(
+        404, 'split_not_found', 'This split no longer applies to your shares, so nothing was changed.'
+    )
+
+
+async def question_changed(request, error):
+    return error_response(409, 'question_changed', 'Your transactions have changed, so nothing was done.')
 
 
 async def transaction_not_found(request, error):
@@ -228,6 +250,9 @@ HANDLERS: dict[int | type[Exception], Callable[[Request, Any], Coroutine[Any, An
     OversoldError: oversold,
     CannotDelete: cannot_delete,
     CannotChangeType: cannot_change_type,
+    CannotChooseSplit: cannot_choose_split,
+    SplitNotFound: split_not_found,
+    QuestionChanged: question_changed,
     TransactionNotFound: transaction_not_found,
     TransactionsChanged: transactions_changed,
     MarketDataUnavailable: market_data_unavailable,

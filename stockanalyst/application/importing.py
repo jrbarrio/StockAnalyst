@@ -45,6 +45,7 @@ class ImportService:
             self._stored_stocks(read),
             [t for t in self.customers.transactions(customer) if not t.split],
             self.customers.dividend_kinds(customer),
+            self.customers.repository.split_choices(customer.id),
         )
         if len(plan.missing) > MOST_NEW_TICKERS:
             raise FileRejected(
@@ -81,7 +82,11 @@ class ImportService:
 
     def _recorded(self, customer):
         repository = self.customers.repository
-        return Recorded.of(repository.transactions(customer.id), repository.dividend_kinds(customer.id))
+        return Recorded.of(
+            repository.transactions(customer.id),
+            repository.dividend_kinds(customer.id),
+            repository.split_choices(customer.id),
+        )
 
     def _stored_stocks(self, read: ReadFile):
         symbols = {row.symbol for row in [*read.transactions, *read.choices]}

@@ -22,6 +22,8 @@ class Error(Model):
         'not_found',
         'ticker_not_found',
         'transaction_not_found',
+        'split_not_found',
+        'question_changed',
         'oversold',
         'transactions_changed',
         'exchange_rate_not_loaded',
@@ -494,6 +496,7 @@ class NewTransaction(Model):
 
 
 class RecordedTransaction(Model):
+    id: int
     symbol: str
     type: RecordedType
     date: date
@@ -514,6 +517,14 @@ class ChangedTransaction(Model):
     recognized_for: date | None  # that of the dividend for which it is shown as scrip, although it is a buy
 
 
+class SplitPurchase(Model):
+    id: int
+    type: Literal['buy', 'scrip']  # scrip also if a buy is recognized as such
+    date: date
+    shares: float
+    price: float  # in the ticker's currency
+
+
 class Transaction(Model):
     id: int | None  # None: a split, which comes from the market data
     symbol: str
@@ -524,6 +535,21 @@ class Transaction(Model):
     price: float | None  # this and the amount, in the ticker's currency
     amount: float | None
     split_ratio: float | None
+    counted: bool | None  # whether a split counts for the customer; None: not a split
+    shares_left_out: float | None  # by a split that doesn't count, whose `shares` are 0
+    looks_recorded_by: SplitPurchase | None  # what to ask about a split: whether these are its shares, counted twice
+
+
+class SplitChoice(Model):
+    counted: bool
+    purchase_id: TransactionId | None = None  # the purchase of the question answered; None: it wasn't one
+
+
+class ChosenSplit(Model):
+    symbol: str
+    date: date
+    counted: bool
+    shares: float  # those that it adds if it counts
 
 
 # ---------------------------------------------------------------------------
@@ -555,6 +581,7 @@ class FileTransaction(Model):
     recorded_as: (
         RecordedType | None
     )  # to add: the type of a recorded one equal in everything else, perhaps the same one
+    like_split: date | None  # to add: the date of the split whose shares it looks like, which would count twice
 
 
 class FileDividend(Model):

@@ -180,7 +180,7 @@ class AppPage:
 
     def split_help(self):
         """The help texts of the splits in the transaction history."""
-        cells = self.panel.get_by_role('cell').filter(has_text=re.compile(r'^Split$'))
+        cells = self.panel.get_by_role('cell').filter(has_text=re.compile(r'^Split(, not counted)?$'))
         return [self._help(cell) for cell in cells.all()]
 
     # --- Files --------------------------------------------------------------------
@@ -345,6 +345,15 @@ class AppPage:
         self.open_type_list(row)
         self.type_list.get_by_role('button', name=kind, exact=True).click()
         self.settle()
+
+    @property
+    def split_questions(self):
+        """The questions about purchases that look like the shares of a split."""
+        return self.panel.get_by_role('group', name=re.compile('^Split of'))
+
+    def split_button(self, action, symbol):
+        """The button, Count or Don't count, of the split of a ticker."""
+        return self.panel.get_by_role('button', name=re.compile(f'^{action} the split of {re.escape(symbol)}'))
 
     def type_help(self, row):
         """The help of the type shown in a row of the history, from 0."""

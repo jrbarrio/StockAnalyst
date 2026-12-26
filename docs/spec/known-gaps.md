@@ -8,7 +8,6 @@ Where the implementation is limited, or differs from what the app says. Found by
 | Id | Gap | Effect | Checked |
 |---|---|---|---|
 | GAP-03 | Statements, ratings and holders are deleted on each load even if their download failed. | A temporary Yahoo failure empties those tabs until the next good load. | No |
-| GAP-06 | Yahoo reports some scrip issues as splits, such as SAN.MC on 2020-11-16. | If the customer also recorded those shares, they count twice. | Seen in stored data |
 
 ## Unexpected behaviour
 
@@ -19,6 +18,8 @@ Where the implementation is limited, or differs from what the app says. Found by
 | GAP-14 | A two-digit year is always taken as the last part of a date in an imported file (IMP-08), so `21-02-15` is 2015-02-21 even if it was meant as 2021-02-15. | A file with the year first and two digits is recorded with wrong dates, without a warning. The preview shows them. |
 | GAP-15 | The Copilot's card for a transaction says that the ticker will be followed only if it wasn't when the card appeared. | If the customer stops following it while the card waits, Confirm follows it again without saying so. |
 | GAP-16 | When OpenRouter answers 503, the message and the log suggest checking `OPENROUTER_MODEL`. A model without tools gave a 404 in a real request, not a 503. | The owner can be sent to check a setting that is right. |
+| GAP-19 | Delete, Change type and the button of a split leave the focus in the row, and their message is above the history (TX-24). | In a long history the message is out of view, also the one that says why a change was refused. |
+| GAP-20 | On a phone, the question about the shares of a split (SPL-14) appears below what is in view when a purchase is recorded with the form. | It isn't seen until the customer scrolls down. It stays there until it is answered. |
 | GAP-11 | A ticker's Dividends tab shows the next dividend only if the stock has paid one before. | The announced first dividend of a company isn't shown. |
 
 ## Security
@@ -35,6 +36,10 @@ Where the implementation is limited, or differs from what the app says. Found by
 
 - Fees, withholding tax and cash paid for split fractions
 - Editing anything of a transaction but its type
+- Knowing whether a split of Yahoo was really a scrip issue: the app only asks when a purchase looks like its shares
+  (SPL-09), and not when several purchases together make them
+- Money received for scrip rights that were sold
+- Choosing whether a split counts through the Copilot or in an imported file
 - Deleting an account from the app
 - Scheduled refresh and alert notifications
 - A base currency per customer

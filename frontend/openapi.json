@@ -120,7 +120,7 @@
     "/api/transactions": {
       "get": {
         "summary": "Transactions",
-        "description": "Oldest first, with the splits of the shares held.",
+        "description": "Oldest first, with the splits of the shares held, also those that don't count for the customer.",
         "operationId": "transactions",
         "parameters": [
           {
@@ -273,6 +273,84 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ChangedTransaction"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/transactions/splits/{symbol}/{split_date}": {
+      "put": {
+        "summary": "Count Split",
+        "description": "Chooses whether a split that adds shares counts for the customer.",
+        "operationId": "count_split",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 30,
+              "pattern": "^[!-~]*$",
+              "title": "Symbol"
+            }
+          },
+          {
+            "name": "split_date",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Split Date"
+            }
+          },
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SplitChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChosenSplit"
                 }
               }
             }
@@ -2096,6 +2174,30 @@
         "title": "CheckedCall",
         "description": "A tool that the language model wants to use: with `use`, or with the `problem` it has."
       },
+      "ChosenSplit": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "counted": {
+            "type": "boolean",
+            "title": "Counted"
+          },
+          "shares": {
+            "type": "number",
+            "title": "Shares"
+          }
+        },
+        "type": "object",
+        "required": ["symbol", "date", "counted", "shares"],
+        "title": "ChosenSplit"
+      },
       "Conversation": {
         "properties": {
           "messages": {
@@ -2308,6 +2410,8 @@
               "not_found",
               "ticker_not_found",
               "transaction_not_found",
+              "split_not_found",
+              "question_changed",
               "oversold",
               "transactions_changed",
               "exchange_rate_not_loaded",
@@ -2484,6 +2588,18 @@
               }
             ],
             "title": "Recorded As"
+          },
+          "like_split": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Like Split"
           }
         },
         "type": "object",
@@ -2497,7 +2613,8 @@
           "currency",
           "at_close",
           "far_close",
-          "recorded_as"
+          "recorded_as",
+          "like_split"
         ],
         "title": "FileTransaction"
       },
@@ -3686,7 +3803,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ListTransactions",
-        "description": "The customer's recorded purchases, sales, scrip dividends and splits, oldest first. `type` is what each one counts\nas and `recorded_type` what the customer recorded: a buy that counts as scrip was recognized as the shares of a\ndividend."
+        "description": "The customer's recorded purchases, sales, scrip dividends and splits, oldest first. `type` is what each one counts\nas and `recorded_type` what the customer recorded: a buy that counts as scrip was recognized as the shares of a\ndividend. `counted` is false for a split that the customer chose not to count: its `shares` are 0, and\n`shares_left_out` what it would add. `looks_recorded_by` is a purchase that may be the same shares that the split\nadded, and then they count twice: only the customer knows, and they answer in Transactions, in My portfolio."
       },
       "MajorHolder": {
         "properties": {
@@ -4670,6 +4787,10 @@
       },
       "RecordedTransaction": {
         "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
           "symbol": {
             "type": "string",
             "title": "Symbol"
@@ -4694,7 +4815,7 @@
           }
         },
         "type": "object",
-        "required": ["symbol", "type", "date", "shares", "price"],
+        "required": ["id", "symbol", "type", "date", "shares", "price"],
         "title": "RecordedTransaction"
       },
       "Risk": {
@@ -5054,6 +5175,59 @@
           "target_change"
         ],
         "title": "Signals"
+      },
+      "SplitChoice": {
+        "properties": {
+          "counted": {
+            "type": "boolean",
+            "title": "Counted"
+          },
+          "purchase_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9.223372036854776e18,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchase Id"
+          }
+        },
+        "type": "object",
+        "required": ["counted"],
+        "title": "SplitChoice"
+      },
+      "SplitPurchase": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["buy", "scrip"],
+            "title": "Type"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "shares": {
+            "type": "number",
+            "title": "Shares"
+          },
+          "price": {
+            "type": "number",
+            "title": "Price"
+          }
+        },
+        "type": "object",
+        "required": ["id", "type", "date", "shares", "price"],
+        "title": "SplitPurchase"
       },
       "Statement": {
         "type": "string",
@@ -5730,10 +5904,55 @@
               }
             ],
             "title": "Split Ratio"
+          },
+          "counted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counted"
+          },
+          "shares_left_out": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shares Left Out"
+          },
+          "looks_recorded_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SplitPurchase"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
-        "required": ["id", "symbol", "type", "recorded_type", "date", "shares", "price", "amount", "split_ratio"],
+        "required": [
+          "id",
+          "symbol",
+          "type",
+          "recorded_type",
+          "date",
+          "shares",
+          "price",
+          "amount",
+          "split_ratio",
+          "counted",
+          "shares_left_out",
+          "looks_recorded_by"
+        ],
         "title": "Transaction"
       },
       "ValueChart": {

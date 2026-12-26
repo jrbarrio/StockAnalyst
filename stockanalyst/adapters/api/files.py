@@ -131,6 +131,7 @@ def transaction(new):
         at_close=new.at_close,
         far_close=new.far_close,
         recorded_as=new.recorded_as and new.recorded_as.value,
+        like_split=new.like_split,
     )
 
 

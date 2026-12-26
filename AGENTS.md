@@ -2,6 +2,10 @@
 
 Code follows `docs/STANDARDS.md`: read it before writing or changing code.
 
+Build a change only when the owner has agreed to its plan, in words about that plan. Agreeing to an intent, or to go on with
+something else, isn't that: write the plan, stop and ask. Before writing one, say which change it is for if there could be a
+doubt, and check with `git branch --show-current` that the branch is the one of that change.
+
 After a change, run `npm run check` from the project root and fix what it finds. It checks formatting, lint, types,
 secrets, unit tests with their coverage and the end-to-end tests. `npm run check:quick` leaves out the end-to-end tests,
 and `npm run format` fixes the formatting. Don't weaken a rule or add an exception to one without asking first.
@@ -20,7 +24,8 @@ the page, also while it is still reading the data again. Test also what else the
 is forgotten. For each thing that can be waiting, a request or a question to the customer, test Stop, an answer that
 arrives late, and a change made elsewhere on the page that makes it out of date. A fix that adds a request adds its
 failures too. The stand-in has to change as the server would: if it still has transactions after the error that says there
-are none, the test doesn't see the message go away. A message says only what was tried, not that something could not be
+are none, the test doesn't see the message go away. Try it also with a list much longer than the screen, on a computer and on a phone: what the customer
+has to read next has to be in view, and `to_be_in_viewport` checks it, as a text that exists can be out of sight. A message says only what was tried, not that something could not be
 downloaded when nobody asked for it.
 
 When fixing a problem, look for its cause in the rest of the app before finishing: the opposite operation, such as export
@@ -33,7 +38,8 @@ run if it is more than about 2 seconds. Measure it with the real server and a te
 once with one, whose changes get in each other's way; the in-memory adapters give times that are too good. Anything that
 tries again by itself has a limit. Time what
 reads data from outside with the largest that is accepted, also with the same value repeated: the time has to grow with
-the size, not with its square.
+the size, not with its square. Check that what was timed did its work, such as how many rows were added: one refused at once is
+always quick.
 
 What is checked before saving can change before it is saved. Check it again in the same database transaction, with the
 customer's row locked, as `add_import` does. The in-memory adapters can't show this: try it with two connections to a

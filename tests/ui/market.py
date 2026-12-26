@@ -236,6 +236,8 @@ def stored_tickers():
         ticker('PENCE.L', 'Pence PLC', 'GBp', price_table(constant(500))),
         ticker('SPLT.MC', 'Split Iberia', 'EUR', price_table(constant(10), splits={trading_day(365): 3.0})),
         ticker('MERGE.MC', 'Reverse Iberia', 'EUR', price_table(constant(40), splits={trading_day(365): 0.25})),
+        ticker('BONUS.MC', 'Bonus Iberia', 'EUR', price_table(constant(10), splits={trading_day(365): 1.043478})),
+        ticker('FIFTH.MC', 'Fifth Iberia', 'EUR', price_table(constant(10), splits={trading_day(365): 1.2})),
         ticker('LATE.MC', 'Late Iberia', 'EUR', price_table(constant(10, until=five_days_behind))),
         ticker('SWISS.SW', 'Rateless AG', 'CHF', price_table(constant(100))),
         ticker('WEEK.MC', 'Weekly Iberia', 'EUR', price_table(constant(10), {trading_day(0): 0.5})),
@@ -293,6 +295,12 @@ SCENARIOS = {
     'sparse': (['SPARSE.MC', 'UNKNOWN.MC'], []),
     'trader': ([], [bought('FLAT.MC', 500, 10, 10), sold('FLAT.MC', 300, 6, 12), bought('FLAT.MC', 200, 1, 10)]),
     'splits': ([], [bought('SPLT.MC', 700, 7, 30), bought('MERGE.MC', 700, 10, 10)]),
+    # Splits that were really scrip issues: they add 260 and 160 shares.
+    'bonus': ([], [bought('BONUS.MC', 700, 6000, 2), bought('FIFTH.MC', 700, 800, 5)]),
+    'longbonus': (
+        [],
+        [bought('BONUS.MC', 700, 6000, 2), *(bought('FLAT.MC', 800 + n, 1, 10) for n in range(30))],
+    ),
     'scrip': (
         [],
         [

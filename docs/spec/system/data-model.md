@@ -7,7 +7,8 @@ again with `make db-schema`, which is how an existing database is upgraded; ther
 customers ──< customer_watchlist >── tickers ──< market data tables
                     │
                     ├──< customer_transactions
-                    └──< customer_dividends
+                    ├──< customer_dividends
+                    └──< customer_splits
 ```
 
 ## Customer data
@@ -18,8 +19,10 @@ customers ──< customer_watchlist >── tickers ──< market data tables
 | `customer_watchlist` | `customer_id`, `ticker` | Followed tickers and when they were added |
 | `customer_transactions` | `id` | Date, side, shares, price, `company_equity`, `scrip_dividend` |
 | `customer_dividends` | `customer_id`, `ticker`, `ex_date` | Payments whose type the customer chose: `cash` or `scrip` |
+| `customer_splits` | `customer_id`, `ticker`, `split_date` | Whether the split counts, where the customer chose |
 
-- **DAT-01** Transactions and dividend choices reference the watchlist entry, so unfollowing a ticker deletes them.
+- **DAT-01** Transactions and the choices about dividends and splits reference the watchlist entry, so unfollowing a ticker
+  deletes them.
   Deleting a customer deletes all their data.
 - **DAT-02** Constraints: side is `buy` or `sell`; shares > 0; price ≥ 0; company equity and scrip dividend only on
   purchases, and not both.
