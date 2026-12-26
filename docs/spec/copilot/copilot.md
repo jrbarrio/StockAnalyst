@@ -53,7 +53,8 @@ it, and gives them their portfolio as a file, with the same requests as the page
   anything. With any other error the same export would fail again, so the button goes and the model is told why: an exchange
   rate that is missing (EXP-15), no transactions any more (EXP-06) or a defect of the app. The pages read their data again.
   If the session has ended or another account has signed in, the conversation ends instead. A file that arrives once the
-  page has noticed the other account isn't saved.
+  page has noticed the other account isn't saved. If the app doesn't answer or has no database before there is a card, when
+  the transactions are looked up, the conversation ends with the reason, as with any other tool.
 - **COP-15** Of what the pages get, the model isn't sent the value of each stock in the portfolio's chart, the moving
   averages of the prices or the addresses of the news. Series of more than 60 dates are cut to 60, evenly spaced, with the
   first and the last, and the model is told.

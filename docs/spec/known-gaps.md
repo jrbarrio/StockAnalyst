@@ -20,7 +20,8 @@ Where the implementation is limited, or differs from what the app says. Found by
 | GAP-16 | When OpenRouter answers 503, the message and the log suggest checking `OPENROUTER_MODEL`. A model without tools gave a 404 in a real request, not a 503. | The owner can be sent to check a setting that is right. |
 | GAP-19 | Delete, Change type and the button of a split leave the focus in the row, and their message is above the history (TX-24). | In a long history the message is out of view, also the one that says why a change was refused. |
 | GAP-20 | On a phone, the question about the shares of a split (SPL-14) appears below what is in view when a purchase is recorded with the form. | It isn't seen until the customer scrolls down. It stays there until it is answered. |
-| GAP-21 | After a deletion, the next row of the history moves up under the pointer, and its Delete can be pressed at once (TX-11). | A double click on Delete deletes two transactions, also with 0.4 s between the clicks. It was tried in the browser tests' app. |
+| GAP-21 | After Delete (TX-11), an answer about a split (SPL-14), Don't count (SPL-15) or Stop following a ticker without transactions (WAT-10), what comes up under the pointer can be pressed at once: the next row, question or ticker, or the button that undoes it. | A double click deletes two transactions, answers a question that nobody has read, undoes the choice about a split, or stops following two tickers. |
+| GAP-22 | The buttons to export can be pressed again as soon as the file is ready (EXP-01), and the Copilot's Stop comes up where Try again was (COP-09). | A double click saves the file twice, or stops the new try. Nothing is lost. |
 | GAP-11 | A ticker's Dividends tab shows the next dividend only if the stock has paid one before. | The announced first dividend of a company isn't shown. |
 
 ## Security

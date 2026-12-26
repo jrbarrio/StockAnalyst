@@ -221,7 +221,25 @@ security.
 | The instruction about changing only what the customer asks for left out exports, and a comment was too long | Corrected |
 
 The same double click was then tried in the history. On Delete it deletes two transactions, which was so before this change:
-GAP-21. On "Don't count" it sends one choice. The buttons of the import and of the questions about splits weren't tried.
+GAP-21.
+
+Result of a second review on 2026-12-26, by the agent that wrote the change: nothing important, and three small points. The
+buttons that send something were then listed from the code, and `tests/ui/test_double_click.py` presses each one twice, on a
+computer and on a phone. `main` does the same with those marked with *; the others with a gap are in code that this change
+doesn't touch.
+
+| Button | Second click |
+|---|---|
+| Record, Change type, the import's Add, Add to observation, and the Copilot's Send (tried by hand) | Nothing |
+| Delete, the questions about splits*, Stop following* | Acts on the next one: GAP-21 |
+| Don't count, in a long history on a computer | Undoes the choice: GAP-21. The first try, which saw one choice, was wrong |
+| The page's buttons to export* | Saves the file again: GAP-22 |
+| The Copilot's Try again (tried by hand) | Stops the new try: GAP-22 |
+
+COP-23 didn't say what happens if the app stops answering before there is a card: the conversation ends. Now it does.
+
+Not fixed, for the owner to decide: GAP-21 and GAP-22. Not tried: what the real model says after a "yes" to the whole file,
+since the last change of words, and a double click on the buttons that try an import or the page again after an error.
 
 Check: the seven success criteria. The seventh depends on the model, so only the real one can show it.
 
