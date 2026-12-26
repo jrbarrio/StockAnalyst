@@ -1,10 +1,22 @@
-/** The changes that the Copilot can make. What the customer confirms comes from the checked arguments of the tool, never
- * from the text of the model. */
+/** What the Copilot does only if the customer confirms it: changes, and downloading a file. What they confirm comes from the
+ * checked arguments of the tool, never from the text of the model. */
 import {request} from '../api/client';
-import {dividendsQuery, lookUp, makeChange, transactionsQuery, watchlistQuery} from '../api/queries';
+import {dividendsQuery, exportPortfolio, lookUp, makeChange, transactionsQuery, watchlistQuery} from '../api/queries';
 import {general, number} from '../format';
-import {DIVIDEND_KINDS, TRANSACTION_TYPES} from '../labels';
-import type {ChangingUse} from './tools';
+import {DIVIDEND_KINDS, EXPORT_FORMATS, TRANSACTION_TYPES} from '../labels';
+import type {ConfirmedUse} from './tools';
+
+/** How to tell what happens with a proposal. */
+interface Words {
+  confirm: string;
+  sending: string;
+  done: string;
+  cancelled: string;
+  /** For the model. */
+  declined: string;
+  confirmed: string;
+  remembered: string;
+}
 
 export interface Proposal {
   title: string;
@@ -12,15 +24,44 @@ export interface Proposal {
   note?: string;
   /** Why it can't be made any more, if something changed on the page while the card was waiting. */
   obstacle?: () => Promise<string | null>;
-  send: () => Promise<unknown>;
+  send: (signal: AbortSignal) => Promise<unknown>;
+  /** Without changing anything, it can be stopped halfway, and if it fails there is no doubt of what was done. */
+  changesData: boolean;
+  words: Words;
   /** What the customer should know once it is made. */
   remark?: () => Promise<string | null>;
 }
 
-type UseOf<N extends ChangingUse['tool']> = Extract<ChangingUse, {tool: N}>;
+const CHANGE = {
+  changesData: true,
+  words: {
+    confirm: 'Confirm',
+    sending: 'Sending…',
+    done: 'Done',
+    cancelled: 'Cancelled. Nothing was changed.',
+    declined: 'The customer declined: nothing was changed.',
+    confirmed: 'The customer confirmed it and the change is made.',
+    remembered: 'The customer confirmed this change and it is made:',
+  },
+};
+const DOWNLOAD = {
+  changesData: false,
+  words: {
+    confirm: 'Download',
+    sending: 'Preparing the file…',
+    done: 'Downloaded. Your browser has the file.',
+    cancelled: 'Cancelled. No file was downloaded.',
+    declined: 'The customer declined: no file was downloaded.',
+    confirmed:
+      "The customer pressed Download and their browser has received the file: there is nothing left to press. You can't see what it has.",
+    remembered: 'The customer pressed Download, and this file was handed to their browser:',
+  },
+};
 
-/** What to call a change that isn't asked for. */
-export function nameOf(use: ChangingUse) {
+type UseOf<N extends ConfirmedUse['tool']> = Extract<ConfirmedUse, {tool: N}>;
+
+/** What to call something that isn't asked for. */
+export function nameOf(use: ConfirmedUse) {
   switch (use.tool) {
     case 'record_transaction':
       return `Transaction of ${use.symbol}`;
@@ -28,11 +69,13 @@ export function nameOf(use: ChangingUse) {
       return `Follow ${use.symbol}`;
     case 'set_dividend_kind':
       return `Dividend of ${use.symbol}, ${use.ex_date}`;
+    case 'export_portfolio':
+      return `Portfolio as a file, ${EXPORT_FORMATS[use.format]}`;
   }
 }
 
 /** What to ask the customer, or the reason, for the model, why there is nothing to ask. */
-export function prepare(use: ChangingUse): Promise<Proposal | string> {
+export function prepare(use: ConfirmedUse): Promise<Proposal | string> {
   switch (use.tool) {
     case 'record_transaction':
       return transaction(use);
@@ -40,6 +83,8 @@ export function prepare(use: ChangingUse): Promise<Proposal | string> {
       return following(use);
     case 'set_dividend_kind':
       return dividendKind(use);
+    case 'export_portfolio':
+      return exporting(use);
   }
 }
 
@@ -48,6 +93,7 @@ async function transaction(use: UseOf<'record_transaction'>): Promise<Proposal> 
   const body = {symbol, type, date, shares, price};
   let id: number;
   return {
+    ...CHANGE,
     title: 'Record this transaction?',
     details: [
       ['Type', TRANSACTION_TYPES[type]],
@@ -56,7 +102,7 @@ async function transaction(use: UseOf<'record_transaction'>): Promise<Proposal> 
       ['Price per share', price == null ? "That day's close" : `${exact(price)}, in the ticker's currency`],
       ['Date', date],
     ],
-    note: (await follows(symbol)) ? undefined : `You don't follow ${symbol}: it will be followed too. ${DOWNLOAD}`,
+    note: (await follows(symbol)) ? undefined : `You don't follow ${symbol}: it will be followed too. ${NEW_DATA}`,
     send: async () => {
       const recorded = await makeChange(() => request('post', '/api/transactions', {body}));
       id = recorded.id;
@@ -78,9 +124,10 @@ async function splitLike(id: number) {
 async function following({symbol}: UseOf<'follow_ticker'>): Promise<Proposal | string> {
   if (await follows(symbol)) return `The customer already follows ${symbol}.`;
   return {
+    ...CHANGE,
     title: 'Follow this ticker?',
     details: [['Ticker', symbol]],
-    note: DOWNLOAD,
+    note: NEW_DATA,
     send: () => makeChange(() => request('post', '/api/watchlist', {body: {symbol}})),
   };
 }
@@ -89,6 +136,7 @@ async function dividendKind({symbol, ex_date, kind}: UseOf<'set_dividend_kind'>)
   const found = await changeableDividend(symbol, ex_date);
   if (typeof found === 'string') return found;
   return {
+    ...CHANGE,
     title: 'Change how this dividend was received?',
     details: [
       ['Ticker', symbol],
@@ -105,6 +153,22 @@ async function dividendKind({symbol, ex_date, kind}: UseOf<'set_dividend_kind'>)
   };
 }
 
+async function exporting({format}: UseOf<'export_portfolio'>): Promise<Proposal | string> {
+  if (!(await lookUp(transactionsQuery)).length) return 'There are no transactions to export.';
+  return {
+    ...DOWNLOAD,
+    title: 'Download this file?',
+    details: [
+      ['Format', EXPORT_FORMATS[format]],
+      ['Contents', format === 'pdf' ? `${CONTENTS}: a report to read, which can't be imported` : CONTENTS],
+    ],
+    note: "The file has your financial data and isn't protected: keep it somewhere safe.",
+    send: signal => exportPortfolio(format, signal),
+  };
+}
+
+const CONTENTS = 'Your whole portfolio';
+
 /** What a dividend was worth, or why how it was received can't be changed. */
 async function changeableDividend(symbol: string, date: string) {
   const dividends = await lookUp(dividendsQuery);
@@ -116,7 +180,7 @@ async function changeableDividend(symbol: string, date: string) {
   return {amount: payment.amount, currency: dividends.base_currency};
 }
 
-const DOWNLOAD = "If its data isn't stored yet, it will be downloaded from Yahoo Finance.";
+const NEW_DATA = "If its data isn't stored yet, it will be downloaded from Yahoo Finance.";
 
 async function follows(symbol: string) {
   return (await lookUp(watchlistQuery)).some(ticker => ticker.symbol === symbol);

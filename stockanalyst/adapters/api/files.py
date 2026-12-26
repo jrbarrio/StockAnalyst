@@ -2,7 +2,7 @@
 
 from contextlib import contextmanager
 from threading import BoundedSemaphore
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 
@@ -40,7 +40,7 @@ def turn():
     response_class=Response,
     responses={200: {'content': {media_type: {} for media_type in MEDIA_TYPES.values()}}},
 )
-def export(extension: Literal['csv', 'xlsx', 'pdf'], customer: SignedInCustomer, services: Services):
+def export(extension: schemas.ExportFormat, customer: SignedInCustomer, services: Services):
     with turn():
         file = services.exporting.export(customer, extension)
     return Response(

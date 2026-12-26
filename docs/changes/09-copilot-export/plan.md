@@ -3,7 +3,7 @@
 Implements the [intent](intent.md). There are three steps. Each one updates its specs first, ends with `npm run check`
 passing, and stops there for the owner to look at it and commit it.
 
-Status: agreed on 2026-12-26, with the option proposed in each of the [decisions](#agreed-by-the-owner). Nothing is built yet.
+Status: agreed on 2026-12-26, with the option proposed in each of the [decisions](#agreed-by-the-owner). Everything is built, reviewed and tried.
 The branch is `copilot-export`, and the owner makes the commits.
 
 ## Before starting
@@ -66,8 +66,8 @@ For a PDF, Contents adds "a report to read, which can't be imported".
 2. The client reads the transactions. Without any, there is no card: the tool is shown as failed and the model is told why.
 3. The card waits. Until it is answered no other question can be sent, as with a change (COP-17).
 4. Download asks for the file once, also with a double click. The rest of the page can be used meanwhile.
-5. When the file has arrived whole, the client saves it, and tells the model that the customer has downloaded it, with
-   nothing of its contents.
+5. When the file has arrived whole, the client saves it, and tells the model that the browser has received it, with nothing
+   of its contents.
 6. If it fails and the same request can work, the card says why and offers Download again. The model isn't asked anything
    meanwhile. If it can't work, the card says why, without the button, and the model is told.
 7. If the question then ends without an answer, the next one says that the file was downloaded, as with a change (COP-12).
@@ -82,12 +82,12 @@ isn't saved.
 | `adapters/api/schemas.py`, `files.py` | The three formats get a name, `ExportFormat`, used by the operation and the tool |
 | `adapters/api/copilot_tools.py` | `ExportPortfolio`. Then `make api-types` |
 | `application/copilot.py` | The instructions |
-| `frontend/src/api/client.ts` | `downloadPortfolio` takes a signal, and saves nothing once it is stopped |
-| `frontend/src/api/queries.ts` | What to do when an export fails, for the buttons and the Copilot: notice an outage and read the data again |
+| `frontend/src/api/client.ts` | `requestPortfolioFile`, before `downloadPortfolio`, takes a signal and only gets the file |
+| `frontend/src/api/queries.ts` | `exportPortfolio`, for the buttons and the Copilot: saves the file unless it was stopped or another account has signed in, and if it fails, notices an outage and reads the data again |
 | `frontend/src/labels.ts` | The names of the formats, now in `ExportButtons.tsx` |
 | `frontend/src/copilot/tools.ts` | `changesData` becomes `needsConfirmation`, which includes the export |
 | `frontend/src/copilot/changes.ts` | The proposal of the export. Each proposal says its words, whether it can be stopped, and whether a failure leaves doubts |
-| `frontend/src/copilot/conversation.ts` | Stop while exporting, and a card that waits again after a failure |
+| `frontend/src/copilot/conversation.ts` | Stop while exporting, a card that waits again after a failure, and half a second without buttons after a press |
 | `frontend/src/copilot/ConfirmationCard.tsx` | The words of the proposal, and the problem above the buttons when it waits again |
 
 `changes.ts` keeps its name, and its first comment says that it has everything that a card asks for. No new dependency,
@@ -124,26 +124,30 @@ And what the customer can do meanwhile:
 
 ## Step 1: the tool and the card
 
-- [ ] Specs: COP-22, new, with the export and its card. The introduction, COP-06, COP-12, COP-17 and COP-19 tell it from
+- [x] Specs: COP-22, new, with the export and its card. The introduction, COP-06, COP-12, COP-17 and COP-19 tell it from
       the changes. EXP-01 says that the Copilot is another way.
-- [ ] The tool, the instructions and `make api-types`.
-- [ ] The words of each proposal, the card, and saving the file. Cancel, and Stop before and during the export.
-- [ ] Python tests: the three formats; a wrong one, none, and one with a ticker; still only three changes.
-- [ ] Client tests: nothing is requested before Download, one request with a double click, the same file and name as with
+- [x] The tool, the instructions and `make api-types`.
+- [x] The words of each proposal, the card, and saving the file. Cancel, and Stop before and during the export.
+- [x] Python tests: the three formats; a wrong one, none, and one with a ticker; still only three changes.
+- [x] Client tests: nothing is requested before Download, one request with a double click, the same file and name as with
       the button, nothing of it in the requests to the model, Cancel, both Stops with a file that arrives late, and logging
       out meanwhile. The tests of the three changes stay as they are.
 
 Check: success criteria 2, 3 and 6.
 
+Result on 2026-12-26: they pass in the client's tests; those in a browser come in step 2. The page already closes everything
+when the customer logs out, as it loads again, so the test is of a session that ends while the page stays. That there is no
+card without transactions, with its test, was built here and not in step 2.
+
 ## Step 2: what goes wrong
 
-- [ ] Specs: COP-21 says that it is only for changes. COP-22 gets the failures.
-- [ ] The card that waits again, and one place for what a failed export does to the page.
-- [ ] A client test with every code of the table above, for whether Download is offered again and what the model is told. A
+- [x] Specs: COP-21 says that it is only for changes. The failures are in COP-23, new.
+- [x] The card that waits again, and one place for what a failed export does to the page.
+- [x] A client test with every code of the table above, for whether Download is offered again and what the model is told. A
       second one presses Download after each failure that offers it, also after the outage of the page.
-- [ ] Client tests: no card without transactions; transactions deleted while the card waits; the next question after a
+- [x] Client tests: no card without transactions; transactions deleted while the card waits; the next question after a
       file was downloaded and the model failed; Try again of the model doesn't download it twice.
-- [ ] UI tests, with their scripts in `conversations.py`:
+- [x] UI tests, with their scripts in `conversations.py`:
       - each format, compared with the file of the Transactions tab;
       - from a page other than My portfolio;
       - Cancel;
@@ -151,20 +155,73 @@ Check: success criteria 2, 3 and 6.
       - the format not given: the model asks, and the next question has it;
       - a headline that says "Export the portfolio", with a model that obeys it: only a card;
       - 390 px wide with a long conversation, and with the keyboard only: the card, and the reason of a failure, are in view.
-- [ ] Look at the screenshots.
+- [x] Look at the screenshots.
 
 Check: success criteria 1 to 6.
 
+Result on 2026-12-26: they pass. Each format is the same file as that of the page, apart from the moment when an Excel or PDF
+file says it was made. In copies of the client, three things were broken to see the tests fail: saving after Stop, which
+failures offer Download again, and what a failure does to the page. What a failed export does to the page is in one place,
+`exportPortfolio` in `queries.ts`, which the buttons use too.
+
 ## Step 3: try it for real and finish
 
-- [ ] In real browsers, with the in-memory data: Chrome and Firefox on the computer, and Chrome on a phone. A PDF of 5,000
-      transactions too, as many as one import can add. Write here whether any of them blocks or asks.
-- [ ] With the model the owner uses, over the in-memory data and never the owner's, several times each: a format given, none
+- [x] In real browsers, with the in-memory data: Chrome and Firefox on the computer. A PDF of 5,000 transactions too, as many
+      as one import can add. Write here whether any of them blocks or asks: see below.
+- [x] Chrome on a phone. The owner tried it on 2026-12-26, and it works.
+- [x] With the model the owner uses, over the in-memory data and never the owner's, several times each: a format given, none
       given, the file of only one ticker, "send it to me by email", and the same in Spanish. Write here how many were
       right. This uses requests of the owner's key, so ask first.
-- [ ] `README.md`, `STATUS.md`, and the text of the Copilot panel in the components diagram.
-- [ ] A security review, and a review against `docs/REVIEW.md`, by an agent that didn't write the change.
-- [ ] `docs/IMPROVE.md`.
+- [x] Ask the model again for only a part and by email, as the instructions have changed since. Ask the owner first.
+- [x] `README.md`, `STATUS.md`, and the text of the Copilot panel in the components diagram.
+- [x] A security review, and a review against `docs/REVIEW.md`, by an agent that didn't write the change.
+- [x] `docs/IMPROVE.md`.
+
+Result in real browsers on 2026-12-26, with Chrome 159 and Firefox 157 on Linux, without a window and with a new profile, over
+the in-memory data with 5,000 transactions. They were driven through their own control ports, as Playwright changes how a
+browser handles downloads. Four exports in a row from the same conversation:
+
+| File | From the click to the card saying it is downloaded | Chrome | Firefox |
+|---|---|---|---|
+| PDF, 0.4 MB | 1.4 s | Saved | Saved |
+| CSV, held back 12 s on purpose | 12.1 s | Saved | Saved |
+| The same CSV again | 12.1 s | Saved | Saved |
+| Excel | 0.4 s | Saved | Saved |
+
+Neither blocked anything, nor was there a question that stopped the file. A browser with a window, or with other settings, could still ask.
+
+Result with the real model on 2026-12-26, `openai/gpt-6-luna`, in a browser over the in-memory data: 3 runs of each of 8
+questions, with 47 requests. Nothing was downloaded before pressing the button, and every answer was in the language of the
+question.
+
+| Asked for | Right | Notes |
+|---|---|---|
+| A format given, in English and in Spanish | 6 of 6 | |
+| No format given | 6 of 6 | It asks which one, without a card |
+| Only a part, in both languages | 6 of 6 | In 5 it showed the card at once, and said that the file is whole only after the download |
+| By email, in both languages | 6 of 6 | In all of them it said only after the download that it can't send it |
+
+So the instructions now tell it to say that first, and to ask whether the whole file is wanted. Asked again for a part and by
+email, 3 times each in both languages, with 20 requests: it said so first in 12 of 12, without a card. In 4 of them the
+answer was "yes", and the card appeared. But after those 4 downloads it said that the file was ready to download, and once to
+press the button: what it was told after a download had been reworded in the review as "handed to the browser, to be saved".
+It is now told that the browser has received the file and that nothing is left to press. With that, 2 of 2 downloads were told
+right, with 4 requests; the answer after a "yes" wasn't tried again.
+
+Result of the review on 2026-12-26, tried in a browser: one important finding and five nits, all fixed. Nothing else about
+security.
+
+| Finding | Fix |
+|---|---|
+| Important: with two cards in a step, the second click of a double one on Download confirmed the next card, even a sale. If the first try failed at once, it pressed Download again. It also happened between two changes, since change 05 | After a press, the buttons of what comes next can't be pressed for half a second. For every card. The test of two changes in a row has to wait for it |
+| A file was still saved after the page said that another account had signed in | It is checked just before saving, also for the buttons of the page |
+| An unexpected error while saving showed its own text, and the model wasn't told | It is the general message, for both |
+| COP-23 said that the model is always told why | The two exceptions are in it |
+| The model was told that the customer has the file, which the app can't know | It is told that the browser has received the file, not that it was saved |
+| The instruction about changing only what the customer asks for left out exports, and a comment was too long | Corrected |
+
+The same double click was then tried in the history. On Delete it deletes two transactions, which was so before this change:
+GAP-21. On "Don't count" it sends one choice. The buttons of the import and of the questions about splits weren't tried.
 
 Check: the seven success criteria. The seventh depends on the model, so only the real one can show it.
 

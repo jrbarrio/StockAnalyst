@@ -8,7 +8,7 @@ them.
 
 - **EXP-01** There is a button for each format, above the history. The file is called `stockanalyst-2026-12-25.csv`, with
   the date of the export (ARC-06). Beside the buttons, the page says that the file has financial data and isn't
-  protected. They are disabled while a file is being prepared.
+  protected. They are disabled while a file is being prepared. The [Copilot](../copilot/copilot.md) gives the same files (COP-22).
 - **EXP-02** The file has every [transaction](transactions.md) as it was recorded, also of the stocks sold: neither the
   shares of splits (SPL-01) nor the Scrip label of a purchase that was only recognized as such (TX-13).
 - **EXP-03** It also has the dividends that the customer marked as [cash or shares](../dividends/dividends-received.md),
@@ -16,7 +16,9 @@ them.
 - **EXP-04** The customer's name and email aren't in the file, nor the tickers without transactions.
 - **EXP-05** A stock without a known currency is exported in EUR (CUR-04).
 - **EXP-06** Without transactions there are no buttons. If they were deleted in another tab, exporting says so and the
-  history is read again, and the message stays although the buttons go. If the file can't be prepared or doesn't arrive whole, there is an error and nothing is saved.
+  history is read again, and the message stays although the buttons go. If the file
+  can't be prepared or doesn't arrive whole, or the page notices meanwhile that another account has signed in, there is an
+  error and nothing is saved.
 
 ## CSV
 

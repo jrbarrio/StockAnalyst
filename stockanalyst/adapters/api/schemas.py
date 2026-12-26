@@ -485,6 +485,7 @@ Quantity = Annotated[
 TransactionId = Annotated[int, Field(ge=1, le=2**63 - 1)]  # those of a BIGINT
 RecordedType = Literal['buy', 'company_equity', 'scrip', 'sell']
 DividendKind = Literal['cash', 'scrip']
+ExportFormat = Literal['csv', 'xlsx', 'pdf']  # the extensions of the files
 
 
 class NewTransaction(Model):

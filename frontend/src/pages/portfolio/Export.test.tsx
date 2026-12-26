@@ -1,22 +1,10 @@
 import {screen, waitFor, within} from '@testing-library/react';
-import {afterEach, beforeEach, expect, test, vi} from 'vitest';
+import {expect, test} from 'vitest';
 import {Attachment, Failure, openApp} from '../../testing/app';
 import {transactions} from '../../testing/data';
+import {savedFiles} from '../../testing/downloads';
 
-const saved: {name: string; content: Blob}[] = [];
-
-beforeEach(() => {
-  saved.length = 0;
-  let content: Blob;
-  URL.createObjectURL = vi.fn(blob => {
-    content = blob as Blob;
-    return 'blob:file';
-  });
-  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
-    saved.push({name: this.download, content});
-  });
-});
-afterEach(() => vi.restoreAllMocks());
+const saved = savedFiles();
 
 async function exportAs(format: string, answer: unknown) {
   const app = openApp('/', {[`GET /api/export/${format.toLowerCase()}`]: answer});

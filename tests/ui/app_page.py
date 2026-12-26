@@ -191,8 +191,11 @@ class AppPage:
 
     def export(self, format_):
         """The path of the file downloaded, which keeps its name."""
+        return self.downloaded_with(self.export_buttons.filter(has_text=format_))
+
+    def downloaded_with(self, button):
         with self.page.expect_download() as downloading:
-            self.export_buttons.filter(has_text=format_).click()
+            button.click()
         download = downloading.value
         path = Path(download.path()).with_name(download.suggested_filename)
         download.save_as(path)
@@ -234,7 +237,7 @@ class AppPage:
 
     @property
     def proposal(self):
-        """The last change that the Copilot has asked to confirm."""
+        """The last card with which the Copilot has asked to confirm something."""
         return self.conversation.get_by_role('group').last
 
     def answer_proposal(self, button):

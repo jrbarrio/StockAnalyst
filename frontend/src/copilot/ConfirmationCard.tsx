@@ -7,9 +7,10 @@ interface Props {
   onCancel: () => void;
 }
 
-/** A change that the Copilot wants to make. Only its Confirm button makes it. */
-export function ConfirmationCard({entry: {proposal, state, problem, remark}, onConfirm, onCancel}: Props) {
-  const {title, details, note} = proposal;
+/** Something that the Copilot wants to do. Only its first button does it. */
+export function ConfirmationCard({entry: {proposal, state, settling, problem, remark}, onConfirm, onCancel}: Props) {
+  const {title, details, note, words} = proposal;
+  const disabled = settling || state === 'sending';
   return (
     <div className="card stack confirmation" role="group" aria-label={title}>
       <h3>{title}</h3>
@@ -22,21 +23,21 @@ export function ConfirmationCard({entry: {proposal, state, problem, remark}, onC
         ))}
       </dl>
       {note && <p className="caption">{note}</p>}
+      {problem && <Message kind="error">{problem}</Message>}
       {(state === 'waiting' || state === 'sending') && (
         <div className="actions">
-          <button type="button" className="button primary" disabled={state === 'sending'} onClick={onConfirm}>
-            Confirm
+          <button type="button" className="button primary" disabled={disabled} onClick={onConfirm}>
+            {words.confirm}
           </button>
-          <button type="button" className="button" disabled={state === 'sending'} onClick={onCancel}>
+          <button type="button" className="button" disabled={disabled} onClick={onCancel}>
             Cancel
           </button>
         </div>
       )}
-      {state === 'sending' && <p className="caption">Sending…</p>}
-      {state === 'done' && <p className="green">✓ Done</p>}
+      {state === 'sending' && <p className="caption">{words.sending}</p>}
+      {state === 'done' && <p className="green">✓ {words.done}</p>}
       {remark && <Message kind="warning">{remark}</Message>}
-      {state === 'cancelled' && <p className="caption">Cancelled. Nothing was changed.</p>}
-      {state === 'failed' && <Message kind="error">{problem}</Message>}
+      {state === 'cancelled' && <p className="caption">{words.cancelled}</p>}
     </div>
   );
 }

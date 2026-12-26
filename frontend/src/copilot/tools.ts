@@ -6,12 +6,11 @@ import {periodLabel} from '../components/periods';
 type Use = NonNullable<Schemas['CheckedCall']['use']>;
 type Name = Use['tool'];
 type UseOf<N extends Name> = Extract<Use, {tool: N}>;
-export type ChangingName = 'record_transaction' | 'follow_ticker' | 'set_dividend_kind';
-export type ChangingUse = UseOf<ChangingName>;
-export type ReadingUse = Exclude<Use, ChangingUse>;
+export type ConfirmedUse = UseOf<'record_transaction' | 'follow_ticker' | 'set_dividend_kind' | 'export_portfolio'>;
+export type ReadingUse = Exclude<Use, ConfirmedUse>;
 
-export function changesData(use: Use): use is ChangingUse {
-  return ['record_transaction', 'follow_ticker', 'set_dividend_kind'].includes(use.tool);
+export function needsConfirmation(use: Use): use is ConfirmedUse {
+  return ['record_transaction', 'follow_ticker', 'set_dividend_kind', 'export_portfolio'].includes(use.tool);
 }
 
 interface Tool<N extends Name> {

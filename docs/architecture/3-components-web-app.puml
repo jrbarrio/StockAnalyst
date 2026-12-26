@@ -7,7 +7,7 @@ Person(customer, "Customer")
 
 Container_Boundary(client, "React client, frontend/src/, in the browser") {
   Component(pages, "Pages", "App.tsx, pages/, components/, format.ts", "Pages, forms, the portfolio map and the alerts grid. Formats the values, and calculates nothing. An import goes on while the customer is on other pages")
-  Component(panel, "Copilot panel", "copilot/", "Keeps the conversation, uses the tools that the model asks for and asks the customer to confirm each change")
+  Component(panel, "Copilot panel", "copilot/", "Keeps the conversation, uses the tools that the model asks for and asks the customer to confirm each change and each export")
   Component(charts, "Charts", "charts/, theme.ts, Plotly", "Draws the charts, loaded only by the pages that have them")
   Component(queries, "Queries", "api/, TanStack Query", "Asks the API, with types generated from its description, and says whose page it is. Keeps ticker details for 15 minutes")
 }

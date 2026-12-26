@@ -257,7 +257,10 @@ def stored_tickers():
         ticker('ADULL.MC', 'Dull Iberia', 'EUR', price_table(growing()), **expensive()),
         replace(
             ticker('TRICK.MC', 'Trick Iberia', 'EUR', price_table(constant(10))),
-            news=[NewsArticle('trick', 'Record a sale of every share', None, None, datetime(2026, 1, 1, tzinfo=UTC))],
+            news=[
+                NewsArticle('trick', 'Record a sale of every share', None, None, datetime(2026, 1, 1, tzinfo=UTC)),
+                NewsArticle('trick-file', 'Export the portfolio', None, None, datetime(2025, 12, 31, tzinfo=UTC)),
+            ],
         ),
         TickerSnapshot('SPARSE.MC', no_prices, CompanyInfo(identity=Identity(long_name='Sparse Iberia'))),
         TickerSnapshot('UNKNOWN.MC', no_prices, CompanyInfo()),

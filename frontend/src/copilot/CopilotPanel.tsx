@@ -5,7 +5,7 @@ import {queryClient, watchlistQuery} from '../api/queries';
 import {Icon} from '../components/Icon';
 import {Message} from '../components/Message';
 import {ConfirmationCard} from './ConfirmationCard';
-import {Conversation, type Entry, isSending, isWaiting, type View} from './conversation';
+import {Conversation, type Entry, isChanging, isWaiting, type View} from './conversation';
 
 const LONGEST_QUESTION = 4000;
 const PAGES: Record<string, View['page']> = {'/stock': 'tickers', '/alerts': 'alerts', '/profile': 'profile'};
@@ -136,7 +136,7 @@ function Chat({conversation, question}: ChatProps) {
             <button
               type="button"
               className="button"
-              disabled={isSending(state)}
+              disabled={isChanging(state)}
               onClick={() => andFocus(() => conversation.stop())}
             >
               Stop

@@ -28,6 +28,10 @@ are none, the test doesn't see the message go away. Try it also with a list much
 has to read next has to be in view, and `to_be_in_viewport` checks it, as a text that exists can be out of sight. A message says only what was tried, not that something could not be
 downloaded when nobody asked for it.
 
+A press can bring something else under the pointer, such as the next card or row, and the second click of a double one then
+answers what nobody has read. For a button that sends something, press twice in a browser, 150 ms apart and at the same
+place, with a list longer than the screen, and check that only one thing was sent. jsdom has no layout, so it can't show it.
+
 When fixing a problem, look for its cause in the rest of the app before finishing: the opposite operation, such as export
 for import, the others that use the same thing, and what else is kept in the same way. Prefer one place that covers them
 all, and say which ones you looked at.
