@@ -62,10 +62,11 @@ Transactions are the only source of a customer's holdings. Shares, cost, gains a
   it already has does nothing.
 - **TX-23** Change type, in each row but those of splits, opens a list with the type recorded and the other three. Pressing
   one makes the change at once, without confirmation. Escape, or pressing elsewhere, closes the list.
-- **TX-24** Meanwhile, and until the history has been read again, no other row can be changed or deleted. Then one message
-  above the history says what the last change or deletion did, or why it wasn't made: the new type, the dividend marked as cash (TX-19) and the
-  dividend for which a Buy is shown as Scrip (TX-21). If the answer doesn't arrive, the page stops (ARC-04), and once it is
-  back the history shows the type that it has.
+- **TX-24** Meanwhile, and until the history has been read again, no other row can be changed or deleted, and nothing can be
+  chosen about a split. Then one message above the history says what the last change, deletion or choice did, or why it
+  wasn't made: the new type, the dividend marked as cash (TX-19) and the dividend for which a Buy is shown as Scrip
+  (TX-21). If the answer doesn't arrive, the page stops (ARC-04), and once it is back the history shows the type that it
+  has, and whether the split counts.
 
 ## Splits
 
@@ -101,6 +102,13 @@ Yahoo reports some scrip issues as splits. The customer may have recorded those 
   changes nothing, and the message says so.
 - **SPL-13** A choice is of the date of the split, not of the purchase. If Yahoo moves the split, it counts again. If the
   purchase is deleted, the split still doesn't count.
+- **SPL-14** The questions are between the form and the history, three at most and how many more there are. Each has two
+  answers: the shares are the same, and the split stops counting, or they are different, and both count.
+- **SPL-15** The row of a split that adds shares has a button that makes it stop counting, or count again. The choice is made
+  at once, without confirmation, and the focus stays in that row. The row of one that doesn't count shows no shares, and
+  its help says how many it would add.
+- **SPL-16** When a split stops counting, the shares of the purchase in the question keep the price recorded as their cost,
+  and the message says how to make them free: with Change type, into Scrip dividend.
 
 ## Files
 
@@ -116,6 +124,6 @@ importing a file, which checks them with the same rules.
 
 Code: `application/customers.py` (`record`, `delete_transaction`, `change_type`, `count_split`), `domain/portfolio.py`
 (`position`, `customer_splits`, `split_questions`, `type_change`), `adapters/api/transactions.py`, `frontend/src/pages/portfolio/Transactions.tsx`,
-`ChangeType.tsx`.
-Tests: `tests/test_customers.py`, `tests/test_transaction_type.py`, `tests/test_split_choices.py`, `tests/test_portfolio.py`, `tests/test_api.py`, `frontend/src/pages/portfolio/ChangeType.test.tsx`,
+`ChangeType.tsx`, `SplitQuestions.tsx`.
+Tests: `tests/test_customers.py`, `tests/test_transaction_type.py`, `tests/test_split_choices.py`, `tests/test_portfolio.py`, `tests/test_api.py`, `frontend/src/pages/portfolio/ChangeType.test.tsx`, `SplitQuestions.test.tsx`,
 `tests/ui/test_transactions.py`.

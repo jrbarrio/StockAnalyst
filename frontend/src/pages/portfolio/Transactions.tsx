@@ -1,4 +1,5 @@
 import {useQuery} from '@tanstack/react-query';
+import {useEffect, useRef} from 'react';
 import {request, type Schemas} from '../../api/client';
 import {transactionsQuery, useChange} from '../../api/queries';
 import {Help} from '../../components/Help';
@@ -9,6 +10,7 @@ import {TRANSACTION_TYPES} from '../../labels';
 import {ChangeType} from './ChangeType';
 import {ExportButtons} from './ExportButtons';
 import {ImportButton, ImportPanel} from './ImportPanel';
+import {chosen, type SplitChoice, SplitQuestions} from './SplitQuestions';
 import {TransactionForm} from './TransactionForm';
 
 type Transaction = Schemas['Transaction'];
@@ -34,21 +36,45 @@ function History({transactions}: {transactions: Transaction[]}) {
   const changeType = useChange(({id, type}: {id: number; type: RecordedType}) =>
     request('put', '/api/transactions/{transaction_id}/type', {path: {transaction_id: id}, body: {type}}),
   );
-  const failed = remove.error ?? changeType.error;
+  const chooseSplit = useChange(({split: {symbol, date}, counted, purchase}: SplitChoice) =>
+    request('put', '/api/transactions/splits/{symbol}/{split_date}', {
+      path: {symbol, split_date: date},
+      body: {counted, purchase_id: purchase?.id ?? null},
+    }),
+  );
+  const changes = [remove, changeType, chooseSplit];
+  const failed = changes.find(({error}) => error)?.error;
+  const disabled = changes.some(({isPending}) => isPending);
+  const splitToFocus = useRef<string>(null);
+  const forgetLast = () => changes.forEach(change => change.reset()); // only what the last one did is told
   const actions = {
-    disabled: remove.isPending || changeType.isPending,
-    // Only what the last one did is told.
+    disabled,
     remove: (id: number) => {
-      changeType.reset();
+      forgetLast();
       remove.mutate(id);
     },
     changeType: (id: number, type: RecordedType) => {
-      remove.reset();
+      forgetLast();
       changeType.mutate({id, type});
     },
+    chooseSplit: (choice: SplitChoice) => {
+      forgetLast();
+      splitToFocus.current = splitButton(choice.split);
+      chooseSplit.mutate(choice);
+    },
   };
+
+  useEffect(() => {
+    if (!splitToFocus.current || !(chooseSplit.isSuccess || chooseSplit.isError)) return;
+    const button = document.getElementById(splitToFocus.current);
+    splitToFocus.current = null;
+    // Its question goes, or being disabled took the focus from the button. Anywhere else, the customer moved it.
+    if (document.activeElement?.matches('body, :disabled, .split-question *')) button?.focus();
+  }); // in any render: a quick answer leaves none in between with the buttons disabled
+
   return (
     <>
+      <SplitQuestions transactions={transactions} disabled={disabled} onChoose={actions.chooseSplit} />
       <div className="history-title">
         <h4>Transaction history ({transactions.length})</h4>
         <ExportButtons empty={!transactions.length} />
@@ -57,6 +83,7 @@ function History({transactions}: {transactions: Transaction[]}) {
       <ImportPanel />
       {failed && <Message kind="error">{failed.message}</Message>}
       {changeType.isSuccess && <Message kind="success">{changed(changeType.data)}</Message>}
+      {chooseSplit.isSuccess && <Message kind="success">{chosen(chooseSplit.data, chooseSplit.variables)}</Message>}
       {transactions.length ? (
         <HistoryTable transactions={transactions} actions={actions} />
       ) : (
@@ -65,6 +92,8 @@ function History({transactions}: {transactions: Transaction[]}) {
     </>
   );
 }
+
+const splitButton = ({symbol, date}: Transaction) => `split ${symbol} ${date}`;
 
 function changed({
   symbol,
@@ -91,6 +120,7 @@ interface TableProps {
     disabled: boolean;
     remove: (id: number) => void;
     changeType: (id: number, type: RecordedType) => void;
+    chooseSplit: (choice: SplitChoice) => void;
   };
 }
 
@@ -120,7 +150,7 @@ function HistoryTable({transactions, actions}: TableProps) {
                   <td>
                     <Type transaction={transaction} />
                   </td>
-                  <td>{type === 'split' ? signedGeneral(shares) : general(shares)}</td>
+                  <td>{type !== 'split' ? general(shares) : transaction.counted ? signedGeneral(shares) : NOTHING}</td>
                   <td>{number(price, 4)}</td>
                   <td>{amount === null ? NOTHING : number(amount)}</td>
                   <td>
@@ -142,6 +172,18 @@ function HistoryTable({transactions, actions}: TableProps) {
                         </button>
                       </div>
                     )}
+                    {type === 'split' && (shares > 0 || !transaction.counted) && (
+                      <button
+                        id={splitButton(transaction)}
+                        type="button"
+                        className="button"
+                        aria-label={`${transaction.counted ? "Don't count" : 'Count'} the split of ${symbol}, ${date}`}
+                        disabled={actions.disabled}
+                        onClick={() => actions.chooseSplit({split: transaction, counted: !transaction.counted})}
+                      >
+                        {transaction.counted ? "Don't count" : 'Count'}
+                      </button>
+                    )}
                   </td>
                 </tr>
               );
@@ -158,7 +200,8 @@ function HistoryTable({transactions, actions}: TableProps) {
         correct anything else, delete it and record it again. <strong>Company equity</strong>: shares bought through a
         company equity plan; they count as a normal purchase at the price recorded. <strong>Split</strong>: shares a
         stock split added to (or a reverse split removed from) the shares you held the day before, rounded down to whole
-        shares; they come from the split itself, cost nothing and can't be deleted.
+        shares; they come from the split itself, cost nothing and can't be deleted. Don't count leaves out those of a
+        split, if you recorded the same shares yourself or didn't receive them.
       </p>
     </>
   );
@@ -177,17 +220,20 @@ const RECOGNIZED =
   'that is marked as scrip in the Dividend history. If you received that dividend in cash, choose Cash for it there.';
 
 function Type({transaction}: {transaction: Transaction}) {
-  const {type, recorded_type: recorded, shares, split_ratio: ratio} = transaction;
+  const {type, recorded_type: recorded, shares, split_ratio: ratio, shares_left_out: leftOut} = transaction;
   const {label, color, help}: {label: string; color: string; help?: string} = TYPES[type];
   const explanation =
     type === 'scrip' && recorded === 'buy'
       ? RECOGNIZED
       : ratio === null
         ? help
-        : `Stock split ${splitRatio(ratio)}: shares ${shares > 0 ? 'added' : 'removed'} at no cost`;
+        : leftOut !== null
+          ? `Stock split ${splitRatio(ratio)}. You chose not to count it: it would add ${general(leftOut)} shares`
+          : `Stock split ${splitRatio(ratio)}: shares ${shares > 0 ? 'added' : 'removed'} at no cost`;
   return (
     <span className={`with-help ${color}`}>
       {label}
+      {leftOut !== null && ', not counted'}
       {explanation && <Help>{explanation}</Help>}
     </span>
   );

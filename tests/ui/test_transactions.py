@@ -10,6 +10,8 @@ from tests.ui.app_page import AppPage
 from tests.ui.market import TODAY, trading_day
 
 ACTIONS = 'Change type\nDelete'
+SAME = "Same shares: don't count the split"
+DIFFERENT = 'Different: count both'
 
 
 @pytest.fixture
@@ -170,7 +172,7 @@ def test_splits(transactions):
     app = transactions('splits')
     split_day = f'{trading_day(365)}'
     rows = {(row[0], row[1]): row[2:] for row in history(app)}
-    assert rows[split_day, 'SPLT.MC'] == ['Split', '+14', '–', '–', '']
+    assert rows[split_day, 'SPLT.MC'] == ['Split', '+14', '–', '–', "Don't count"]
     assert rows[split_day, 'MERGE.MC'] == ['Split', '-8', '–', '–', '']
     app.capture('transactions-with-splits')
     assert sorted(re.findall(r'\d+:\d+', ' '.join(app.split_help()))) == ['1:4', '3:1']
@@ -312,4 +314,149 @@ def test_the_list_of_types_on_a_phone(transactions):
     app.page.screenshot(path=app.screenshots / 'phone-transaction-types.png')
     app.main.get_by_role('heading', name=re.compile('Transaction history')).click()
     expect(app.type_list).to_have_count(0)
+    assert app.main.evaluate('main => main.scrollWidth <= main.clientWidth')
+
+
+# --- Splits that don't count -----------------------------------------------------------------------
+
+
+def record_the_shares_of_the_split(app):
+    app.record('BONUS.MC', 'Buy', 260, 2.4, day=trading_day(350))
+
+
+def answer(app, button):
+    app.split_questions.get_by_role('button', name=button).click()
+    app.settle()
+
+
+def split_row(app, symbol='BONUS.MC'):
+    [row] = [cells[2:] for cells in history(app) if cells[1] == symbol and cells[2].startswith('Split')]
+    return row
+
+
+def shares_held(app, symbol='BONUS.MC'):
+    app.open_tab('Value')
+    [shares] = [row[1] for row in app.list_rows('Ticker')[1:] if row[0].startswith(symbol)]
+    app.open_tab('Transactions')
+    return shares
+
+
+def value_before_the_split(app):
+    app.open_tab('Value')
+    value = app.traces()['Value of your stocks']
+    app.open_tab('Transactions')
+    before = [y for x, y in zip(value['x'], value['y'], strict=True) if x[:10] < f'{trading_day(365)}']
+    assert before
+    return before
+
+
+@pytest.mark.spec('SPL-07', 'SPL-08', 'SPL-09', 'SPL-14', 'SPL-15', 'SPL-16')
+def test_the_shares_of_a_split_recorded_too(transactions):
+    app = transactions('bonus')
+    app.open_tab('Value')
+    app.choose('Max')
+    app.open_tab('Transactions')
+    record_the_shares_of_the_split(app)
+    expect(app.split_questions).to_contain_text('already added 260 shares, and you recorded a purchase of 260')
+    app.capture('split-question')
+    assert shares_held(app) == '6,520'
+    before = value_before_the_split(app)
+
+    answer(app, SAME)
+    expect(app.alert.last).to_contain_text('no longer counts: 260 shares fewer')
+    expect(app.alert.last).to_contain_text('change their type to Scrip dividend')
+    expect(app.split_questions).to_have_count(0)
+    app.capture('split-not-counted')
+    assert split_row(app) == ['Split, not counted', '–', '–', '–', 'Count']
+    assert 'it would add 260 shares' in ' '.join(app.split_help())
+    assert shares_held(app) == '6,260'
+    assert value_before_the_split(app) == before
+
+    app.split_button('Count', 'BONUS.MC').click()
+    expect(app.alert.last).to_contain_text('counts again: it adds 260 shares')
+    expect(app.split_questions).to_have_count(0)
+    assert shares_held(app) == '6,520'
+
+
+@pytest.mark.spec('SPL-14')
+def test_shares_that_are_not_those_of_the_split(transactions):
+    app = transactions('bonus')
+    record_the_shares_of_the_split(app)
+    answer(app, DIFFERENT)
+    expect(app.alert.last).to_contain_text('both count, as before')
+    expect(app.split_questions).to_have_count(0)
+    app.open()
+    app.open_tab('Transactions')
+    expect(app.split_button("Don't count", 'BONUS.MC')).to_be_visible()
+    expect(app.split_questions).to_have_count(0)
+
+
+@pytest.mark.spec('SPL-09')
+def test_a_purchase_unlike_the_shares_of_the_split(transactions):
+    """The split adds 160 shares, not 400."""
+    app = transactions('bonus')
+    app.record('FIFTH.MC', 'Buy', 400, 5, day=trading_day(350))
+    assert split_row(app, 'FIFTH.MC')[1] == '+160'
+    expect(app.split_questions).to_have_count(0)
+
+
+@pytest.mark.spec('SPL-11', 'SPL-15')
+def test_a_split_whose_shares_were_never_received(transactions):
+    app = transactions('bonus')
+    app.split_button("Don't count", 'BONUS.MC').click()
+    expect(app.alert.last).to_contain_text('no longer counts: 260 shares fewer')
+    assert shares_held(app) == '6,000'
+
+    app.split_button('Count', 'BONUS.MC').click()
+    expect(app.alert.last).to_contain_text('counts again')
+    app.record('BONUS.MC', 'Sell', 6260, 3, day=trading_day(300))
+    app.split_button("Don't count", 'BONUS.MC').click()
+    expect(app.alert.last).to_contain_text("Can't change whether the split counts: there wouldn't be enough shares")
+    assert split_row(app)[1] == '+260'
+    app.capture('split-refused')
+
+
+@pytest.mark.spec('SPL-12', 'SPL-13')
+def test_the_purchase_of_the_question_is_deleted_in_another_tab(transactions):
+    app = transactions('bonus')
+    record_the_shares_of_the_split(app)
+    other = AppPage(app.page.context.new_page(), app.url, app.screenshots)
+    other.open()
+    other.open_tab('Transactions')
+    other.panel.get_by_role('button', name='Delete').last.click()
+    expect(other.split_questions).to_have_count(0)
+
+    answer(app, SAME)
+    expect(app.alert.last).to_contain_text('Your transactions have changed, so nothing was done')
+    expect(app.split_questions).to_have_count(0)
+    assert split_row(app)[1] == '+260'
+
+    record_the_shares_of_the_split(app)
+    answer(app, SAME)
+    app.panel.get_by_role('button', name='Delete').last.click()
+    app.settle()
+    assert split_row(app) == ['Split, not counted', '–', '–', '–', 'Count']
+
+
+@pytest.mark.spec('SPL-15', 'ARC-09')
+def test_choose_about_a_split_with_the_keyboard_only(transactions):
+    app = transactions('bonus')
+    record_the_shares_of_the_split(app)
+    app.split_questions.get_by_role('button', name=SAME).focus()
+    app.page.keyboard.press('Enter')
+    count = app.split_button('Count', 'BONUS.MC')
+    expect(count).to_be_focused()
+    app.page.keyboard.press('Enter')
+    expect(app.split_button("Don't count", 'BONUS.MC')).to_be_focused()
+
+
+@pytest.mark.spec('SPL-14')
+def test_the_question_about_a_split_on_a_phone(transactions):
+    app = transactions('bonus')
+    record_the_shares_of_the_split(app)
+    app.page.set_viewport_size({'width': 390, 'height': 844})
+    same, different = (app.split_questions.get_by_role('button', name=name) for name in (SAME, DIFFERENT))
+    same.scroll_into_view_if_needed()
+    app.page.screenshot(path=app.screenshots / 'phone-split-question.png')
+    assert same.bounding_box()['y'] < different.bounding_box()['y']
     assert app.main.evaluate('main => main.scrollWidth <= main.clientWidth')

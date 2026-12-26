@@ -193,12 +193,16 @@ They need no other limit.
 
 ## Step 2: the page
 
-- [ ] `SplitQuestions.tsx`, the button in the row, the messages and the focus.
-- [ ] Client tests for each row of "What can go wrong", checking what is left on the page.
-- [ ] UI tests: recording the 260 shares and both answers; undoing one; a choice without a purchase; one refused; the purchase
+- [x] `SplitQuestions.tsx`, the button in the row, the messages and the focus.
+- [x] Client tests for each row of "What can go wrong", checking what is left on the page.
+- [x] UI tests: recording the 260 shares and both answers; undoing one; a choice without a purchase; one refused; the purchase
       deleted in another tab; only with the keyboard; 390 px wide. Look at the screenshots.
 
 Check: success criteria 1 to 6 in the browser.
+
+Result on 2026-12-26: criteria 2 to 6 pass in the browser, with a split that adds 260 shares to 6,000 and another that adds
+160 to 800. The focus moves to the row as soon as the choice is made, because with a quick answer the page can show that
+before the new history.
 
 ## Step 3: the import and the Copilot
 
