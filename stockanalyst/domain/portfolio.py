@@ -132,10 +132,11 @@ class Recorded:
 
     types: dict  # {transaction id: TransactionType}: nothing else of a transaction can change
     kinds: dict  # {(symbol, ex_date): kind}
+    split_choices: dict  # {(symbol, split date): whether it counts}
 
     @classmethod
-    def of(cls, transactions, kinds):
-        return cls({t.id: t.type for t in transactions}, kinds)
+    def of(cls, transactions, kinds, split_choices):
+        return cls({t.id: t.type for t in transactions}, kinds, split_choices)
 
 
 def chronological(transactions):
@@ -194,12 +195,38 @@ def positions(transactions):
     return {s: position(s, transactions) for s in sorted({t.symbol for t in transactions})}
 
 
-def split_transactions(transactions, splits):
-    """The shares each split added to (or removed from) the customer's holdings, as transactions at no cost.
+@dataclass(frozen=True)
+class Split:
+    """A split of shares that the customer held."""
+
+    transaction: Transaction  # the shares that it adds or removes if it counts, at no cost
+    choice: bool | None = None  # whether it counts, as the customer chose
+
+    @property
+    def key(self):
+        return self.transaction.symbol, self.transaction.trade_date
+
+    @property
+    def counts(self):
+        return self.choice is not False
+
+    @property
+    def adds(self):
+        return self.transaction.side == BUY
+
+
+def split_transactions(transactions, splits, choices=None):
+    """The shares that the splits that count added to (or removed from) the customer's holdings, as transactions."""
+    return [split.transaction for split in customer_splits(transactions, splits, choices) if split.counts]
+
+
+def customer_splits(transactions, splits, choices=None) -> list[Split]:
+    """The splits of the shares held, also those that don't count for the customer: `choices` is {(symbol, split date):
+    whether it counts}, and only applies to those that add shares.
 
     `splits` is {symbol: split ratio by date}. A split multiplies the shares held at the end of the day before it
-    (counting earlier splits) by its ratio; when a whole number of shares was held, the result is rounded down to whole
-    shares, as brokers pay any fraction in cash. The transactions are dated on the split day.
+    (with earlier splits that count) by its ratio; when a whole number of shares was held, the result is rounded down to
+    whole shares, as brokers pay any fraction in cash. The transactions are dated on the split day.
     """
     derived = []
     for symbol in sorted({t.symbol for t in transactions if not t.split}):
@@ -221,11 +248,44 @@ def split_transactions(transactions, splits):
             delta = round(after - held, 8)
             if abs(delta) < 1e-9:
                 continue
-            derived.append(
-                Transaction(symbol, day, BUY if delta > 0 else SELL, abs(delta), 0.0, split_ratio=float(ratio))
-            )
-            added += delta
+            shares = Transaction(symbol, day, BUY if delta > 0 else SELL, abs(delta), 0.0, split_ratio=float(ratio))
+            split = Split(shares, (choices or {}).get((symbol, day)) if delta > 0 else None)
+            derived.append(split)
+            if split.counts:
+                added += delta
     return derived
+
+
+# A purchase looks like the shares of a split up to these days after it, with this difference in shares at most.
+SPLIT_QUESTION_DAYS = 60
+SPLIT_QUESTION_SHARES = 1
+
+
+def split_questions(recorded, splits: list[Split]) -> dict:
+    """{(symbol, split date): purchase} for the splits without a choice whose shares the customer may have recorded too."""
+    adding = {}
+    for split in sorted((s for s in splits if s.adds), key=lambda s: s.key):
+        adding.setdefault(split.transaction.symbol, []).append(split)
+    alike = {}
+    for purchase in recorded:
+        if purchase.type not in (TransactionType.BUY, TransactionType.SCRIP):
+            continue
+        before = [s for s in adding.get(purchase.symbol, []) if s.transaction.trade_date <= purchase.trade_date]
+        if before and before[-1].choice is None and looks_like(purchase, before[-1].transaction):
+            alike.setdefault(before[-1].key, []).append((before[-1].transaction.shares, purchase))
+    return {
+        key: min(found, key=lambda each: (round(abs(each[1].shares - each[0]), 8), each[1].trade_date, each[1].id))[1]
+        for key, found in alike.items()
+    }
+
+
+def looks_like(purchase, split_shares):
+    difference = round(abs(purchase.shares - split_shares.shares), 8)
+    return (
+        (purchase.trade_date - split_shares.trade_date).days <= SPLIT_QUESTION_DAYS
+        and difference <= SPLIT_QUESTION_SHARES
+        and difference < split_shares.shares / 2
+    )
 
 
 def in_base_currency(transactions, fx):

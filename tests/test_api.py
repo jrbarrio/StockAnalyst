@@ -662,6 +662,8 @@ def test_only_the_customer_can_export_their_portfolio(app, sign_in):
         ('delete', 'watchlist/%00?transactions=0'),
         ('put', 'dividends/%00/2026-03-02'),
         ('put', 'dividends/TEF.MC/yesterday'),
+        ('put', 'transactions/splits/%00/2026-03-02'),
+        ('put', 'transactions/splits/TEF.MC/yesterday'),
     ],
 )
 def test_addresses_the_database_cannot_hold(sign_in, method, path):
@@ -716,3 +718,65 @@ def test_too_many_changes_at_once(services, sign_in, monkeypatch):
     monkeypatch.setattr(services.customers.turns, 'turn', busy)
     response = record(client)
     assert code(response) == (503, 'changes_busy') and 'Try again in a moment' in response.json()['message']
+
+
+@pytest.fixture
+def with_a_split(services, sign_in):
+    """10 shares, which a split has made 20, and a purchase of 10 more just after it."""
+    prices = daily_prices()
+    prices.loc['2026-03-02', 'stock_splits'] = 2
+    services.tickers.repository.save(snapshot('TEF.MC', prices))
+    client = sign_in()
+    record(client)
+    record(client, date='2026-03-10')
+    return client
+
+
+SPLIT_ADDRESS = '/api/transactions/splits/TEF.MC/2026-03-02'
+
+
+def test_choose_whether_a_split_counts(with_a_split):
+    def split():
+        shown = with_a_split.get('/api/transactions').json()[1]
+        assert shown['type'] == 'split' and shown['split_ratio'] == 2
+        return [shown[name] for name in ('counted', 'shares', 'shares_left_out', 'looks_recorded_by')]
+
+    def shares():
+        return with_a_split.get('/api/portfolio?period=max').json()['holdings'][0]['shares']
+
+    purchase = with_a_split.get('/api/transactions').json()[2]
+    assert [purchase[name] for name in ('counted', 'shares_left_out', 'looks_recorded_by')] == [None] * 3
+    question = {name: purchase[name] for name in ('id', 'type', 'date', 'shares', 'price')}
+    assert split() == [True, 10, None, question] and shares() == 30
+
+    answer = with_a_split.put(SPLIT_ADDRESS, json={'counted': False, 'purchase_id': purchase['id']})
+    assert (answer.status_code, answer.json()) == (
+        200,
+        {'symbol': 'TEF.MC', 'date': '2026-03-02', 'counted': False, 'shares': 10},
+    )
+    assert split() == [False, 0, 10, None] and shares() == 20
+    assert with_a_split.put(SPLIT_ADDRESS, json={'counted': True}).json()['counted'] is True
+    assert split() == [True, 10, None, None] and shares() == 30
+
+
+def test_choices_about_splits_that_are_refused(with_a_split, sign_in):
+    before = with_a_split.get('/api/transactions').json()
+
+    def refused(address=SPLIT_ADDRESS, client=with_a_split, headers=None, **choice):
+        response = client.put(address, json={'counted': False, **choice}, headers=headers)
+        assert with_a_split.get('/api/transactions').json() == before
+        return code(response)
+
+    assert refused(purchase_id=9999) == (409, 'question_changed')
+    assert refused(SPLIT_ADDRESS.replace('03-02', '03-03')) == (404, 'split_not_found')
+    assert refused(client=sign_in(LUIS)) == (404, 'split_not_found')
+    assert refused(counted=None) == (422, 'invalid_input')
+    assert refused(headers={'Origin': 'https://evil.example'}) == (403, 'forbidden_origin')
+
+    record(with_a_split, type='sell', shares=30, date='2026-04-01')
+    before = with_a_split.get('/api/transactions').json()
+    response = with_a_split.put(SPLIT_ADDRESS, json={'counted': False})
+    assert code(response) == (409, 'oversold')
+    assert response.json()['message'].startswith(
+        "Can't change whether the split counts: there wouldn't be enough shares"
+    )

@@ -98,9 +98,9 @@ def described_without_type(transaction):
     return [symbol, day, shares, price]
 
 
-def plan_import(file: ReadFile, stocks: dict[str, StoredStock], recorded, kinds) -> ImportPlan:
+def plan_import(file: ReadFile, stocks: dict[str, StoredStock], recorded, kinds, split_choices) -> ImportPlan:
     """`stocks` has the tickers of the file that are stored; `recorded` is what the customer has, without the shares of
-    splits, and `kinds` how they said that they received each dividend."""
+    splits, `kinds` how they said that they received each dividend, and `split_choices` whether each split counts for them."""
     plan = ImportPlan(problems=list(file.problems))
     troubled = set(file.troubled)
     read = []
@@ -121,7 +121,7 @@ def plan_import(file: ReadFile, stocks: dict[str, StoredStock], recorded, kinds)
         else:
             plan.added.append(new)
     plan.added = with_recorded_types(plan.added, without(recorded, plan.skipped))
-    check_sales(plan, stocks, recorded, troubled)
+    check_sales(plan, stocks, recorded, split_choices, troubled)
     plan_choices(plan, file, stocks, {t.symbol for t in recorded} | file.traded, kinds)
     return plan
 
@@ -182,13 +182,14 @@ def as_transaction(written, stock):
     return transaction_of(written.type, symbol, written.date, written.shares, price)
 
 
-def check_sales(plan, stocks, recorded, troubled):
+def check_sales(plan, stocks, recorded, split_choices, troubled):
     """Over everything that there would be, so the order of the rows doesn't matter. The tickers with a wrong row wait
     until it is right."""
     for symbol in sorted({new.transaction.symbol for new in plan.added} - troubled):
         own = [t for t in [*recorded, *(new.transaction for new in plan.added)] if t.symbol == symbol]
         try:
-            position(symbol, [*own, *split_transactions(own, {symbol: stocks[symbol].splits})])
+            splits = split_transactions(own, {symbol: stocks[symbol].splits}, split_choices)
+            position(symbol, [*own, *splits])
         except OversoldError as error:
             plan.problems.append(Problem(str(error)))
 

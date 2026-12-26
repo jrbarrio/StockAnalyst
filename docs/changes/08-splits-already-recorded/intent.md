@@ -1,6 +1,6 @@
 # 08 Splits already recorded: intent
 
-Status: decided, 2026-12-26. The [plan](plan.md) isn't agreed yet.
+Status: decided, 2026-12-26. The [plan](plan.md) is agreed.
 
 ## Problem
 

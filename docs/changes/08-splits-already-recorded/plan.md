@@ -3,8 +3,8 @@
 Implements the [intent](intent.md). There are four steps. Each one updates its specs first, ends with `npm run check`
 passing, and stops there for the owner to look at it and commit it.
 
-Status: **proposed on 2026-12-26, not agreed yet**. Nothing is built. The [decisions](#decisions-to-make) are for the owner
-to make. The branch is `choose-which-splits-count`, and the owner makes the commits.
+Status: agreed on 2026-12-26, with the option proposed in each of the [decisions](#agreed-by-the-owner). The branch is
+`choose-which-splits-count`, and the owner makes the commits.
 
 ## Before starting
 
@@ -159,17 +159,37 @@ There is no Stop, as with the other changes of the history.
 
 ## Step 1: the choice
 
-- [ ] Specs: SPL-01, SPL-02, SPL-05 and TX-16, new rules from SPL-07 on, ARC-12 and the data model.
-- [ ] The table, the domain, the service, Postgres, the fake and the API. `make api-types`.
-- [ ] Tests: each rule above; the cases of SAN.MC and MCM.MC of the intent; two splits; a reverse split; a sale that lacks
+- [x] Specs: SPL-01, SPL-02, SPL-05 and TX-16, new rules from SPL-07 on, ARC-12 and the data model.
+- [x] The table, the domain, the service, Postgres, the fake and the API. `make api-types`.
+- [x] Tests: each rule above; the cases of SAN.MC and MCM.MC of the intent; two splits; a reverse split; a sale that lacks
       shares; the limits of 60 days and of one share; the value before the split, the same either way.
-- [ ] A test with random portfolios: not counting and counting again gives the same figures.
-- [ ] Tests that a choice made between the check and the saving is noticed by each of the changes.
-- [ ] With two connections to a temporary Postgres, never the owner's: a choice against a sale, a deletion and an import, all
+- [x] A test with random portfolios: not counting and counting again gives the same figures.
+- [x] Tests that a choice made between the check and the saving is noticed by each of the changes.
+- [x] With two connections to a temporary Postgres, never the owner's: a choice against a sale, a deletion and an import, all
       at once. Apply the schema twice, and to a database that has data.
-- [ ] Measure another request during 50 choices at once, with the real server and that Postgres: of 50 customers, and of one.
+- [x] Measure another request during 50 choices at once, with the real server and that Postgres: of 50 customers, and of one.
 
 Check: success criteria 2 to 6, through the API.
+
+Result with a real Postgres 17 on 2026-12-26, in a container deleted afterwards. The schema was applied to a database from
+before this change, and again, and its data stayed. 40 times each, not counting the split of 6,000 shares at the same moment as
+another change, from two sets of connections:
+
+| Against | Result |
+|---|---|
+| A sale of the 6,260 shares | The choice was made and the sale refused, always |
+| Deleting the purchase of 260 that a sale of 6,260 needs without the split | The deletion was made and the choice refused, always |
+| An import with that sale | The choice was made and the import got `import_changed`, always |
+| Counting it, in another tab | Both were made, and the last one stayed |
+
+Another request during 50 choices at once, with the real server and that Postgres:
+
+| | 100 purchases of one ticker | 1,000 |
+|---|---|---|
+| Of 50 customers | 0.20 s | 0.31 s |
+| Of one customer: 4 are made and 46 get `changes_busy` | 0.01 s | 0.02 s |
+
+They need no other limit.
 
 ## Step 2: the page
 
@@ -197,17 +217,17 @@ Check: success criteria 1 to 6 in the browser.
 
 Check: the six success criteria.
 
-## Decisions to make
+## Agreed by the owner
 
-1. **Where is the question?** Proposed: between the form and the history, one place for what was just recorded, what was
-   imported and what was there before. The alternative is inside the message of the form, and again in the history.
-2. **What do the shares cost if the split doesn't count?** Proposed: what the customer recorded, and the message says how to
-   make them free with Scrip dividend. That can mark a dividend up to 60 days before, or 15 after, as taken in shares
-   (DIV-05); SAN.MC has none near that split. The alternative is to make them free always, which would ignore a price
-   really paid.
-3. **What if the purchase is deleted after answering "Same shares"?** Proposed: nothing else changes, and the row of the split
-   offers Count. The alternative is to count the split again without asking, which changes figures that the customer
-   didn't touch.
+On 2026-12-26:
+
+1. **The question is between the form and the history**, one place for what was just recorded, what was imported and what was
+   there before.
+2. **If the split doesn't count, the shares cost what the customer recorded**, and the message says how to make them free with
+   Scrip dividend. That can mark a dividend up to 60 days before, or 15 after, as taken in shares (DIV-05); SAN.MC has none
+   near that split. Making them free always would ignore a price really paid.
+3. **If the purchase is deleted after answering "Same shares", nothing else changes**, and the row of the split offers Count.
+   Counting it again without asking would change figures that the customer didn't touch.
 
 ## Undoing it
 

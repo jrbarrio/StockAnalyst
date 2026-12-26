@@ -13,11 +13,13 @@ from stockanalyst.domain.errors import (
     ChangesBusy,
     InvalidInput,
     PortfolioChanged,
+    QuestionChanged,
+    SplitNotFound,
     TickerNotLoaded,
     TransactionNotFound,
     TransactionsChanged,
 )
-from stockanalyst.domain.portfolio import Recorded, Transaction, TransactionType, TypeChange
+from stockanalyst.domain.portfolio import Recorded, Split, Transaction, TransactionType, TypeChange
 
 MOST_ATTEMPTS = 5
 
@@ -107,7 +109,7 @@ class CustomerService:
         with any other number it raises TransactionsChanged."""
         symbol = normalize_symbol(symbol)
 
-        def prepare(recorded, _):
+        def prepare(recorded, *_):
             count = sum(t.symbol == symbol for t in recorded)
             if count != agreed:
                 raise TransactionsChanged(symbol, count)
@@ -120,14 +122,24 @@ class CustomerService:
     def transactions(self, customer: Customer, symbol=None) -> list[Transaction]:
         """The customer's purchases and sales (of one ticker, if given), with the shares added or removed by stock
         splits since they were bought (see domain.portfolio.split_transactions), oldest first."""
-        transactions = self.with_splits(self.repository.transactions(customer.id))
+        recorded = self.repository.transactions(customer.id)
+        transactions = self.with_splits(recorded, self.repository.split_choices(customer.id))
         return [t for t in transactions if symbol is None or t.symbol == normalize_symbol(symbol)]
 
-    def with_splits(self, recorded) -> list[Transaction]:
-        """The recorded transactions plus the ones their tickers' stock splits make, oldest first."""
+    def recorded_and_splits(self, customer: Customer) -> tuple[list[Transaction], list[Split]]:
+        """What the customer has recorded, and the splits of those shares, also the ones that don't count for them."""
+        recorded = self.repository.transactions(customer.id)
+        return recorded, self._splits(recorded, self.repository.split_choices(customer.id))
+
+    def _splits(self, recorded, split_choices):
         symbols = sorted({t.symbol for t in recorded})
-        splits = {s: self.tickers.splits(s) for s in symbols if self.tickers.last_updated(s) is not None}
-        return portfolio.chronological([*recorded, *portfolio.split_transactions(recorded, splits)])
+        ratios = {s: self.tickers.splits(s) for s in symbols if self.tickers.last_updated(s) is not None}
+        return portfolio.customer_splits(recorded, ratios, split_choices)
+
+    def with_splits(self, recorded, split_choices) -> list[Transaction]:
+        """The recorded transactions plus the ones that the splits that count make, oldest first."""
+        splits = self._splits(recorded, split_choices)
+        return portfolio.chronological([*recorded, *(s.transaction for s in splits if s.counts)])
 
     def positions(self, customer: Customer) -> dict:
         """{symbol: Position} for every ticker the customer has traded."""
@@ -169,9 +181,9 @@ class CustomerService:
             scrip_dividend=bool(scrip_dividend),
         )
 
-        def prepare(recorded, _):
+        def prepare(recorded, _, split_choices):
             own = [t for t in recorded if t.symbol == symbol]
-            portfolio.position(symbol, self.with_splits([*own, transaction]))  # raises if oversold
+            portfolio.position(symbol, self.with_splits([*own, transaction], split_choices))  # raises if oversold
             return partial(self.repository.add_transaction, customer.id, transaction)
 
         return replace(transaction, id=self._change(customer, prepare))
@@ -186,9 +198,10 @@ class CustomerService:
     def delete_transaction(self, customer: Customer, transaction_id) -> None:
         """Delete a transaction, unless that would leave a later sale selling shares that were never bought."""
 
-        def prepare(recorded, _):
+        def prepare(recorded, _, split_choices):
             if any(t.id == transaction_id for t in recorded):
-                portfolio.positions(self.with_splits([t for t in recorded if t.id != transaction_id]))
+                left = [t for t in recorded if t.id != transaction_id]
+                portfolio.positions(self.with_splits(left, split_choices))
             return partial(self.repository.delete_transaction, customer.id, transaction_id)
 
         self._change(customer, prepare)
@@ -198,13 +211,13 @@ class CustomerService:
         marked as cash (see domain.portfolio.type_change). Raises TransactionNotFound, or OversoldError if a sale would
         lack shares."""
 
-        def prepare(recorded, kinds):
+        def prepare(recorded, kinds, split_choices):
             current = next((t for t in recorded if t.id == transaction_id), None)
             if current is None:
                 raise TransactionNotFound
             symbol, changed = current.symbol, current.with_type(type_)
             own = [changed if t.id == transaction_id else t for t in recorded if t.symbol == symbol]
-            with_splits = self.with_splits(own)
+            with_splits = self.with_splits(own, split_choices)
             # Any type can leave a sale without shares: rounding down after a split, more shares can become fewer.
             portfolio.position(symbol, with_splits)
             dividends = {symbol: self.tickers.paid_dividends(symbol)}
@@ -219,17 +232,47 @@ class CustomerService:
 
         return self._change(customer, prepare)
 
+    def count_split(self, customer: Customer, symbol, split_date, counted: bool, purchase_id=None) -> Split:
+        """Choose whether a split that adds shares counts for the customer. `purchase_id` is the purchase that they were
+        asked about, if any: raises QuestionChanged if it no longer looks like the shares of the split. Raises
+        SplitNotFound, or OversoldError if a sale would lack shares."""
+        symbol = normalize_symbol(symbol)
+        key = symbol, split_date
+
+        def prepare(recorded, _, split_choices):
+            own = [t for t in recorded if t.symbol == symbol]
+            splits = self._splits(own, split_choices)
+            split = next((s for s in splits if s.key == key), None)
+            if split is None:
+                raise SplitNotFound
+            if not split.adds:
+                raise InvalidInput('a split that removes shares always counts')
+            if purchase_id is not None:
+                asked = portfolio.split_questions(own, splits).get(key)
+                if asked is None or asked.id != purchase_id:
+                    raise QuestionChanged
+            portfolio.position(symbol, self.with_splits(own, {**split_choices, key: counted}))
+
+            def save(checked):
+                self.repository.set_split_counted(customer.id, symbol, split_date, counted, checked)
+                return replace(split, choice=counted)
+
+            return save
+
+        return self._change(customer, prepare)
+
     def _change(self, customer, prepare):
-        """Make the change that `prepare` gives for the transactions and dividend choices recorded, unless it raises. If
+        """Make the change that `prepare` gives for the transactions and choices recorded, unless it raises. If
         they change meanwhile, by an import or another process, it is prepared again with the new ones. Raises ChangesBusy
         if they don't stop changing."""
         with self.turns.turn(customer.id):
             for _ in range(MOST_ATTEMPTS):
                 recorded = self.repository.transactions(customer.id)
                 kinds = self.repository.dividend_kinds(customer.id)
-                change = prepare(recorded, kinds)
+                split_choices = self.repository.split_choices(customer.id)
+                change = prepare(recorded, kinds, split_choices)
                 try:
-                    return change(checked=Recorded.of(recorded, kinds))
+                    return change(checked=Recorded.of(recorded, kinds, split_choices))
                 except PortfolioChanged:
                     continue
             raise ChangesBusy

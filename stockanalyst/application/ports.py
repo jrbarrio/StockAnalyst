@@ -115,6 +115,14 @@ class CustomerRepository(Protocol):
     def set_dividend_kind(self, customer_id: int, symbol: str, ex_date, kind: str) -> None:
         """Record how a dividend payment was received (the ticker must be one the customer follows)."""
 
+    def split_choices(self, customer_id: int) -> dict:
+        """{(symbol, split date): whether it counts} for the splits about which the customer has chosen."""
+
+    def set_split_counted(
+        self, customer_id: int, symbol: str, split_date: date, counted: bool, checked: Recorded
+    ) -> None:
+        """Record whether a split counts for the customer (the ticker must be one they follow)."""
+
     def add_import(self, customer_id: int, expected: Recorded, symbols, transactions, kinds) -> None:
         """Follow `symbols` and store `transactions` and `kinds`, {(symbol, ex_date): kind}: all of it, or nothing.
         Raises ImportChanged if what the customer has isn't `expected`."""

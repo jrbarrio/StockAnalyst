@@ -110,6 +110,7 @@ class FakeCustomerRepository:
         self.watchlists = {}  # customer id -> [symbols]
         self.trades = {}  # customer id -> [Transaction]
         self.kinds = {}  # customer id -> {(symbol, ex_date): kind}
+        self.splits = {}  # customer id -> {(symbol, split date): whether it counts}
 
     def sign_in(self, identity):
         key = (identity.provider, identity.subject)
@@ -141,7 +142,9 @@ class FakeCustomerRepository:
             symbols.append(symbol)
 
     def recorded(self, customer_id):
-        return Recorded.of(self.trades.get(customer_id, []), self.dividend_kinds(customer_id))
+        return Recorded.of(
+            self.trades.get(customer_id, []), self.dividend_kinds(customer_id), self.split_choices(customer_id)
+        )
 
     def check_unchanged(self, customer_id, checked):
         if self.recorded(customer_id) != checked:
@@ -152,7 +155,8 @@ class FakeCustomerRepository:
         if symbol in self.watchlists.get(customer_id, []):
             self.watchlists[customer_id].remove(symbol)
             self.trades[customer_id] = [t for t in self.trades.get(customer_id, []) if t.symbol != symbol]
-            self.kinds[customer_id] = {k: v for k, v in self.kinds.get(customer_id, {}).items() if k[0] != symbol}
+            for choices in (self.kinds, self.splits):
+                choices[customer_id] = {k: v for k, v in choices.get(customer_id, {}).items() if k[0] != symbol}
 
     def transactions(self, customer_id):
         return sorted(self.trades.get(customer_id, []), key=lambda t: (t.trade_date, t.id))
@@ -180,6 +184,14 @@ class FakeCustomerRepository:
     def set_dividend_kind(self, customer_id, symbol, ex_date, kind):
         assert symbol in self.watchlists.get(customer_id, [])  # like the database foreign key
         self.kinds.setdefault(customer_id, {})[symbol, ex_date] = kind
+
+    def split_choices(self, customer_id):
+        return dict(self.splits.get(customer_id, {}))
+
+    def set_split_counted(self, customer_id, symbol, split_date, counted, checked):
+        self.check_unchanged(customer_id, checked)
+        assert symbol in self.watchlists.get(customer_id, [])  # like the database foreign key
+        self.splits.setdefault(customer_id, {})[symbol, split_date] = counted
 
     def add_import(self, customer_id, expected, symbols, transactions, kinds):
         if self.recorded(customer_id) != expected:

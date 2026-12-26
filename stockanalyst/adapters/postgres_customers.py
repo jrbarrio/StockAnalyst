@@ -32,6 +32,11 @@ SELECT_TRANSACTIONS = """
     WHERE customer_id = %s ORDER BY trade_date, id
 """
 SELECT_KINDS = 'SELECT ticker, ex_date, kind FROM customer_dividends WHERE customer_id = %s'
+SET_SPLIT = """
+    INSERT INTO customer_splits (customer_id, ticker, split_date, counted) VALUES (%s, %s, %s, %s)
+    ON CONFLICT (customer_id, ticker, split_date) DO UPDATE SET counted = EXCLUDED.counted
+"""
+SELECT_SPLITS = 'SELECT ticker, split_date, counted FROM customer_splits WHERE customer_id = %s'
 
 
 class PostgresCustomerRepository(PostgresAdapter):
@@ -118,12 +123,20 @@ class PostgresCustomerRepository(PostgresAdapter):
                 conn.execute(SET_KIND, (customer_id, transaction.symbol, cash_dividend, CASH))
 
     def dividend_kinds(self, customer_id):
-        return kinds_in(self._query(SELECT_KINDS, (customer_id,)))
+        return by_date(self._query(SELECT_KINDS, (customer_id,)))
 
     def set_dividend_kind(self, customer_id, symbol, ex_date, kind):
         with self._connect() as conn:
             conn.execute(LOCK_CUSTOMER, (customer_id,))  # an import could be adding the same one
             conn.execute(SET_KIND, (customer_id, symbol, ex_date, kind))
+
+    def split_choices(self, customer_id):
+        return by_date(self._query(SELECT_SPLITS, (customer_id,)))
+
+    def set_split_counted(self, customer_id, symbol, split_date, counted, checked):
+        with self._connect() as conn:
+            check_unchanged(conn, customer_id, checked)
+            conn.execute(SET_SPLIT, (customer_id, symbol, split_date, counted))
 
     def watched_symbols(self):
         return [r[0] for r in self._query('SELECT DISTINCT ticker FROM customer_watchlist')]
@@ -134,7 +147,8 @@ def locked(connection, customer_id) -> Recorded:
     connection.execute(LOCK_CUSTOMER, (customer_id,))
     transactions = connection.execute(SELECT_TRANSACTIONS, (customer_id,)).fetchall()
     kinds = connection.execute(SELECT_KINDS, (customer_id,)).fetchall()
-    return Recorded.of([Transaction(*row) for row in transactions], kinds_in(kinds))
+    splits = connection.execute(SELECT_SPLITS, (customer_id,)).fetchall()
+    return Recorded.of([Transaction(*row) for row in transactions], by_date(kinds), by_date(splits))
 
 
 def check_unchanged(connection, customer_id, checked):
@@ -156,8 +170,8 @@ def stored(customer_id, transaction):
     )
 
 
-def kinds_in(rows):
-    return {(ticker, ex_date): kind for ticker, ex_date, kind in rows}
+def by_date(rows):
+    return {(ticker, day): choice for ticker, day, choice in rows}
 
 
 def exact(number):

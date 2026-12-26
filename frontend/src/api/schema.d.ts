@@ -50,7 +50,7 @@ export interface paths {
     };
     /**
      * Transactions
-     * @description Oldest first, with the splits of the shares held.
+     * @description Oldest first, with the splits of the shares held, also those that don't count for the customer.
      */
     get: operations['transactions'];
     put?: never;
@@ -75,6 +75,26 @@ export interface paths {
      * @description Changes nothing else of the transaction. With the type it already has, does nothing.
      */
     put: operations['change_type'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/transactions/splits/{symbol}/{split_date}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Count Split
+     * @description Chooses whether a split that adds shares counts for the customer.
+     */
+    put: operations['count_split'];
     post?: never;
     delete?: never;
     options?: never;
@@ -641,6 +661,20 @@ export interface components {
       /** Problem */
       problem: string | null;
     };
+    /** ChosenSplit */
+    ChosenSplit: {
+      /** Symbol */
+      symbol: string;
+      /**
+       * Date
+       * Format: date
+       */
+      date: string;
+      /** Counted */
+      counted: boolean;
+      /** Shares */
+      shares: number;
+    };
     /** Conversation */
     Conversation: {
       /** Messages */
@@ -739,6 +773,8 @@ export interface components {
         | 'not_found'
         | 'ticker_not_found'
         | 'transaction_not_found'
+        | 'split_not_found'
+        | 'question_changed'
         | 'oversold'
         | 'transactions_changed'
         | 'exchange_rate_not_loaded'
@@ -1740,6 +1776,32 @@ export interface components {
       /** Target Change */
       target_change: number | null;
     };
+    /** SplitChoice */
+    SplitChoice: {
+      /** Counted */
+      counted: boolean;
+      /** Purchase Id */
+      purchase_id?: number | null;
+    };
+    /** SplitPurchase */
+    SplitPurchase: {
+      /** Id */
+      id: number;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type: 'buy' | 'scrip';
+      /**
+       * Date
+       * Format: date
+       */
+      date: string;
+      /** Shares */
+      shares: number;
+      /** Price */
+      price: number;
+    };
     /**
      * Statement
      * @enum {string}
@@ -1933,6 +1995,11 @@ export interface components {
       amount: number | null;
       /** Split Ratio */
       split_ratio: number | null;
+      /** Counted */
+      counted: boolean | null;
+      /** Shares Left Out */
+      shares_left_out: number | null;
+      looks_recorded_by: components['schemas']['SplitPurchase'] | null;
     };
     /** ValueChart */
     ValueChart: {
@@ -2141,6 +2208,44 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ChangedTransaction'];
+        };
+      };
+      /** @description Default Response */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  count_split: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-customer'?: number | null;
+      };
+      path: {
+        symbol: string;
+        split_date: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SplitChoice'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChosenSplit'];
         };
       };
       /** @description Default Response */
