@@ -62,18 +62,18 @@ export async function request<M extends Method, P extends PathsWith<M>>(
 
 export type ExportFormat = paths['/api/export/{extension}']['get']['parameters']['path']['extension'];
 
-/** Saves the portfolio as a file. With a link instead, X-Customer couldn't be sent nor an error shown on the page. */
-export async function downloadPortfolio(format: ExportFormat) {
-  const response = await send('get', `/api/export/${format}`);
-  if (!response.ok) return contentOf(response);
+/** The portfolio as a file. With a link instead, X-Customer couldn't be sent nor an error shown on the page. */
+export async function requestPortfolioFile(format: ExportFormat, signal?: AbortSignal) {
+  const response = await send('get', `/api/export/${format}`, undefined, signal);
+  if (!response.ok) throw await problemOf(response);
   const content = await response.blob().catch(() => {
     throw unreachable(); // the connection was lost halfway
   });
   const name = /filename="(.+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1];
-  save(content, name ?? `stockanalyst.${format}`);
+  return {content, name: name ?? `stockanalyst.${format}`};
 }
 
-function save(content: Blob, name: string) {
+export function save({content, name}: {content: Blob; name: string}) {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(content);
   link.download = name;
@@ -86,14 +86,16 @@ export async function logOut() {
 }
 
 async function contentOf(response: Response) {
-  if (!response.ok) {
-    const problem = await response.json().catch(() => null);
-    throw new ApiError(problem?.code ?? 'internal', problem?.message ?? 'Something went wrong.');
-  }
+  if (!response.ok) throw await problemOf(response);
   if (response.status === 204) return undefined;
   return response.json().catch(() => {
     throw unreachable(); // the connection was lost halfway
   });
+}
+
+async function problemOf(response: Response) {
+  const problem = await response.json().catch(() => null);
+  return new ApiError(problem?.code ?? 'internal', problem?.message ?? 'Something went wrong.');
 }
 
 async function send(method: Method, address: string, body?: unknown, signal?: AbortSignal) {

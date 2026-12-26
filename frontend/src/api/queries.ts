@@ -9,8 +9,17 @@ import {
   useMutation,
 } from '@tanstack/react-query';
 import type {PERIODS, PeriodLabel} from '../components/periods';
-import {ApiError, request, type Schemas, setShownCustomer, stopsThePage} from './client';
-import {setOutage} from './outage';
+import {
+  ApiError,
+  type ExportFormat,
+  request,
+  requestPortfolioFile,
+  save,
+  type Schemas,
+  setShownCustomer,
+  stopsThePage,
+} from './client';
+import {currentOutage, setOutage} from './outage';
 
 const MINUTE = 60 * 1000;
 type Period = (typeof PERIODS)[PeriodLabel];
@@ -171,6 +180,25 @@ export async function makeChange<Output>(change: () => Promise<Output>) {
     throw error;
   } finally {
     void discardKeptData(); // also if it failed: it may have been made, or its ticker followed (GAP-05)
+  }
+}
+
+/** Saves the portfolio as a file, unless it is stopped, or another account signs in, before it arrives. What is kept is read
+ * again only if it fails: there may be nothing to export any more. */
+export async function exportPortfolio(format: ExportFormat, signal?: AbortSignal) {
+  try {
+    const file = await requestPortfolioFile(format, signal);
+    signal?.throwIfAborted();
+    const outage = currentOutage();
+    if (outage?.code === 'customer_changed') throw outage;
+    save(file);
+  } catch (error) {
+    const problem = error instanceof ApiError ? error : new ApiError('internal', 'Something went wrong.');
+    if (!signal?.aborted) {
+      noticeError(problem);
+      void discardKeptData();
+    }
+    throw problem;
   }
 }
 

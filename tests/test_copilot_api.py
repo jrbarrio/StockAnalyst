@@ -7,6 +7,7 @@ import pytest
 
 from stockanalyst.adapters.api.copilot import LONGEST_CONVERSATION, LONGEST_QUESTION, LONGEST_RESULT
 from stockanalyst.adapters.api.copilot_tools import USES, checked, described
+from stockanalyst.adapters.api.files import MEDIA_TYPES
 from stockanalyst.domain.chat import Reply, ToolCall
 from stockanalyst.domain.errors import CopilotLimitReached, CopilotNotConfigured, CopilotRejected, CopilotUnavailable
 from tests.test_api import LUIS, app, browser, code, services, settings, sign_in
@@ -199,6 +200,8 @@ def test_good_arguments():
     assert call('list_transactions', {}).use.symbol is None
     for symbol in ('BTC-EUR', 'USDEUR=X', '^IBEX', 'M&M.NS', '7203.T'):
         assert call('get_news', {'symbol': symbol}).use.symbol == symbol
+    for extension in MEDIA_TYPES:
+        assert call('export_portfolio', {'format': extension}).use.format == extension
 
 
 @pytest.mark.parametrize('name', TICKER_TOOLS)
@@ -235,6 +238,10 @@ def test_symbols_that_could_lead_elsewhere(name, symbol):
         ('record_transaction', {**BUY, 'date': 1767312000}),
         ('record_transaction', {**BUY, 'type': 'split'}),
         ('set_dividend_kind', {'symbol': 'A', 'ex_date': '2026-13-01', 'kind': 'cash'}),
+        ('export_portfolio', {}),
+        ('export_portfolio', {'format': 'xls'}),
+        ('export_portfolio', {'format': '../session'}),
+        ('export_portfolio', {'format': 'csv', 'symbol': 'TEF.MC'}),
         ('delete_transaction', {'id': 1}),
     ],
 )

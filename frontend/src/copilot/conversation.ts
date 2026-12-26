@@ -3,7 +3,7 @@
 import {ApiError, request, type Schemas, stopsThePage} from '../api/client';
 import {noticeError} from '../api/queries';
 import {nameOf, prepare, type Proposal} from './changes';
-import {changesData, type ChangingUse, labelOf, read, type ReadingUse} from './tools';
+import {type ConfirmedUse, labelOf, needsConfirmation, read, type ReadingUse} from './tools';
 
 type Message = Schemas['Conversation']['messages'][number];
 type Call = Schemas['CheckedCall'];
@@ -16,7 +16,8 @@ export type Entry = {id: number} & (
       kind: 'proposal';
       proposal: Proposal;
       state: 'waiting' | 'sending' | 'done' | 'cancelled' | 'failed';
-      problem?: string;
+      settling?: boolean; // its buttons can't be pressed yet
+      problem?: string; // why it failed, also while it waits to be confirmed again
       remark?: string | null;
     }
 );
@@ -31,6 +32,9 @@ export interface State {
 
 // After any other error the same request would fail again, at least until somebody solves it.
 const PASSING = ['copilot_limit', 'copilot_unavailable', 'internal', 'unreachable', 'storage_unavailable'];
+// For what changes nothing: after any other error, repeating it would fail again.
+const WORTH_REPEATING = ['files_busy', 'unreachable', 'storage_unavailable'];
+const DOUBLE_CLICK = 500; // milliseconds
 const MOST_STEPS = 8; // requests to the model for a question
 const LONGEST_PAST = 60_000; // characters of earlier questions and answers
 const LONGEST_PENDING = 230_000; // the last question and what was looked up for it
@@ -41,9 +45,10 @@ export class Conversation {
   private readonly listeners = new Set<() => void>();
   private past: Message[] = []; // the earlier questions, with only their answers
   private pending: Message[] = []; // the last question, with the tools used for it
-  private changes: string[] = []; // those made for the last question, or that may have been
+  private confirmed: string[] = []; // what was done for the last question, or may have been
   private view: View = {page: 'portfolio'};
   private steps = 0;
+  private pressed = false; // a card of the last question
   private asking = false;
   private running = new AbortController();
   private decide: (confirmed: boolean) => void = () => {};
@@ -57,10 +62,11 @@ export class Conversation {
 
   ask(question: string, view: View) {
     if (this.state.busy) return;
-    if (this.changes.length) this.remember(`I didn't finish answering. ${this.changes.join(' ')}`);
+    if (this.confirmed.length) this.remember(`I didn't finish answering. ${this.confirmed.join(' ')}`);
     this.view = view;
     this.pending = [{role: 'user', text: question}];
     this.steps = 0;
+    this.pressed = false;
     this.add({kind: 'question', text: question});
     void this.run();
   }
@@ -72,7 +78,7 @@ export class Conversation {
     void this.run();
   }
 
-  /** The answer to the change that is waiting for one. */
+  /** The answer to the card that is waiting for one. */
   confirm() {
     this.decide(true);
   }
@@ -83,13 +89,10 @@ export class Conversation {
 
   /** Not while a change is being sent: nobody would know whether it was made. */
   stop() {
-    if (!this.state.busy || isSending(this.state)) return;
+    if (!this.state.busy || isChanging(this.state)) return;
     this.running.abort();
     this.decide(false);
-    const entries = this.state.entries.map(entry =>
-      entry.kind === 'tool' && entry.state === 'running' ? {...entry, state: 'failed' as const} : entry,
-    );
-    this.update({entries});
+    this.update({entries: this.state.entries.map(stopped)});
     this.end({kind: 'note', text: 'Stopped.'});
   }
 
@@ -154,7 +157,7 @@ export class Conversation {
       this.add({kind: 'tool', label: name, state: 'failed'});
       return problem ?? 'It could not be used.';
     }
-    return changesData(use) ? this.propose(use, signal) : this.look(use, signal);
+    return needsConfirmation(use) ? this.propose(use, signal) : this.look(use, signal);
   }
 
   private async look(use: ReadingUse, signal: AbortSignal) {
@@ -169,7 +172,7 @@ export class Conversation {
     }
   }
 
-  private async propose(use: ChangingUse, signal: AbortSignal) {
+  private async propose(use: ConfirmedUse, signal: AbortSignal) {
     let proposal;
     try {
       proposal = await prepare(use);
@@ -183,23 +186,44 @@ export class Conversation {
       return proposal;
     }
     const id = this.add({kind: 'proposal', proposal, state: 'waiting'});
-    if (!(await this.decision(id))) return 'The customer declined: nothing was changed.';
+    return this.askAndCarryOut(id, use, proposal, signal);
+  }
+
+  /** Waits for the customer's answer, and does what they confirm. */
+  private async askAndCarryOut(
+    id: number,
+    use: ConfirmedUse,
+    proposal: Proposal,
+    signal: AbortSignal,
+  ): Promise<string> {
+    if (!(await this.decision(id))) return proposal.words.declined;
+    return this.carryOut(id, use, proposal, signal);
+  }
+
+  /** Does what the customer has confirmed. */
+  private async carryOut(id: number, use: ConfirmedUse, proposal: Proposal, signal: AbortSignal): Promise<string> {
     let sent = false;
     try {
       const obstacle = await proposal.obstacle?.();
       if (obstacle) throw new ApiError('invalid_input', obstacle);
       sent = true;
-      const result = await proposal.send();
+      const result = await proposal.send(signal);
+      if (signal.aborted) return '';
       this.change(id, {state: 'done'});
       void this.addRemark(id, proposal);
-      this.changes.push(`The customer confirmed this change and it is made: ${JSON.stringify(use)}.`);
-      return `Done. The customer confirmed it and the change is made. ${JSON.stringify(result ?? {})}`;
+      this.confirmed.push(`${proposal.words.remembered} ${JSON.stringify(use)}.`);
+      return `Done. ${proposal.words.confirmed}${result ? ` ${JSON.stringify(result)}` : ''}`;
     } catch (error) {
-      const unclear = sent && mayHaveBeenMade(error);
+      if (signal.aborted) return '';
+      if (!proposal.changesData && isWorthRepeating(error)) {
+        this.change(id, {state: 'waiting', problem: error.message});
+        return this.askAndCarryOut(id, use, proposal, signal);
+      }
+      const unclear = proposal.changesData && sent && mayHaveBeenMade(error);
       const problem = unclear ? UNKNOWN_RESULT : (error as Error).message;
       this.change(id, {state: 'failed', problem});
       if (!unclear) return refusal(error);
-      this.changes.push(`The customer confirmed this change, but it may or may not be made: ${JSON.stringify(use)}.`);
+      this.confirmed.push(`The customer confirmed this change, but it may or may not be made: ${JSON.stringify(use)}.`);
       throw new ApiError('internal', 'The conversation has stopped because of the change above.');
     }
   }
@@ -213,15 +237,24 @@ export class Conversation {
     }
   }
 
-  /** Whether the customer confirms the change. Only the first answer counts, so a double click sends it once. */
+  /** Whether the customer confirms it. Only the first answer counts, so a double click sends it once. */
   private decision(id: number) {
+    if (this.pressed) this.settle(id);
     return new Promise<boolean>(resolve => {
       this.decide = confirmed => {
         this.decide = () => {};
-        this.change(id, {state: confirmed ? 'sending' : 'cancelled'});
+        this.pressed = true;
+        this.change(id, {state: confirmed ? 'sending' : 'cancelled', problem: undefined});
         resolve(confirmed);
       };
     });
+  }
+
+  /** What a press brings, another card or the same one again, can come up under the pointer: the second click of a double
+   * one would confirm what nobody has read. */
+  private settle(id: number) {
+    this.change(id, {settling: true});
+    setTimeout(() => this.change(id, {settling: false}), DOUBLE_CLICK);
   }
 
   /** Only for what is looked up: the model always has to know what happened with a change. */
@@ -239,7 +272,7 @@ export class Conversation {
   private remember(answer: string) {
     this.past.push(this.pending[0]!, {role: 'assistant', text: answer, calls: []});
     while (lengthOf(this.past) > LONGEST_PAST) this.past.splice(0, 2);
-    this.changes = [];
+    this.confirmed = [];
   }
 
   private end(entry: Content, canRetry = false) {
@@ -266,6 +299,10 @@ export class Conversation {
 const UNKNOWN_RESULT =
   'There was no clear answer, so it may or may not have been made. Check the page before trying again.';
 
+function isWorthRepeating(error: unknown): error is ApiError {
+  return error instanceof ApiError && WORTH_REPEATING.includes(error.code);
+}
+
 /** Whether the change could have been made even though it failed. */
 function mayHaveBeenMade(error: unknown) {
   return !(error instanceof ApiError) || ['unreachable', 'internal', 'storage_unavailable'].includes(error.code);
@@ -275,8 +312,15 @@ export function isWaiting({entries}: State) {
   return entries.some(entry => entry.kind === 'proposal' && entry.state === 'waiting');
 }
 
-export function isSending({entries}: State) {
-  return entries.some(entry => entry.kind === 'proposal' && entry.state === 'sending');
+export function isChanging({entries}: State) {
+  return entries.some(entry => entry.kind === 'proposal' && entry.state === 'sending' && entry.proposal.changesData);
+}
+
+/** What is left of an entry after Stop. */
+function stopped(entry: Entry): Entry {
+  if (entry.kind === 'tool' && entry.state === 'running') return {...entry, state: 'failed'};
+  if (entry.kind === 'proposal' && entry.state === 'sending') return {...entry, state: 'cancelled'};
+  return entry;
 }
 
 /** The message of an error that the model can do something about. The rest end the conversation. */

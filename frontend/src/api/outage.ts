@@ -15,6 +15,10 @@ function subscribe(listener: () => void) {
   return () => void listeners.delete(listener);
 }
 
+export function currentOutage() {
+  return outage;
+}
+
 export function useOutage() {
   return useSyncExternalStore(subscribe, () => outage);
 }

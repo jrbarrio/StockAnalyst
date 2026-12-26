@@ -8,7 +8,7 @@ from typing import Annotated, Any, ClassVar, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
-from stockanalyst.adapters.api.schemas import DividendKind, Model, Period, RecordedType, rounded_as_stored
+from stockanalyst.adapters.api.schemas import DividendKind, ExportFormat, Model, Period, RecordedType, rounded_as_stored
 from stockanalyst.domain.chat import Tool
 from stockanalyst.domain.models import Frequency, Statement
 from stockanalyst.domain.portfolio import EARLIEST_TRADE_DATE
@@ -193,6 +193,21 @@ class SetDividendKind(Use):
     kind: DividendKind
 
 
+class ExportPortfolio(Use):
+    """Give the customer their portfolio as a file to download. It always has the whole portfolio: it can't be of one
+    ticker, some dates or some columns. If they haven't said the format, ask first: don't choose it. The app shows them
+    a card, and the file is downloaded only if they press its button. You never see the file."""
+
+    tool: Literal['export_portfolio'] = 'export_portfolio'
+    format: Annotated[
+        ExportFormat,
+        Field(
+            description='csv and xlsx (Excel): transactions and marked dividends, which can be imported again; xlsx also '
+            'has the holdings and charts. pdf: a report to read, which cannot be imported'
+        ),
+    ]
+
+
 ToolUse = Annotated[
     GetPortfolio
     | ListTransactions
@@ -211,7 +226,8 @@ ToolUse = Annotated[
     | GetNews
     | RecordTransaction
     | FollowTicker
-    | SetDividendKind,
+    | SetDividendKind
+    | ExportPortfolio,
     Field(discriminator='tool'),
 ]
 USES: dict[str, type[Use]] = {use.model_fields['tool'].default: use for use in Use.__subclasses__()}

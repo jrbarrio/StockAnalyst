@@ -14,11 +14,12 @@ the intent and plan of each one.
 | 05 Copilot | Implemented | Merged into `main` | [intent](changes/05-copilot/intent.md), [plan](changes/05-copilot/plan.md) |
 | 06 Export and import the portfolio | Implemented | Merged into `main` | [intent](changes/06-export-import/intent.md), [plan](changes/06-export-import/plan.md) |
 | 07 Change the type of a transaction | Implemented | Merged into `main` | [intent](changes/07-transaction-type/intent.md), [plan](changes/07-transaction-type/plan.md) |
-| 08 Splits already recorded | Built and reviewed, to be merged | `choose-which-splits-count` | [intent](changes/08-splits-already-recorded/intent.md), [plan](changes/08-splits-already-recorded/plan.md) |
+| 08 Splits already recorded | Implemented | Merged into `main` | [intent](changes/08-splits-already-recorded/intent.md), [plan](changes/08-splits-already-recorded/plan.md) |
+| 09 Export through the Copilot | Built and reviewed, to be merged | `copilot-export` | [intent](changes/09-copilot-export/intent.md), [plan](changes/09-copilot-export/plan.md) |
 
 ## Pending
 
-Change 08. The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
+Change 09, to be merged. The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
 
 Known defects are in [known gaps](spec/known-gaps.md).
 
@@ -36,3 +37,4 @@ What each change altered in the [diagrams](architecture/README.md):
 | 06 | All | The files that the browser downloads and sends, their operations, services and adapter in the API, the process that opens Excel files, and the lock on a customer's changes |
 | 07 | Web app components | The turns that the changes of each customer take |
 | 08 | Containers, web app components | The choices about splits, among what is stored and what CustomerService does |
+| 09 | Web app components | The Copilot panel also asks to confirm an export |

@@ -656,6 +656,7 @@ export interface components {
             | components['schemas']['RecordTransaction']
             | components['schemas']['FollowTicker']
             | components['schemas']['SetDividendKind']
+            | components['schemas']['ExportPortfolio']
           )
         | null;
       /** Problem */
@@ -809,6 +810,25 @@ export interface components {
       per_share: number;
       /** Amount */
       amount: number;
+    };
+    /**
+     * ExportPortfolio
+     * @description Give the customer their portfolio as a file to download. It always has the whole portfolio: it can't be of one
+     *     ticker, some dates or some columns. If they haven't said the format, ask first: don't choose it. The app shows them
+     *     a card, and the file is downloaded only if they press its button. You never see the file.
+     */
+    ExportPortfolio: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tool: 'export_portfolio';
+      /**
+       * Format
+       * @description csv and xlsx (Excel): transactions and marked dividends, which can be imported again; xlsx also has the holdings and charts. pdf: a report to read, which cannot be imported
+       * @enum {string}
+       */
+      format: 'csv' | 'xlsx' | 'pdf';
     };
     /** FileDividend */
     FileDividend: {

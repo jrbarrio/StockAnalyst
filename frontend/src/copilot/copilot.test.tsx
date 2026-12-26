@@ -4,40 +4,8 @@ import {type Schemas} from '../api/client';
 import {discardKeptData, queryClient} from '../api/queries';
 import {Failure, openApp} from '../testing/app';
 import {customer, news, prices, session, transactions, watchlist} from '../testing/data';
+import {answer, call, openCopilot, results, step, type Use} from '../testing/copilot';
 import {thinned} from './tools';
-
-type Use = NonNullable<Schemas['CheckedCall']['use']>;
-type Body = Schemas['Conversation'];
-
-let calls = 0;
-
-function call(use: Use): Schemas['CheckedCall'] {
-  return {id: `c${++calls}`, name: use.tool, arguments: JSON.stringify(use), use, problem: null};
-}
-
-const step = (...uses: Use[]) => ({text: '', calls: uses.map(call)});
-const answer = (text: string) => ({text, calls: []});
-
-/** The app with the Copilot open, which gets these steps in turn. A function can wait before giving its own. */
-async function openCopilot(steps: unknown[], changes: Record<string, unknown> = {}, address = '/profile') {
-  const {requests, user} = openApp(address, changes);
-  const api = globalThis.fetch;
-  vi.stubGlobal('fetch', async (target: string, options: RequestInit) => {
-    const response = await api(target, options as never);
-    if (target !== '/api/copilot') return response;
-    let next = steps.shift();
-    if (typeof next === 'function') next = await next(options);
-    if (next instanceof Failure) return Response.json(next.content, {status: next.status});
-    return Response.json(next);
-  });
-  await user.click(await screen.findByRole('button', {name: 'Copilot'}));
-  const asked = () => requests.filter(({address: to}) => to === '/api/copilot').map(({body}) => body as Body);
-  const ask = (text: string) => user.type(screen.getByRole('textbox', {name: 'Question'}), `${text}{Enter}`);
-  const used = () => requests.map(({method, address: to}) => `${method} ${to}`);
-  return {user, ask, asked, used, log: screen.getByRole('log')};
-}
-
-const results = (body: Body) => body.messages.filter(({role}) => role === 'tool').map(({text}) => text);
 
 test('it uses the tools the model asks for, and shows them with the answer', async () => {
   const {ask, asked, used, log} = await openCopilot([
@@ -441,7 +409,9 @@ test('two changes are asked for one by one', async () => {
   await user.click(within(first).getByRole('button', {name: 'Confirm'}));
   const second = await card(/dividend/);
   expect(second).toHaveTextContent(/DIVI.MC.*2026-07-27.*50.00 EUR.*Scrip \(shares\)/);
-  await user.click(within(second).getByRole('button', {name: 'Confirm'}));
+  const confirm = within(second).getByRole('button', {name: 'Confirm'});
+  await waitFor(() => expect(confirm).toBeEnabled()); // once a double click on the first could not reach it
+  await user.click(confirm);
   await within(log).findByText('Both done.');
   expect(changesIn(used())).toEqual(['POST /api/watchlist', 'PUT /api/dividends/DIVI.MC/2026-07-27']);
 });

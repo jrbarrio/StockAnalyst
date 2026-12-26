@@ -2125,11 +2125,15 @@
                   },
                   {
                     "$ref": "#/components/schemas/SetDividendKind"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ExportPortfolio"
                   }
                 ],
                 "discriminator": {
                   "propertyName": "tool",
                   "mapping": {
+                    "export_portfolio": "#/components/schemas/ExportPortfolio",
                     "follow_ticker": "#/components/schemas/FollowTicker",
                     "get_alerts": "#/components/schemas/GetAlerts",
                     "get_analysts": "#/components/schemas/GetAnalysts",
@@ -2467,6 +2471,27 @@
         "type": "object",
         "required": ["symbol", "ex_date", "shares", "per_share", "amount"],
         "title": "ExpectedPayment"
+      },
+      "ExportPortfolio": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "const": "export_portfolio",
+            "title": "Tool",
+            "default": "export_portfolio"
+          },
+          "format": {
+            "type": "string",
+            "enum": ["csv", "xlsx", "pdf"],
+            "title": "Format",
+            "description": "csv and xlsx (Excel): transactions and marked dividends, which can be imported again; xlsx also has the holdings and charts. pdf: a report to read, which cannot be imported"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["format"],
+        "title": "ExportPortfolio",
+        "description": "Give the customer their portfolio as a file to download. It always has the whole portfolio: it can't be of one\nticker, some dates or some columns. If they haven't said the format, ask first: don't choose it. The app shows them\na card, and the file is downloaded only if they press its button. You never see the file."
       },
       "FileDividend": {
         "properties": {
