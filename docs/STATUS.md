@@ -16,11 +16,11 @@ the intent and plan of each one.
 | 07 Change the type of a transaction | Implemented | Merged into `main` | [intent](changes/07-transaction-type/intent.md), [plan](changes/07-transaction-type/plan.md) |
 | 08 Splits already recorded | Implemented | Merged into `main` | [intent](changes/08-splits-already-recorded/intent.md), [plan](changes/08-splits-already-recorded/plan.md) |
 | 09 Export through the Copilot | Implemented | Merged into `main` | [intent](changes/09-copilot-export/intent.md), [plan](changes/09-copilot-export/plan.md) |
-| 10 The app in several languages | Intent in draft, with decisions to make | `multi-language` | [intent](changes/10-multi-language/intent.md) |
+| 10 The app in several languages | Plan agreed, not started | `multi-language` | [intent](changes/10-multi-language/intent.md), [plan](changes/10-multi-language/plan.md) |
 
 ## Pending
 
-The decisions of the [intent of change 10](changes/10-multi-language/intent.md#decisions-to-make), and then its plan. The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
+Change 10, to be built when the owner says so. The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
 
 Known defects are in [known gaps](spec/known-gaps.md).
 
