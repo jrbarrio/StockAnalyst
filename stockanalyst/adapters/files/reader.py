@@ -2,20 +2,18 @@
 
 from stockanalyst.adapters.files.csv_file import read_csv
 from stockanalyst.adapters.files.excel_reader import read_excel
-from stockanalyst.adapters.files.tables import WITHOUT_ROWS
-from stockanalyst.domain.errors import FileRejected
+from stockanalyst.domain.errors import FileReason, FileRejected
 
-REJECTED_KINDS = {
-    b'%PDF': "A PDF can't be imported. Export the portfolio as CSV or Excel, and choose that file.",
-    b'\xd0\xcf\x11\xe0': 'This is an old Excel file (.xls), or has a password. Save it as .xlsx without a password, and '
-    'choose the new one.',
+REJECTED_KINDS: dict[bytes, FileReason] = {
+    b'%PDF': 'pdf_not_imported',
+    b'\xd0\xcf\x11\xe0': 'excel_too_old',  # or one with a password
 }
 
 
 class FileReader:
     def read(self, content):
         if not content.strip():
-            raise FileRejected(WITHOUT_ROWS)
+            raise FileRejected('file_without_rows')
         for start, reason in REJECTED_KINDS.items():
             if content.startswith(start):
                 raise FileRejected(reason)

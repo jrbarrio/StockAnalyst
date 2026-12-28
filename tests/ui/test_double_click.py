@@ -58,6 +58,10 @@ def stop_following(app):
     return app.remove_buttons.first
 
 
+def choose_language(app):
+    return app.main.locator('label').get_by_text('Español')
+
+
 def known(gap, strict=True):
     return pytest.mark.xfail(reason=gap, strict=strict, raises=AssertionError)
 
@@ -73,6 +77,7 @@ PRESSES = [
     pytest.param(export, 'longbonus', marks=[pytest.mark.spec('EXP-01'), known('GAP-22')]),
     pytest.param(add_a_ticker, 'investor', marks=pytest.mark.spec('WAT-07')),
     pytest.param(stop_following, 'watcher', marks=[pytest.mark.spec('WAT-10'), known('GAP-21')]),
+    pytest.param(choose_language, 'investor', marks=pytest.mark.spec('ACC-14')),
 ]
 
 
@@ -80,12 +85,13 @@ PRESSES = [
 @pytest.mark.parametrize('button_of, scenario', PRESSES)
 def test_a_double_click_sends_one_thing(sign_in, button_of, scenario, phone):
     in_sidebar = button_of in (add_a_ticker, stop_following)
-    app = sign_in(scenario, path='/stock' if in_sidebar else '/')
+    in_profile = button_of is choose_language
+    app = sign_in(scenario, path='/stock' if in_sidebar else '/profile' if in_profile else '/')
     if phone:
         app.page.set_viewport_size(PHONE)
     if in_sidebar and phone:
         app.page.get_by_role('button', name='Open menu').click()
-    elif not in_sidebar:
+    elif not in_sidebar and not in_profile:
         app.open_tab('Transactions')
     button = button_of(app)
     expect(button).to_be_enabled()

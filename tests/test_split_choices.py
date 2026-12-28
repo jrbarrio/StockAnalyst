@@ -339,7 +339,7 @@ def test_an_import_is_checked_with_the_choices(services, ana):
     assert services.importing.check(ana, content).plan.ready
     services.customers.count_split(ana, 'SAN.MC', SPLIT, False)
     [problem] = services.importing.check(ana, content).plan.problems
-    assert 'only 6000 held' in problem.message
+    assert (problem.reason, problem.values['held']) == ('oversold', 6000)
 
 
 # --- Any portfolio ----------------------------------------------------------------------------------

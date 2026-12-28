@@ -1,0 +1,371 @@
+[
+  {"reason": "unknown_type", "values": {"written": "gift"}, "text": "Unknown transaction type \"gift\"."},
+  {"reason": "only_purchases_are_company_equity", "values": {}, "text": "Only purchases can be company equity."},
+  {
+    "reason": "scrip_is_received",
+    "values": {},
+    "text": "A scrip dividend is shares received, not a sale or a company equity purchase."
+  },
+  {"reason": "shares_missing", "values": {}, "text": "Enter how many shares (more than 0)."},
+  {"reason": "date_in_the_future", "values": {}, "text": "The date can't be in the future."},
+  {"reason": "date_too_early", "values": {"date": "2000-01-01"}, "text": "The date can't be before 01 Jan 2000."},
+  {"reason": "price_negative", "values": {}, "text": "The price can't be negative."},
+  {
+    "reason": "number_too_large",
+    "values": {"most": 1000000000000.0},
+    "text": "Shares and prices can't be more than 1,000,000,000,000."
+  },
+  {"reason": "identity_incomplete", "values": {}, "text": "Google gave no email."},
+  {"reason": "symbol_missing", "values": {}, "text": "Empty ticker symbol."},
+  {
+    "reason": "price_missing",
+    "values": {"symbol": "TEF.MC", "date": "2021-02-15"},
+    "text": "There is no TEF.MC price on or before 2021-02-15; enter the price you paid."
+  },
+  {
+    "reason": "price_missing_in_file",
+    "values": {"symbol": "TEF.MC", "date": "2021-02-15"},
+    "text": "There is no TEF.MC price on or before 2021-02-15; write the price you paid."
+  },
+  {"reason": "split_always_counts", "values": {}, "text": "A split that removes shares always counts."},
+  {"reason": "unknown_dividend_kind", "values": {"written": "gold"}, "text": "Unknown dividend type \"gold\"."},
+  {"reason": "not_followed", "values": {"symbol": "TEF.MC"}, "text": "TEF.MC is not one of your tickers."},
+  {"reason": "nothing_to_export", "values": {}, "text": "There are no transactions to export."},
+  {
+    "reason": "wrong_currency",
+    "values": {"symbol": "TEF.MC", "currency": "EUR", "written": "USD"},
+    "text": "TEF.MC is quoted in EUR, not in \"USD\"."
+  },
+  {
+    "reason": "digits_lost",
+    "values": {"written": "1,2E+05", "column": "Shares"},
+    "text": "Shares: \"1,2E+05\" has lost digits: write the whole number."
+  },
+  {
+    "reason": "not_a_number",
+    "values": {"written": "ten", "column": "Price"},
+    "text": "Price: \"ten\" is not a number."
+  },
+  {
+    "reason": "number_in_two_ways",
+    "values": {"written": "1,727", "with_decimals": "1,7270", "without_decimals": "1727", "column": "Price"},
+    "text": "Price: \"1,727\" can be read in two ways: write 1,7270 if it has decimals, or 1727 if it does not."
+  },
+  {
+    "reason": "number_out_of_range",
+    "values": {"written": "111111111111111111111111111111", "column": "Shares"},
+    "text": "Shares: \"111111111111111111111111111111\" is out of range."
+  },
+  {"reason": "not_a_date", "values": {"written": "soon"}, "text": "\"soon\" is not a date such as 2021-02-15."},
+  {
+    "reason": "date_in_two_ways",
+    "values": {"written": "03/02/2021", "dates": ["2021-02-03", "2021-03-02"]},
+    "text": "\"03/02/2021\" can be read in two ways: write it as 2021-02-03 or 2021-03-02."
+  },
+  {
+    "reason": "date_is_a_number",
+    "values": {"written": "45000.0"},
+    "text": "The date is the number 45000.0: give the cell the format of a date."
+  },
+  {"reason": "date_missing", "values": {}, "text": "The date is missing."},
+  {"reason": "type_missing", "values": {}, "text": "The type is missing."},
+  {
+    "reason": "not_a_type",
+    "values": {"written": "Gift"},
+    "text": "\"Gift\" is not a type: use Buy, Company equity, Scrip dividend, Sell, Dividend in cash, Dividend in shares."
+  },
+  {"reason": "received_as_missing", "values": {}, "text": "How the dividend was received is missing."},
+  {
+    "reason": "not_received_as",
+    "values": {"written": "Gold"},
+    "text": "\"Gold\" is not how a dividend is received: use Cash or Shares."
+  },
+  {"reason": "ticker_missing", "values": {}, "text": "The ticker is missing."},
+  {"reason": "not_a_ticker", "values": {"written": "TEF MC"}, "text": "\"TEF MC\" is not a ticker."},
+  {"reason": "currency_missing", "values": {}, "text": "The currency is missing."},
+  {"reason": "amount_without_price", "values": {}, "text": "There is an amount but no price."},
+  {"reason": "amount_missing", "values": {}, "text": "The amount is missing: write shares × price."},
+  {
+    "reason": "amount_wrong",
+    "values": {"amount": 138186.0, "shares": 80.0, "price": 1727325.0},
+    "text": "The amount 138186 isn't 80 shares × 1727325: correct the one that is wrong."
+  },
+  {
+    "reason": "dividend_with_figures",
+    "values": {},
+    "text": "A dividend in cash or in shares has only a date and a ticker."
+  },
+  {
+    "reason": "without_transactions",
+    "values": {"symbol": "TEF.MC"},
+    "text": "There are no transactions of TEF.MC, in the file or recorded."
+  },
+  {
+    "reason": "opposite_dividend",
+    "values": {"row": 3, "sheet": null},
+    "text": "Row 3 says the opposite of this dividend."
+  },
+  {
+    "reason": "opposite_dividend",
+    "values": {"row": 3, "sheet": "Dividends"},
+    "text": "Row 3 of Dividends says the opposite of this dividend."
+  },
+  {
+    "reason": "file_too_large",
+    "values": {"most": 5.0},
+    "text": "The file is larger than 5 MB. Divide it into several files, and import the oldest rows first."
+  },
+  {
+    "reason": "file_damaged",
+    "values": {},
+    "text": "The file is damaged or of another kind. Save it again as CSV or as Excel (.xlsx), and choose the new one."
+  },
+  {"reason": "file_without_rows", "values": {}, "text": "The file has no transactions. Choose another one."},
+  {
+    "reason": "file_with_too_many_columns",
+    "values": {"most": 1000.0, "sheet": null},
+    "text": "The file has more than 1,000 columns. Delete those that you added, and try again."
+  },
+  {
+    "reason": "file_with_too_many_rows",
+    "values": {"most": 5000.0},
+    "text": "The file has more than 5,000 transactions. Divide it into several files, and import the oldest rows first."
+  },
+  {
+    "reason": "file_with_too_many_tickers",
+    "values": {"count": 51, "most": 50.0},
+    "text": "The file has 51 tickers whose data has to be downloaded, and at most 50 can be at once. Divide it into several files, and import the oldest rows first."
+  },
+  {
+    "reason": "excel_too_large",
+    "values": {},
+    "text": "The Excel file is too large inside. Divide it into several files, and import the oldest rows first."
+  },
+  {
+    "reason": "excel_too_old",
+    "values": {},
+    "text": "This is an old Excel file (.xls), or has a password. Save it as .xlsx without a password, and choose the new one."
+  },
+  {
+    "reason": "pdf_not_imported",
+    "values": {},
+    "text": "A PDF can't be imported. Export the portfolio as CSV or Excel, and choose that file."
+  },
+  {
+    "reason": "columns_missing",
+    "values": {"columns": ["date", "ticker"], "sheet": null},
+    "text": "The file lacks these columns: Date, Ticker. Only files with the columns of the export can be imported."
+  },
+  {
+    "reason": "columns_missing",
+    "values": {"columns": ["type"], "sheet": "Transactions"},
+    "text": "The sheet Transactions lacks these columns: Type. Only files with the columns of the export can be imported."
+  },
+  {
+    "reason": "columns_repeated",
+    "values": {"columns": ["Price"], "sheet": null},
+    "text": "The file has more than one column called Price. Leave only one."
+  },
+  {
+    "reason": "sheets_repeated",
+    "values": {"sheets": ["Transactions", "Operaciones"]},
+    "text": "The file has more than one sheet with the same data: Transactions, Operaciones. Leave only one."
+  },
+  {
+    "reason": "sheet_missing",
+    "values": {"sheet": "dividends"},
+    "text": "The file has no sheet called Dividends. Only Excel files with the sheets of the export can be imported: Transactions and Dividends, even if one is empty."
+  },
+  {
+    "reason": "numbers_mixed",
+    "values": {
+      "found": [
+        {"text": "4,5", "row": 2, "sheet": null},
+        {"text": "4.5", "row": 3, "sheet": null}
+      ]
+    },
+    "text": "The file mixes numbers with a decimal comma and with a point: \"4,5\" in row 2 and \"4.5\" in row 3. Write all of them in the same way."
+  },
+  {
+    "reason": "dates_mixed",
+    "values": {
+      "found": [
+        {"text": "25/02/2021", "row": 2, "sheet": "Dividends"},
+        {"text": "02/25/2021", "row": 3, "sheet": "Dividends"}
+      ]
+    },
+    "text": "The file mixes dates with the day first and with the month first: \"25/02/2021\" in row 2 of Dividends and \"02/25/2021\" in row 3 of Dividends. Write all of them in the same way."
+  },
+  {"reason": "not_signed_in", "values": {}, "text": "Sign in to continue."},
+  {
+    "reason": "customer_changed",
+    "values": {},
+    "text": "Another account has signed in to StockAnalyst in this browser. Nothing was done; reload the page to continue with that account."
+  },
+  {
+    "reason": "wrong_address",
+    "values": {"detail": "http://localhost:8501"},
+    "text": "Open the app at http://localhost:8501."
+  },
+  {"reason": "foreign_request", "values": {}, "text": "Changes are only accepted from the app itself."},
+  {"reason": "not_found", "values": {}, "text": "There is nothing at this address."},
+  {"reason": "not_accepted", "values": {"detail": "Method Not Allowed"}, "text": "Method Not Allowed."},
+  {"reason": "wrong_fields", "values": {"fields": ["price", "shares"]}, "text": "Check these values: price, shares."},
+  {
+    "reason": "ticker_not_found",
+    "values": {"symbol": "TEF.MC"},
+    "text": "No data found for \"TEF.MC\". Check the symbol on finance.yahoo.com."
+  },
+  {
+    "reason": "ticker_not_loaded",
+    "values": {"symbol": "TEF.MC"},
+    "text": "TEF.MC has not been loaded into the database yet; run: uv run python update_db.py TEF.MC."
+  },
+  {
+    "reason": "transaction_not_found",
+    "values": {},
+    "text": "This transaction is no longer recorded, so nothing was changed."
+  },
+  {
+    "reason": "transactions_changed",
+    "values": {"symbol": "TEF.MC", "count": 1},
+    "text": "Nothing was deleted: TEF.MC now has 1 recorded transaction. Check them and try again."
+  },
+  {
+    "reason": "transactions_changed",
+    "values": {"symbol": "TEF.MC", "count": 2},
+    "text": "Nothing was deleted: TEF.MC now has 2 recorded transactions. Check them and try again."
+  },
+  {
+    "reason": "split_not_found",
+    "values": {},
+    "text": "This split no longer applies to your shares, so nothing was changed."
+  },
+  {"reason": "question_changed", "values": {}, "text": "Your transactions have changed, so nothing was done."},
+  {
+    "reason": "oversold",
+    "values": {"symbol": "TEF.MC", "date": "2021-02-15", "sold": 1500.5, "held": 6000.0},
+    "text": "Selling 1500.5 TEF.MC on 2021-02-15 but only 6000 held."
+  },
+  {
+    "reason": "cannot_delete",
+    "values": {"symbol": "TEF.MC", "date": "2021-02-15", "sold": 1500.5, "held": 6000.0},
+    "text": "Can't delete it: a later sale needs these shares (selling 1500.5 TEF.MC on 2021-02-15 but only 6000 held)."
+  },
+  {
+    "reason": "cannot_change_type",
+    "values": {"symbol": "TEF.MC", "date": "2021-02-15", "sold": 1500.5, "held": 6000.0},
+    "text": "Can't change the type: there wouldn't be enough shares (selling 1500.5 TEF.MC on 2021-02-15 but only 6000 held)."
+  },
+  {
+    "reason": "cannot_choose_split",
+    "values": {"symbol": "TEF.MC", "date": "2021-02-15", "sold": 1500.5, "held": 6000.0},
+    "text": "Can't change whether the split counts: there wouldn't be enough shares (selling 1500.5 TEF.MC on 2021-02-15 but only 6000 held)."
+  },
+  {
+    "reason": "exchange_rate_not_loaded",
+    "values": {"symbol": "USDEUR=X"},
+    "text": "Your portfolio can't be valued because the exchange rate USDEUR=X is missing. Load it with `make load TICKERS=\"USDEUR=X\"` and reload the page."
+  },
+  {
+    "reason": "import_changed",
+    "values": {},
+    "text": "Your portfolio has changed since the file was checked, so nothing was imported."
+  },
+  {
+    "reason": "files_busy",
+    "values": {},
+    "text": "The app is busy with other files, so nothing was done with yours. Try again in a moment."
+  },
+  {
+    "reason": "changes_busy",
+    "values": {},
+    "text": "Other changes of yours are still being made, so this one was not. Try again in a moment."
+  },
+  {
+    "reason": "yahoo_limit",
+    "values": {"symbol": "TEF.MC"},
+    "text": "Yahoo Finance accepts no more requests for now, so TEF.MC could not be downloaded. Wait some minutes and try again."
+  },
+  {
+    "reason": "yahoo_refused",
+    "values": {"symbol": "TEF.MC"},
+    "text": "Yahoo Finance refused to give the data of TEF.MC. Try again; if it goes on, the app has to be updated: the details are in its log."
+  },
+  {
+    "reason": "yahoo_no_answer",
+    "values": {"symbol": "TEF.MC"},
+    "text": "Yahoo Finance gave no useful answer about TEF.MC. Try again in a moment."
+  },
+  {
+    "reason": "yahoo_incomplete",
+    "values": {"symbol": "TEF.MC"},
+    "text": "Yahoo Finance did not say in which currency TEF.MC is quoted, so nothing was stored. Try again in a moment."
+  },
+  {
+    "reason": "copilot_not_configured",
+    "values": {},
+    "text": "The Copilot isn't configured: it needs a valid key of OpenRouter. Put it in `.env` as `OPENROUTER_API_KEY` and restart the app."
+  },
+  {
+    "reason": "copilot_limit",
+    "values": {},
+    "text": "The Copilot has reached the limit of requests of its OpenRouter key. Try again later."
+  },
+  {
+    "reason": "copilot_limit_until",
+    "values": {"until": "2026-12-25T00:01:00Z"},
+    "text": "The Copilot has reached the limit of requests of its OpenRouter key. Try again after 00:01 UTC on 25 Dec 2026."
+  },
+  {
+    "reason": "copilot_spent",
+    "values": {},
+    "text": "The Copilot has no credit left, or has reached the spending limit of its OpenRouter key. Add credit or raise the limit in OpenRouter."
+  },
+  {
+    "reason": "copilot_spent_until",
+    "values": {"until": "2026-12-25T00:01:00Z"},
+    "text": "The Copilot has no credit left, or has reached the spending limit of its OpenRouter key. Try again after 00:01 UTC on 25 Dec 2026."
+  },
+  {
+    "reason": "copilot_too_long",
+    "values": {},
+    "text": "This is too long for the AI model or for the limits of its key. Ask for something simpler, or in parts."
+  },
+  {
+    "reason": "copilot_too_expensive",
+    "values": {},
+    "text": "This costs more than the credit in OpenRouter allows for one request. Ask for something simpler, or in parts, or add credit in OpenRouter."
+  },
+  {
+    "reason": "copilot_model",
+    "values": {},
+    "text": "The AI model can't be used. Check `OPENROUTER_MODEL` in `.env`: the model has to exist and support tools. Then restart the app."
+  },
+  {
+    "reason": "copilot_not_allowed",
+    "values": {},
+    "text": "The OpenRouter key isn't allowed to do this: it lacks a permission, or one of its guardrails blocked the question. Check the key in OpenRouter, or ask in another way."
+  },
+  {
+    "reason": "copilot_refused",
+    "values": {},
+    "text": "The AI model, or OpenRouter, refused this question. Ask it in another way."
+  },
+  {
+    "reason": "copilot_no_provider",
+    "values": {},
+    "text": "No provider can answer with the AI model now. Try again in a moment. If it goes on, check `OPENROUTER_MODEL` in `.env`: the model has to support tools."
+  },
+  {
+    "reason": "copilot_unavailable",
+    "values": {},
+    "text": "The AI models are busy or gave no useful answer. Try again in a moment."
+  },
+  {
+    "reason": "storage_unavailable",
+    "values": {"detail": "connection refused"},
+    "text": "Could not connect to the database. Start it with `make db-up`.\n\nconnection refused"
+  },
+  {"reason": "internal", "values": {}, "text": "Something went wrong. The details are in the log of the app."}
+]

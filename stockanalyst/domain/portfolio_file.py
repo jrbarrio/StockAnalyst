@@ -9,14 +9,14 @@ from stockanalyst.domain.portfolio import BUY, CASH, SCRIP, SELL, PortfolioHisto
 
 
 class RowType(StrEnum):
-    """How the files call what each row records."""
+    """What each row of a file records. Each language has its own names for them."""
 
-    BUY = 'Buy'
-    COMPANY_EQUITY = 'Company equity'
-    SCRIP_DIVIDEND = 'Scrip dividend'
-    SELL = 'Sell'
-    DIVIDEND_IN_CASH = 'Dividend in cash'
-    DIVIDEND_IN_SHARES = 'Dividend in shares'
+    BUY = 'buy'
+    COMPANY_EQUITY = 'company_equity'
+    SCRIP_DIVIDEND = 'scrip_dividend'
+    SELL = 'sell'
+    DIVIDEND_IN_CASH = 'dividend_in_cash'
+    DIVIDEND_IN_SHARES = 'dividend_in_shares'
 
 
 TRANSACTION_TYPES = {
@@ -27,7 +27,6 @@ TRANSACTION_TYPES = {
 }
 ROW_TYPES = {type_: row_type for row_type, type_ in TRANSACTION_TYPES.items()}
 CHOICE_TYPES = {CASH: RowType.DIVIDEND_IN_CASH, SCRIP: RowType.DIVIDEND_IN_SHARES}
-RECEIVED = {CASH: 'Cash', SCRIP: 'Shares'}  # the same, in the files that have the dividends apart
 KINDS = {type_: kind for kind, type_ in CHOICE_TYPES.items()}
 
 

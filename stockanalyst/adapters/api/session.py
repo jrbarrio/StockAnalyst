@@ -7,14 +7,15 @@ from fastapi import APIRouter, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 
-from stockanalyst.adapters.api.dependencies import Services, VisitingCustomer
-from stockanalyst.adapters.api.schemas import Account, SessionState
-from stockanalyst.domain.customers import VerifiedIdentity
+from stockanalyst.adapters.api.dependencies import Services, SignedInCustomer, VisitingCustomer
+from stockanalyst.adapters.api.schemas import Account, ChosenLanguage, SessionState
+from stockanalyst.domain.customers import LANGUAGES, VerifiedIdentity
 from stockanalyst.domain.errors import InvalidInput, StorageUnavailable
 
 log = logging.getLogger(__name__)
 
 PROVIDER = 'google'  # stored with each customer: with another name, they would be registered again
+LANGUAGE = 'language'  # in the cookie, only while signing in
 
 router = APIRouter()
 
@@ -38,11 +39,21 @@ def session(request: Request, customer: VisitingCustomer, services: Services) ->
     )
 
 
+@router.put('/api/session/language', status_code=204)
+def choose_language(chosen: ChosenLanguage, customer: SignedInCustomer, services: Services) -> None:
+    services.customers.choose_language(customer, chosen.language)
+
+
 @router.get('/login', include_in_schema=False)
-async def login(request: Request, choose_account: bool = False):
+async def login(request: Request, choose_account: bool = False, language: str = ''):
+    """`language` is the one chosen on the sign-in page. It waits in the cookie until Google says who the customer is."""
     settings = request.app.state.settings
     if not settings.sign_in_configured:
         return RedirectResponse('/', 303)
+    request.session.pop(LANGUAGE, None)
+    # A link of another site can start a sign-in, but not change what the account has (ARC-13).
+    if language in LANGUAGES and request.headers.get('sec-fetch-site', 'same-origin') == 'same-origin':
+        request.session[LANGUAGE] = language
     prompt = {'prompt': 'select_account'} if choose_account else {}
     try:
         return await request.app.state.google.authorize_redirect(
@@ -62,9 +73,10 @@ async def callback(request: Request, services: Services):
     except Exception:  # cancelled, forged, expired or already used, or Google can't be reached
         log.warning('sign-in failed', exc_info=True)
         return sign_in_failed()
+    language = request.session.get(LANGUAGE)
     request.session.clear()
     try:
-        await run_in_threadpool(services.customers.sign_in, identity)
+        await run_in_threadpool(services.customers.sign_in, identity, language)
     except InvalidInput:
         return RedirectResponse('/?sign_in=no_email', 303)
     except StorageUnavailable as error:

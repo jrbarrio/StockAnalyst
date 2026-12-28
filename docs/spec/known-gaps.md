@@ -22,6 +22,7 @@ Where the implementation is limited, or differs from what the app says. Found by
 | GAP-20 | On a phone, the question about the shares of a split (SPL-14) appears below what is in view when a purchase is recorded with the form. | It isn't seen until the customer scrolls down. It stays there until it is answered. |
 | GAP-21 | After Delete (TX-11), an answer about a split (SPL-14), Don't count (SPL-15) or Stop following a ticker without transactions (WAT-10), what comes up under the pointer can be pressed at once: the next row, question or ticker, or the button that undoes it. | A double click deletes two transactions, answers a question that nobody has read, undoes the choice about a split, or stops following two tickers. |
 | GAP-22 | The buttons to export can be pressed again as soon as the file is ready (EXP-01), and the Copilot's Stop comes up where Try again was (COP-09). | A double click saves the file twice, or stops the new try. Nothing is lost. |
+| GAP-23 | A language chosen on the sign-in page stays in that tab if the sign-in is left halfway (ACC-15). | On a shared computer, the next customer who signs in from that tab gets it saved in their account. The page is already in that language when they do. |
 | GAP-11 | A ticker's Dividends tab shows the next dividend only if the stock has paid one before. | The announced first dividend of a company isn't shown. |
 
 ## Security

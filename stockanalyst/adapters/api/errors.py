@@ -1,15 +1,16 @@
-"""How each error reaches the client: a status, a code that tells it apart and a message that is safe to show."""
+"""How each error reaches the client: a status, a code that tells it apart and the reason to tell the customer, with
+its values. The client writes the sentence (frontend/src/texts)."""
 
 from collections.abc import Callable, Coroutine
 from datetime import timedelta
-from typing import Any
+from typing import Any, Unpack
 
 from fastapi import Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from stockanalyst.adapters.api.schemas import Error
+from stockanalyst.adapters.api.schemas import Error, ErrorCode, Reason
 from stockanalyst.domain.errors import (
     ChangesBusy,
     CopilotLimitReached,
@@ -29,6 +30,7 @@ from stockanalyst.domain.errors import (
     TickerNotLoaded,
     TransactionNotFound,
     TransactionsChanged,
+    Values,
 )
 from stockanalyst.domain.portfolio import OversoldError
 
@@ -41,181 +43,107 @@ class CustomerChanged(Exception):
     """The page that asks belongs to a customer other than the one signed in now."""
 
 
-class CannotDelete(Exception):
+class LacksShares(Exception):
+    """A change after which a sale would lack shares."""
+
+    def __init__(self, oversold: OversoldError):
+        super().__init__(str(oversold))
+        self.values = oversold.values
+
+
+class CannotDelete(LacksShares):
     """A transaction that a later sale needs."""
 
 
-class CannotChangeType(Exception):
+class CannotChangeType(LacksShares):
     """With that type of a transaction, a sale would lack shares."""
 
 
-class CannotChooseSplit(Exception):
+class CannotChooseSplit(LacksShares):
     """With that choice about a split, a sale would lack shares."""
 
 
-def error_response(status, code, message):
-    return JSONResponse(Error(code=code, message=message).model_dump(), status)
+def error_response(status, code: ErrorCode, reason: Reason, **values: Unpack[Values]):
+    return JSONResponse(Error(code=code, reason=reason, values=values).model_dump(mode='json'), status)
 
 
-def sentence(error):
-    text = str(error)
-    return f'{text[:1].upper()}{text[1:]}.'
+def always(status, code: ErrorCode, reason: Reason):
+    """For an error that is always told in the same way."""
+
+    async def respond(request, error):
+        return error_response(status, code, reason)
+
+    return respond
 
 
-async def not_signed_in(request, error):
-    return error_response(401, 'not_signed_in', 'Sign in to continue.')
+def with_values(status, code: ErrorCode, reason: Reason):
+    async def respond(request, error):
+        return error_response(status, code, reason, **error.values)
 
-
-async def customer_changed(request, error):
-    return error_response(
-        409,
-        'customer_changed',
-        'Another account has signed in to StockAnalyst in this browser. '
-        'Nothing was done; reload the page to continue with that account.',
-    )
+    return respond
 
 
 async def ticker_not_found(request, error):
-    return error_response(
-        404, 'ticker_not_found', f'No data found for "{error.symbol}". Check the symbol on finance.yahoo.com.'
-    )
+    return error_response(404, 'ticker_not_found', 'ticker_not_found', symbol=error.symbol)
 
 
 async def ticker_not_loaded(request, error):
-    return error_response(404, 'ticker_not_found', sentence(error))
-
-
-async def oversold(request, error):
-    return error_response(409, 'oversold', sentence(error))
-
-
-async def cannot_delete(request, error):
-    return error_response(409, 'oversold', f"Can't delete it: a later sale needs these shares ({error}).")
-
-
-async def cannot_change_type(request, error):
-    return error_response(409, 'oversold', f"Can't change the type: there wouldn't be enough shares ({error}).")
-
-
-async def cannot_choose_split(request, error):
-    return error_response(
-        409, 'oversold', f"Can't change whether the split counts: there wouldn't be enough shares ({error})."
-    )
-
-
-async def split_not_found(request, error):
-    return error_response(
-        404, 'split_not_found', 'This split no longer applies to your shares, so nothing was changed.'
-    )
-
-
-async def question_changed(request, error):
-    return error_response(409, 'question_changed', 'Your transactions have changed, so nothing was done.')
-
-
-async def transaction_not_found(request, error):
-    return error_response(
-        404, 'transaction_not_found', 'This transaction is no longer recorded, so nothing was changed.'
-    )
+    return error_response(404, 'ticker_not_found', 'ticker_not_loaded', symbol=error.symbol)
 
 
 async def transactions_changed(request, error):
-    return error_response(409, 'transactions_changed', f'Nothing was deleted: {error}. Check them and try again.')
+    return error_response(409, 'transactions_changed', 'transactions_changed', symbol=error.symbol, count=error.count)
 
 
-UNAVAILABLE = {
-    'limit': 'Yahoo Finance accepts no more requests for now, so {symbol} could not be downloaded. Wait some minutes and '
-    'try again.',
-    'refused': 'Yahoo Finance refused to give the data of {symbol}. Try again; if it goes on, the app has to be updated: '
-    'the details are in its log.',
-    'no_answer': 'Yahoo Finance gave no useful answer about {symbol}. Try again in a moment.',
-    'incomplete': 'Yahoo Finance did not say in which currency {symbol} is quoted, so nothing was stored. Try again in a '
-    'moment.',
+UNAVAILABLE: dict[str, Reason] = {
+    'limit': 'yahoo_limit',
+    'refused': 'yahoo_refused',
+    'no_answer': 'yahoo_no_answer',
+    'incomplete': 'yahoo_incomplete',
 }
 
 
 async def market_data_unavailable(request, error):
-    return error_response(502, 'market_data_unavailable', UNAVAILABLE[error.reason].format(symbol=error.symbol))
-
-
-async def import_changed(request, error):
-    return error_response(
-        409, 'import_changed', 'Your portfolio has changed since the file was checked, so nothing was imported.'
-    )
-
-
-async def changes_busy(request, error):
-    return error_response(
-        503, 'changes_busy', 'Other changes of yours are still being made, so this one was not. Try again in a moment.'
-    )
-
-
-async def files_busy(request, error):
-    return error_response(
-        503, 'files_busy', 'The app is busy with other files, so nothing was done with yours. Try again in a moment.'
-    )
+    return error_response(502, 'market_data_unavailable', UNAVAILABLE[error.reason], symbol=error.symbol)
 
 
 async def exchange_rate_not_loaded(request, error):
-    return error_response(
-        409,
-        'exchange_rate_not_loaded',
-        f"Your portfolio can't be valued because the exchange rate {error.symbol} is missing. "
-        f'Load it with `make load TICKERS="{error.symbol}"` and reload the page.',
-    )
+    return error_response(409, 'exchange_rate_not_loaded', 'exchange_rate_not_loaded', symbol=error.symbol)
 
 
 async def file_rejected(request, error):
-    return error_response(422, 'file_rejected', str(error))
+    return error_response(422, 'file_rejected', error.reason, **error.values)
 
 
 async def invalid_input(request, error):
-    return error_response(422, 'invalid_input', sentence(error))
+    return error_response(422, 'invalid_input', error.reason, **error.values)
 
 
 async def invalid_request(request, error):
     fields = sorted({str(problem['loc'][-1]) for problem in error.errors()})
-    return error_response(422, 'invalid_input', f'Check these values: {", ".join(fields)}.')
+    return error_response(422, 'invalid_input', 'wrong_fields', fields=fields)
 
 
 async def storage_unavailable(request, error):
-    return error_response(
-        503, 'storage_unavailable', f'Could not connect to the database. Start it with `make db-up`.\n\n{error}'
-    )
-
-
-async def copilot_not_configured(request, error):
-    return error_response(
-        503,
-        'copilot_not_configured',
-        "The Copilot isn't configured: it needs a valid key of OpenRouter. Put it in `.env` as `OPENROUTER_API_KEY` and "
-        'restart the app.',
-    )
+    return error_response(503, 'storage_unavailable', 'storage_unavailable', detail=str(error))
 
 
 async def copilot_limit(request, error):
-    message = (
-        'The Copilot has no credit left, or has reached the spending limit of its OpenRouter key.'
-        if error.spent
-        else 'The Copilot has reached the limit of requests of its OpenRouter key.'
-    )
     if error.until:
         after = error.until + timedelta(minutes=1)  # only the minutes are shown
-        return error_response(429, 'copilot_limit', f'{message} Try again after {after:%H:%M} UTC on {after:%d %b %Y}.')
+        reason: Reason = 'copilot_spent_until' if error.spent else 'copilot_limit_until'
+        return error_response(429, 'copilot_limit', reason, until=after)
     if error.spent:  # waiting doesn't solve it
-        return error_response(503, 'copilot_spent', f'{message} Add credit or raise the limit in OpenRouter.')
-    return error_response(429, 'copilot_limit', f'{message} Try again later.')
+        return error_response(503, 'copilot_spent', 'copilot_spent')
+    return error_response(429, 'copilot_limit', 'copilot_limit')
 
 
-REJECTIONS = {
-    'too_long': 'This is too long for the AI model or for the limits of its key. Ask for something simpler, or in parts.',
-    'too_expensive': 'This costs more than the credit in OpenRouter allows for one request. Ask for something simpler, or '
-    'in parts, or add credit in OpenRouter.',
-    'model': "The AI model can't be used. Check `OPENROUTER_MODEL` in `.env`: the model has to exist and support tools. "
-    'Then restart the app.',
-    'not_allowed': "The OpenRouter key isn't allowed to do this: it lacks a permission, or one of its guardrails blocked "
-    'the question. Check the key in OpenRouter, or ask in another way.',
-    'refused': 'The AI model, or OpenRouter, refused this question. Ask it in another way.',
+REJECTIONS: dict[str, Reason] = {
+    'too_long': 'copilot_too_long',
+    'too_expensive': 'copilot_too_expensive',
+    'model': 'copilot_model',
+    'not_allowed': 'copilot_not_allowed',
+    'refused': 'copilot_refused',
 }
 
 
@@ -224,47 +152,44 @@ async def copilot_rejected(request, error):
 
 
 async def copilot_unavailable(request, error):
-    message = (
-        'No provider can answer with the AI model now. Try again in a moment. If it goes on, check `OPENROUTER_MODEL` in '
-        '`.env`: the model has to support tools.'
-        if error.no_provider
-        else 'The AI models are busy or gave no useful answer. Try again in a moment.'
+    return error_response(
+        502, 'copilot_unavailable', 'copilot_no_provider' if error.no_provider else 'copilot_unavailable'
     )
-    return error_response(502, 'copilot_unavailable', message)
 
 
 async def http_error(request, error):
-    code = 'not_found' if error.status_code == 404 else 'invalid_input'
-    return error_response(error.status_code, code, f'{error.detail}.')
+    if error.status_code == 404:
+        return error_response(404, 'not_found', 'not_found')
+    return error_response(error.status_code, 'invalid_input', 'not_accepted', detail=str(error.detail))
 
 
 def internal_error():
-    return error_response(500, 'internal', 'Something went wrong. The details are in the log of the app.')
+    return error_response(500, 'internal', 'internal')
 
 
 HANDLERS: dict[int | type[Exception], Callable[[Request, Any], Coroutine[Any, Any, Response]]] = {
-    NotSignedIn: not_signed_in,
-    CustomerChanged: customer_changed,
+    NotSignedIn: always(401, 'not_signed_in', 'not_signed_in'),
+    CustomerChanged: always(409, 'customer_changed', 'customer_changed'),
     TickerNotFound: ticker_not_found,
     TickerNotLoaded: ticker_not_loaded,
-    OversoldError: oversold,
-    CannotDelete: cannot_delete,
-    CannotChangeType: cannot_change_type,
-    CannotChooseSplit: cannot_choose_split,
-    SplitNotFound: split_not_found,
-    QuestionChanged: question_changed,
-    TransactionNotFound: transaction_not_found,
+    OversoldError: with_values(409, 'oversold', 'oversold'),
+    CannotDelete: with_values(409, 'oversold', 'cannot_delete'),
+    CannotChangeType: with_values(409, 'oversold', 'cannot_change_type'),
+    CannotChooseSplit: with_values(409, 'oversold', 'cannot_choose_split'),
+    SplitNotFound: always(404, 'split_not_found', 'split_not_found'),
+    QuestionChanged: always(409, 'question_changed', 'question_changed'),
+    TransactionNotFound: always(404, 'transaction_not_found', 'transaction_not_found'),
     TransactionsChanged: transactions_changed,
     MarketDataUnavailable: market_data_unavailable,
-    ImportChanged: import_changed,
-    FilesBusy: files_busy,
-    ChangesBusy: changes_busy,
+    ImportChanged: always(409, 'import_changed', 'import_changed'),
+    FilesBusy: always(503, 'files_busy', 'files_busy'),
+    ChangesBusy: always(503, 'changes_busy', 'changes_busy'),
     ExchangeRateNotLoaded: exchange_rate_not_loaded,
     FileRejected: file_rejected,
     InvalidInput: invalid_input,
     RequestValidationError: invalid_request,
     StorageUnavailable: storage_unavailable,
-    CopilotNotConfigured: copilot_not_configured,
+    CopilotNotConfigured: always(503, 'copilot_not_configured', 'copilot_not_configured'),
     CopilotLimitReached: copilot_limit,
     CopilotRejected: copilot_rejected,
     CopilotUnavailable: copilot_unavailable,

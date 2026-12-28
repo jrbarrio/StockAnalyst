@@ -34,8 +34,20 @@ The app itself has no list of allowed users: see [GAP-07](../known-gaps.md).
 ## My profile
 
 - **ACC-11** Shows name, email, the date of the first sign-in ("Member since") and the time of the last one
-  ("Signed in"). It is read-only: name and email come from Google.
+  ("Signed in"). They are read-only: name and email come from Google. The language of the app can be chosen here (ACC-15).
+
+## Language
+
+- **ACC-14** The app is in the language of the account. Without one, it is in the first language of the browser's list that is
+  English or Spanish, in any of its variants, or else in English. A visitor sees it like that too, or as they have chosen on
+  the sign-in page. After logging out it follows the browser again, so the language of a customer never passes to another.
+- **ACC-15** The language can be chosen in My profile, where the page changes once it is saved in the account. If it can't be
+  saved, the page says so and stays as it was. If another is chosen meanwhile, the last one stays. It can also be chosen on the sign-in page: the page changes at once, and the
+  choice is saved in the account on signing in, also if the first attempt fails. A sign-in started from another site
+  doesn't change it. Without a choice there, signing in leaves the
+  language of the account as it is. Other tabs that are open change when they are loaded again.
 
 Code: `domain/customers.py`, `application/customers.py`, `adapters/postgres_customers.py`,
 `adapters/api/session.py`, `adapters/api/dependencies.py`, `frontend/src/App.tsx`,
-`frontend/src/pages/`. Tests: `tests/test_customers.py`, `tests/test_api.py`.
+`frontend/src/pages/`. Tests: `tests/test_customers.py`, `tests/test_api.py`,
+`frontend/src/language.test.tsx`.

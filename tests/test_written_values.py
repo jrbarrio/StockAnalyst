@@ -46,14 +46,14 @@ def test_a_number_with_two_meanings_is_read_as_the_rest_of_the_file(text, comma,
 
 
 def test_without_anything_that_tells_it_is_not_guessed():
-    with pytest.raises(Unreadable, match=r'write 1,7270 if it has decimals, or 1727 if it does not'):
+    with pytest.raises(Unreadable, match='number_in_two_ways .*with_decimals=1,7270 without_decimals=1727'):
         read_number('1,727', Style())
     assert read_number('1727', Style()) == 1727  # nothing to guess here
 
 
 @pytest.mark.parametrize('text', ['1,2E+05', '1E5', '1.2e-7'])
 def test_numbers_that_have_lost_digits(text):
-    with pytest.raises(Unreadable, match='has lost digits'):
+    with pytest.raises(Unreadable, match='digits_lost'):
         read_number(text, Style(decimal_mark=','))
 
 
@@ -62,7 +62,7 @@ def test_numbers_that_have_lost_digits(text):
 )
 def test_what_is_not_a_number(text):
     assert decimal_mark_of(text) is None
-    with pytest.raises(Unreadable, match='is not a number'):
+    with pytest.raises(Unreadable, match='not_a_number'):
         read_number(text, Style(decimal_mark=','))
 
 
@@ -89,14 +89,15 @@ def test_a_date_with_two_meanings():
     assert date_order_of('03/02/2021') is None
     assert read_date('03/02/2021', Style(date_order=DAY_FIRST)) == date(2021, 2, 3)
     assert read_date('03/02/2021', Style(date_order=MONTH_FIRST)) == date(2021, 3, 2)
-    with pytest.raises(Unreadable, match='write it as 2021-02-03 or 2021-03-02'):
+    with pytest.raises(Unreadable, match='date_in_two_ways') as told:
         read_date('03/02/2021', Style())
+    assert told.value.values['dates'] == [date(2021, 2, 3), date(2021, 3, 2)]
     assert read_date('03/03/2021', Style()) == date(2021, 3, 3)  # the same in both
 
 
 @pytest.mark.parametrize('text', ['', 'yesterday', '2021-02-30', '31/31/2021', '2021-02', '44242', '15/02-2021'])
 def test_what_is_not_a_date(text):
-    with pytest.raises(Unreadable, match='is not a date'):
+    with pytest.raises(Unreadable, match='not_a_date'):
         read_date(text, Style(date_order=DAY_FIRST))
 
 

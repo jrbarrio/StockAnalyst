@@ -17,6 +17,8 @@ import {News} from './News';
 import {PriceChart} from './PriceChart';
 import {Profile} from './Profile';
 import {Technical} from './Technical';
+import {Rich} from '../../components/Rich';
+import {t, type Texts} from '../../texts';
 
 export function TickerDetails({symbol}: {symbol: string}) {
   const query = useQuery(tickerQuery(symbol));
@@ -26,12 +28,12 @@ export function TickerDetails({symbol}: {symbol: string}) {
         {query.data?.details && <SideFigures figures={query.data.details.figures} />}
         <About ticker={query.data} />
       </InSidebar>
-      <Loaded query={query} waiting={`Loading ${symbol}…`}>
+      <Loaded query={query} waiting={t().common.loadingTicker(symbol)}>
         {ticker =>
           ticker.details ? (
             <Details key={symbol} symbol={symbol} priceDate={ticker.price_date} details={ticker.details} />
           ) : (
-            <Message kind="error">{`No data found for "${symbol}".`}</Message>
+            <Message kind="error">{t().tickers.notFound(symbol)}</Message>
           )
         }
       </Loaded>
@@ -45,12 +47,14 @@ export function About({ticker}: {ticker?: Schemas['Ticker']}) {
       <hr />
       <div className="stack caption">
         <p>
-          Data from Yahoo Finance via yfinance, stored in Postgres. Refresh it with <code>make load</code>.
+          <Rich>{t().tickers.source}</Rich>
         </p>
         {ticker && (
-          <p>{`${ticker.symbol} data loaded: ${day(localDate(ticker.loaded_at))} ${localTime(ticker.loaded_at)}`}</p>
+          <p>
+            {t().tickers.loadedAt(ticker.symbol, `${day(localDate(ticker.loaded_at))} ${localTime(ticker.loaded_at)}`)}
+          </p>
         )}
-        {ticker?.price_date && <p>{`${ticker.symbol} latest price: ${day(ticker.price_date)}`}</p>}
+        {ticker?.price_date && <p>{t().tickers.latestPrice(ticker.symbol, day(ticker.price_date))}</p>}
       </div>
     </>
   );
@@ -58,35 +62,38 @@ export function About({ticker}: {ticker?: Schemas['Ticker']}) {
 
 function SideFigures({figures}: {figures: Schemas['KeyFigures']}) {
   const {change, change_rate: rate} = figures;
+  const texts = t().figures;
   return (
     <>
       <hr />
       <div className="main-figure">
         <Metric
-          label="Price"
+          label={t().words.price}
           value={number(figures.price)}
           delta={change === null ? null : `${signed(change)} (${signedPercent(rate)})`}
         />
       </div>
       <Metrics>
-        <Metric label="52-week low" value={number(figures.fifty_two_week_low)} />
-        <Metric label="52-week high" value={number(figures.fifty_two_week_high)} />
-        <Metric label="Volume" value={big(figures.volume)} />
-        <Metric label="Avg volume" value={big(figures.average_volume)} />
+        <Metric label={texts.yearLow} value={number(figures.fifty_two_week_low)} />
+        <Metric label={texts.yearHigh} value={number(figures.fifty_two_week_high)} />
+        <Metric label={t().words.volume} value={big(figures.volume)} />
+        <Metric label={texts.averageVolume} value={big(figures.average_volume)} />
       </Metrics>
       <hr />
       <Metrics>
-        <Metric label="Market cap" value={big(figures.market_cap)} />
-        <Metric label="Dividend yield" value={percentage(figures.dividend_yield_pct)} />
-        <Metric label="P/E (trailing)" value={number(figures.trailing_pe)} />
-        <Metric label="P/E (forward)" value={number(figures.forward_pe)} />
-        <Metric label="EPS (trailing)" value={number(figures.trailing_eps)} />
-        <Metric label="Price / book" value={number(figures.price_to_book)} />
-        <Metric label="Beta" value={number(figures.beta)} />
+        <Metric label={texts.marketCap} value={big(figures.market_cap)} />
+        <Metric label={t().words.dividendYield} value={percentage(figures.dividend_yield_pct)} />
+        <Metric label={texts.trailingPe} value={number(figures.trailing_pe)} />
+        <Metric label={texts.forwardPe} value={number(figures.forward_pe)} />
+        <Metric label={texts.trailingEps} value={number(figures.trailing_eps)} />
+        <Metric label={texts.priceToBook} value={number(figures.price_to_book)} />
+        <Metric label={texts.beta} value={number(figures.beta)} />
       </Metrics>
     </>
   );
 }
+
+type Tab = keyof Texts['tickers']['tabs'];
 
 function Details({
   symbol,
@@ -97,7 +104,7 @@ function Details({
   priceDate: string | null;
   details: Schemas['TickerDetails'];
 }) {
-  const [tab, setTab] = useRemembered('ticker tab', 'Chart');
+  const [tab, setTab] = useRemembered<Tab>('ticker tab', 'chart');
   const {name, exchange, profile, statistics} = details,
     currency = details.currency ?? '';
   const facts = [
@@ -106,7 +113,7 @@ function Details({
     currency,
     profile.sector,
     profile.industry,
-    priceDate && `Prices as of ${day(priceDate)}`,
+    priceDate && t().tickers.pricesAsOf(day(priceDate)),
   ];
   return (
     <div className="stack">
@@ -116,15 +123,16 @@ function Details({
         <Tabs
           active={tab}
           onChange={setTab}
+          titles={t().tickers.tabs}
           tabs={{
-            Chart: () => <PriceChart symbol={symbol} />,
-            Technical: () => <Technical symbol={symbol} currency={currency} />,
-            Profile: () => <Profile profile={profile} statistics={statistics} />,
-            Financials: () => <Financials symbol={symbol} />,
-            Dividends: () => <Dividends symbol={symbol} />,
-            Analysts: () => <Analysts symbol={symbol} />,
-            Holders: () => <Holders symbol={symbol} />,
-            News: () => <News symbol={symbol} />,
+            chart: () => <PriceChart symbol={symbol} />,
+            technical: () => <Technical symbol={symbol} currency={currency} />,
+            profile: () => <Profile profile={profile} statistics={statistics} />,
+            financials: () => <Financials symbol={symbol} />,
+            dividends: () => <Dividends symbol={symbol} />,
+            analysts: () => <Analysts symbol={symbol} />,
+            holders: () => <Holders symbol={symbol} />,
+            news: () => <News symbol={symbol} />,
           }}
         />
         <AtAGlance glance={details.glance} currency={currency} />

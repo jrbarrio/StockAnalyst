@@ -41,7 +41,8 @@ All of them refer to the latest stored day.
 
 ## Text
 
-- **TEC-09** A summary puts the signals and the last year's risk into sentences.
+- **TEC-09** A summary puts the signals and the last year's risk into sentences, in the language of the page. The rules that
+  choose them are the domain's, which gives facts and not sentences (ARC-16).
 - **TEC-10** Key risk: the first of these that applies, or none: latest cross was a death cross; bearish trend;
   overbought RSI; ADX under 20.
 - **TEC-11** Catalyst: the first that applies, or none: after a death cross, a new golden cross; if the trend isn't

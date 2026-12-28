@@ -75,7 +75,12 @@ class GetExpectedDividends(Use):
 
 
 class GetAlerts(Use):
-    """How well the followed tickers meet the criteria for undervalued stocks with continuous dividends, best first."""
+    """How well the followed tickers meet the criteria for undervalued stocks with continuous dividends, best first.
+    `verdict` is all_met, timing_pending (the fundamentals are met, but not enough timing signals) or not_met. Each
+    criterion has a `key`: yield (above its 5-year average), payout (its ratio under `most`), dividends (paid from
+    `first_year` to `last_year` without a gap or a cut), pe (trailing P/E under `most`), rsi (rising from a low under 30),
+    bollinger (price near or below the lower band), sma200 (price near a rising 200-day average) and ema (the 12-day
+    average above the 26-day one). `met` is null if there isn't enough data, and `values` has what was compared."""
 
     tool: Literal['get_alerts'] = 'get_alerts'
     symbol: OnlySymbol = None
@@ -103,7 +108,13 @@ class GetPrices(Use):
 
 
 class GetTechnicalAnalysis(Use):
-    """Technical analysis of a followed ticker: trend, signals, 12-month target, and risk figures such as volatility."""
+    """Technical analysis of a followed ticker: trend, signals, 12-month target, and risk figures such as volatility.
+    `ema_signal` compares the averages of 12 and 26 days, and `ema_cross_days` and `ma_cross_days` are the trading days
+    since the averages of 12 and 26 days, and of 50 and 200, last crossed. `bb_position` is where the price is in the
+    Bollinger bands. `key_risk` is death_cross (the average of 50 days fell below that of 200), below_averages, overbought
+    or without_direction (a weak ADX). `catalyst` is what would improve the trend, golden_cross_ahead (the average of 50
+    days rising above that of 200) or above_sma50 (a close above it), or golden_cross, one that supports it already.
+    `screen` has the criteria that get_alerts explains."""
 
     tool: Literal['get_technical_analysis'] = 'get_technical_analysis'
     symbol: CopilotSymbol

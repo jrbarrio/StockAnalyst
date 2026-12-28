@@ -1,5 +1,7 @@
 /** Requests to the API. Their addresses, parameters and results are checked against its description. */
 import type {components, paths} from './schema';
+import {currentLanguage} from '../language';
+import {inEnglish, reasonText, type Text} from '../texts';
 
 export type Schemas = components['schemas'];
 type ErrorCode = Schemas['Error']['code'] | 'unreachable';
@@ -21,12 +23,18 @@ type Result<O> = O extends {responses: infer R}
   : never;
 
 export class ApiError extends Error {
+  /** `text` is what to tell the customer. */
   constructor(
     readonly code: ErrorCode,
-    message: string,
+    readonly text: Text,
   ) {
-    super(message);
+    super(inEnglish(text));
   }
+}
+
+/** What to tell the customer about any error. */
+export function textOf(error: unknown): Text {
+  return error instanceof ApiError ? error.text : texts => texts.errors.unexpected;
 }
 
 /** Whether the error leaves nothing to show on the page, whatever part of it asked. */
@@ -40,7 +48,7 @@ let shownCustomer: number | undefined;
  * another customer without loading it again, as it keeps answers, the conversation and the file to import. */
 export function setShownCustomer(id: number) {
   if (shownCustomer !== undefined && shownCustomer !== id)
-    throw new ApiError('customer_changed', 'Another account has signed in to StockAnalyst in this browser.');
+    throw new ApiError('customer_changed', texts => texts.errors.anotherAccount);
   shownCustomer = id;
 }
 
@@ -64,7 +72,7 @@ export type ExportFormat = paths['/api/export/{extension}']['get']['parameters']
 
 /** The portfolio as a file. With a link instead, X-Customer couldn't be sent nor an error shown on the page. */
 export async function requestPortfolioFile(format: ExportFormat, signal?: AbortSignal) {
-  const response = await send('get', `/api/export/${format}`, undefined, signal);
+  const response = await send('get', `/api/export/${format}?language=${currentLanguage()}`, undefined, signal);
   if (!response.ok) throw await problemOf(response);
   const content = await response.blob().catch(() => {
     throw unreachable(); // the connection was lost halfway
@@ -94,8 +102,9 @@ async function contentOf(response: Response) {
 }
 
 async function problemOf(response: Response) {
-  const problem = await response.json().catch(() => null);
-  return new ApiError(problem?.code ?? 'internal', problem?.message ?? 'Something went wrong.');
+  const problem: Schemas['Error'] | null = await response.json().catch(() => null);
+  if (!problem?.reason) return new ApiError('internal', texts => texts.errors.unexpected);
+  return new ApiError(problem.code, reasonText(problem.reason, problem.values));
 }
 
 async function send(method: Method, address: string, body?: unknown, signal?: AbortSignal) {
@@ -116,7 +125,7 @@ async function send(method: Method, address: string, body?: unknown, signal?: Ab
 }
 
 function unreachable() {
-  return new ApiError('unreachable', 'The app does not answer. Check that it is running, and try again.');
+  return new ApiError('unreachable', texts => texts.errors.unreachable);
 }
 
 function search(query: Record<string, unknown>) {

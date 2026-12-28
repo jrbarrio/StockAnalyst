@@ -9,6 +9,7 @@ import {Message} from '../components/Message';
 import {Metric, Metrics} from '../components/Metric';
 import {Screen, Verdict} from '../components/Screen';
 import {tickerAddress} from '../addresses';
+import {t} from '../texts';
 
 type Alert = Schemas['Alert'];
 
@@ -16,12 +17,9 @@ export function Alerts() {
   const query = useQuery(alertsQuery);
   return (
     <div className="stack">
-      <h1>Alerts</h1>
-      <p className="caption">
-        Your tickers, owned and under observation, placed by the entry criteria they meet: the best matches are at the
-        top right. A mechanical check of your criteria, not investment advice.
-      </p>
-      <Loaded query={query} waiting="Checking your tickers…">
+      <h1>{t().pages.alerts}</h1>
+      <p className="caption">{t().alerts.introduction}</p>
+      <Loaded query={query} waiting={t().alerts.checking}>
         {({alerts, totals}) =>
           alerts.length ? (
             <>
@@ -29,7 +27,7 @@ export function Alerts() {
               <Checked alerts={alerts} minTiming={alerts[0]!.screen.min_timing} />
             </>
           ) : (
-            <Message>No tickers to check yet. Add some to your observation list in My tickers.</Message>
+            <Message>{t().alerts.none}</Message>
           )
         }
       </Loaded>
@@ -42,15 +40,15 @@ function Totals({totals, minTiming}: {totals: Schemas['AlertTotals']; minTiming:
     <InSidebar>
       <hr />
       <div className="main-figure">
-        <Metric label="All criteria met" value={totals.all_met} />
+        <Metric label={t().alerts.allMet} value={totals.all_met} />
       </div>
       <Metrics>
         <Metric
-          label="Entry signal"
+          label={t().alerts.entrySignal}
           value={totals.entry_signals}
-          help={`At least ${minTiming} timing signals met, whatever the fundamentals`}
+          help={t().alerts.entrySignalHelp(minTiming)}
         />
-        <Metric label="Tickers checked" value={totals.checked} />
+        <Metric label={t().alerts.checked} value={totals.checked} />
       </Metrics>
     </InSidebar>
   );
@@ -83,11 +81,11 @@ function Ranking({alerts, selected, onSelect, minTiming}: RankingProps) {
   const navigate = useNavigate();
   return (
     <div className="stack">
-      <h3>Ranking</h3>
+      <h3>{t().alerts.ranking}</h3>
       {alerts.map((alert, index) => {
         const {symbol, name, owned, entry_signal: entry, screen} = alert,
           isSelected = symbol === selected;
-        const notes = [owned && 'owned', isSelected && 'selected']
+        const notes = [owned && t().alerts.owned, isSelected && t().alerts.selected]
           .filter(Boolean)
           .map(note => ` · ${note}`)
           .join('');
@@ -108,19 +106,19 @@ function Ranking({alerts, selected, onSelect, minTiming}: RankingProps) {
                 <Verdict verdict={screen.verdict} />
               </div>
               <div className="counts caption">
-                {`${screen.timing_met}/${screen.timing} timing, ${screen.fundamentals_met}/${screen.fundamentals} fundamentals`}
+                {t().alerts.counts(
+                  `${screen.timing_met}/${screen.timing}`,
+                  `${screen.fundamentals_met}/${screen.fundamentals}`,
+                )}
               </div>
             </div>
             <button type="button" className="button" onClick={() => navigate(tickerAddress(symbol))}>
-              Open
+              {t().common.open}
             </button>
           </div>
         );
       })}
-      <p className="caption">
-        All criteria met first, then by timing signals, then by fundamentals. Framed tickers have an entry signal: at
-        least {minTiming} timing signals, whatever the fundamentals.
-      </p>
+      <p className="caption">{t().alerts.order(minTiming)}</p>
     </div>
   );
 }

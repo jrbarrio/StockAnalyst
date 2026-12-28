@@ -1,5 +1,6 @@
 import {useLayoutEffect, useRef, useState} from 'react';
 import {treemap} from '../charts/treemap';
+import {t} from '../texts';
 
 const GAP = 4;
 
@@ -39,7 +40,7 @@ export function HoldingsMap({tiles, onOpen}: {tiles: Tile[]; onOpen: (symbol: st
               type="button"
               data-symbol={tile.symbol}
               title={summary}
-              aria-label={`Open ${summary}`}
+              aria-label={t().map.open(summary)}
               className={width < 110 || height < 70 ? 'tiny' : width < 230 || height < 150 ? 'small' : ''}
               style={{
                 left: x,

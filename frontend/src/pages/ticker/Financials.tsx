@@ -10,32 +10,30 @@ import {Loaded} from '../../components/Loaded';
 import {Message} from '../../components/Message';
 import {big} from '../../format';
 import {useRemembered} from '../../remembered';
+import {t} from '../../texts';
 
 type Statement = Schemas['Statement'];
-const STATEMENTS = {
-  'Income statement': 'income_stmt',
-  'Balance sheet': 'balance_sheet',
-  'Cash flow': 'cashflow',
-} as const;
-const FREQUENCIES = {Annual: 'annual', Quarterly: 'quarterly'} as const;
+const STATEMENTS: Statement[] = ['income_stmt', 'balance_sheet', 'cashflow'];
+const FREQUENCIES: Schemas['Frequency'][] = ['annual', 'quarterly'];
 
 export function Financials({symbol}: {symbol: string}) {
-  const [label, setLabel] = useRemembered<keyof typeof STATEMENTS>('statement', 'Income statement');
-  const [frequency, setFrequency] = useRemembered<keyof typeof FREQUENCIES>('statement frequency', 'Annual');
-  const statement = STATEMENTS[label];
-  const query = useQuery(statementQuery(symbol, statement, FREQUENCIES[frequency]));
+  const [statement, setStatement] = useRemembered<Statement>('statement', 'income_stmt');
+  const [frequency, setFrequency] = useRemembered<Schemas['Frequency']>('statement frequency', 'annual');
+  const query = useQuery(statementQuery(symbol, statement, frequency));
   return (
     <>
       <div className="row">
         <Choice
-          label="Statement"
-          options={Object.keys(STATEMENTS) as (keyof typeof STATEMENTS)[]}
-          value={label}
-          onChange={setLabel}
+          label={t().financials.statement}
+          options={STATEMENTS}
+          names={t().statements}
+          value={statement}
+          onChange={setStatement}
         />
         <Choice
-          label="Frequency"
-          options={Object.keys(FREQUENCIES) as (keyof typeof FREQUENCIES)[]}
+          label={t().financials.frequency}
+          options={FREQUENCIES}
+          names={t().financials.frequencies}
           value={frequency}
           onChange={setFrequency}
         />
@@ -45,7 +43,7 @@ export function Financials({symbol}: {symbol: string}) {
           data.lines.length ? (
             <StatementTable data={data} statement={statement} />
           ) : (
-            <Message>No data returned for this statement.</Message>
+            <Message>{t().financials.none}</Message>
           )
         }
       </Loaded>

@@ -52,5 +52,7 @@ temporary Postgres, never the owner's.
 
 A language model reads figures only by their names and the instructions. When one that it gets isn't what its name
 suggests, such as a percentage without `_pct` or a rate that is an amount, say so in its schema and in the instructions.
+Codes such as `all_met` never reach a customer: the client has a text for each one, and the instructions tell the model what it
+means. A stand-in for the model can't show whether it repeats them: only the real one does.
 
 At Deploy, after the review fixes and before the merge, follow `docs/IMPROVE.md`.

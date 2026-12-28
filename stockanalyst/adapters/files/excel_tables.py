@@ -21,12 +21,11 @@ from xml.parsers.expat import ParserCreate
 
 from python_calamine import CalamineWorkbook
 
-from stockanalyst.adapters.files.tables import UNREADABLE
+from stockanalyst.adapters.files.sheets import SHEET_KEYS, SHEETS
 from stockanalyst.domain.errors import FileRejected
 
 log = logging.getLogger(__name__)
 
-SHEETS = TRANSACTIONS, DIVIDENDS = 'Transactions', 'Dividends'
 LARGEST_CONTENTS = 20 * 1024 * 1024  # bytes, once uncompressed
 MOST_CELLS = 1_000_000  # of a sheet, counting the empty ones up to the last one
 MOST_MEMORY = 1024**3  # bytes, of the process
@@ -41,11 +40,10 @@ LINK_IDS = (  # the second one, in the files that Excel calls Strict Open XML
 )
 TEXTS = 'xl/sharedstrings.xml'  # in lower case
 CELL_REFERENCE = re.compile('([A-Z]{1,3})([0-9]{1,7})')
-TOO_LARGE = 'The Excel file is too large inside. Divide it into several files, and import the oldest rows first.'
 
 
 def open_excel(content):
-    """{sheet: (its rows of cells, the (row, column) of the cells without a value)}"""
+    """{sheet, by its key: (its name in the file, its rows of cells, the (row, column) of the cells without a value)}"""
     with AT_ONCE:
         try:
             process = subprocess.run(
@@ -59,59 +57,63 @@ def open_excel(content):
             )
         except subprocess.TimeoutExpired as error:
             log.warning('An Excel file took too long to open')
-            raise FileRejected(TOO_LARGE) from error
+            raise FileRejected('excel_too_large') from error
     if process.stderr:
         log.warning('An Excel file could not be opened: %s', process.stderr.decode(errors='replace')[-2000:])
     if process.returncode < 0:  # stopped by the system: python-calamine can't go on without memory
-        raise FileRejected(TOO_LARGE)
+        raise FileRejected('excel_too_large')
     process.check_returncode()
-    tables, reason = pickle.loads(process.stdout)
-    if reason:
-        raise FileRejected(reason)
+    tables, rejection = pickle.loads(process.stdout)
+    if rejection:
+        reason, values = rejection
+        raise FileRejected(reason, **values)
     return tables
 
 
 def main():
     _, most = resource.getrlimit(resource.RLIMIT_AS)
     resource.setrlimit(resource.RLIMIT_AS, (MOST_MEMORY if most < 0 else min(MOST_MEMORY, most), most))
-    tables, reason = None, None
+    tables, rejection = None, None
     try:
         tables = read_tables(sys.stdin.buffer.read())
     except FileRejected as error:
-        reason = str(error)
+        rejection = error.reason, error.values
     except MemoryError:
-        reason = TOO_LARGE
+        rejection = 'excel_too_large', {}
     except Exception:  # the libraries raise anything with a file that is damaged on purpose
         log.warning('It could not be read', exc_info=True)
-        reason = UNREADABLE
-    pickle.dump((tables, reason), sys.stdout.buffer)
+        rejection = 'file_damaged', {}
+    pickle.dump((tables, rejection), sys.stdout.buffer)
 
 
 def read_tables(content):
     with zipfile.ZipFile(io.BytesIO(content)) as archive:
         if sum(entry.file_size for entry in archive.infolist()) > LARGEST_CONTENTS:
-            raise FileRejected(TOO_LARGE)
+            raise FileRejected('excel_too_large')
         entries = [entry.casefold() for entry in archive.namelist()]
         if len(set(entries)) < len(entries):  # each library could read a different one
-            raise FileRejected(UNREADABLE)
+            raise FileRejected('file_damaged')
         paths, lengths = sheet_paths(archive), text_lengths(archive)
         names = {sheet: the_sheet(sheet, paths) for sheet in SHEETS}
         scans = {sheet: SheetScan(archive.read(paths[name]), lengths) for sheet, name in names.items()}
     with CalamineWorkbook.from_filelike(io.BytesIO(content)) as workbook:
         return {
-            sheet: (workbook.get_sheet_by_name(name).to_python(skip_empty_area=False), scans[sheet].without_value)
+            sheet: (
+                name.strip(),
+                workbook.get_sheet_by_name(name).to_python(skip_empty_area=False),
+                scans[sheet].without_value,
+            )
             for sheet, name in names.items()
         }
 
 
 def the_sheet(wanted, paths):
-    for name in paths:
-        if name.strip().casefold() == wanted.casefold():
-            return name
-    raise FileRejected(
-        f'The file has no sheet called {wanted}. Only Excel files with the sheets of the export can be imported: '
-        f'{" and ".join(SHEETS)}, even if one is empty.'
-    )
+    names = [name for name in paths if SHEET_KEYS.get(name.strip().casefold()) == wanted]
+    if not names:
+        raise FileRejected('sheet_missing', sheet=wanted)
+    if len(names) > 1:  # nobody knows which one is right, or whether both are
+        raise FileRejected('sheets_repeated', sheets=[name.strip() for name in names])
+    return names[0]
 
 
 # --- The XML of the file ---------------------------------------------------------
@@ -136,7 +138,7 @@ def local(name):
 
 
 def refuse_doctype(*_):
-    raise FileRejected(UNREADABLE)
+    raise FileRejected('file_damaged')
 
 
 def sheet_paths(archive):
@@ -150,7 +152,7 @@ def sheet_paths(archive):
     def sheet(name, attributes):
         if name == 'sheet':
             if attributes['name'] in sheets:
-                raise FileRejected(UNREADABLE)  # each library could read a different one
+                raise FileRejected('file_damaged')  # each library could read a different one
             sheets[attributes['name']] = links[next(attributes[key] for key in LINK_IDS if key in attributes)]
 
     parse(archive.read(WORKBOOK_LINKS), link)
@@ -201,7 +203,7 @@ class SheetScan:
         elif name in ('v', 'is', 'f'):
             self._last_row, self._last_column = max(self._last_row, self._row), max(self._last_column, self._column)
             if self._last_row * self._last_column > MOST_CELLS:
-                raise FileRejected(TOO_LARGE)
+                raise FileRejected('excel_too_large')
             self._formula |= name == 'f'
 
     def _text(self, characters):
@@ -216,14 +218,14 @@ class SheetScan:
             if self._cell_type == 's':
                 self._characters += self._text_lengths[int(self._value)]
                 if self._characters > LARGEST_CONTENTS:
-                    raise FileRejected(TOO_LARGE)
+                    raise FileRejected('excel_too_large')
 
 
 def position_of(reference):
     """B3 -> (3, 2)"""
     match = CELL_REFERENCE.fullmatch(reference)
     if not match:  # one of millions of letters would take hours
-        raise FileRejected(UNREADABLE)
+        raise FileRejected('file_damaged')
     letters, row = match.groups()
     column = 0
     for letter in letters:

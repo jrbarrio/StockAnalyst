@@ -162,7 +162,7 @@ test('the exchange rate of a stored ticker is downloaded, and without it the fil
 });
 
 test('with wrong rows no rate is downloaded, nor told as failed', async () => {
-  const problems = [{sheet: null, row: 4, message: 'The date is missing.'}];
+  const problems = [{sheet: null, row: 4, reason: 'date_missing', values: {}}];
   const {sent} = await importFile({[CHECK]: {...nothing, problems, missing_rates: ['CADEUR=X']}});
   expect(await panel().findByText('The date is missing.')).toBeVisible();
   expect(panel().queryByText(/exchange rate/)).toBeNull();
@@ -194,9 +194,9 @@ test('a file with nothing new cannot be added', async () => {
 
 test('wrong rows are shown, and the corrected file can be chosen', async () => {
   const problems: Preview['problems'] = [
-    {sheet: null, row: 4, message: 'The date is missing.'},
-    {sheet: 'Dividends', row: 7, message: 'Wrong.'},
-    {sheet: null, row: null, message: 'Selling too many.'},
+    {sheet: null, row: 4, reason: 'date_missing', values: {}},
+    {sheet: 'Dividends', row: 7, reason: 'not_a_number', values: {written: 'ten', column: 'Price'}},
+    {sheet: null, row: null, reason: 'without_transactions', values: {symbol: 'ACME.MC'}},
   ];
   const {user, sent} = await importFile({[CHECK]: inTurn({...missing('NEW.MC'), problems}, ready)});
   const wrong = within(await screen.findByRole('table', {name: 'What is wrong (3)'}));
@@ -204,9 +204,9 @@ test('wrong rows are shown, and the corrected file can be chosen', async () => {
     'Row 4',
     'The date is missing.',
     'Dividends, row 7',
-    'Wrong.',
+    'Price: "ten" is not a number.',
     '–',
-    'Selling too many.',
+    'There are no transactions of ACME.MC, in the file or recorded.',
   ]);
   expect(panel().getByText(/also has 1 ticker whose data/)).toBeVisible();
   expect(sent('/api/imports/tickers')).toEqual([]); // not before the file is right

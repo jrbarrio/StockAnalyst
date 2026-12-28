@@ -7,7 +7,7 @@ from typing import Protocol
 import pandas as pd
 
 from stockanalyst.domain.chat import Message, Reply, Tool
-from stockanalyst.domain.customers import Customer, VerifiedIdentity, WatchlistEntry
+from stockanalyst.domain.customers import Customer, Language, VerifiedIdentity, WatchlistEntry
 from stockanalyst.domain.file_reading import WrittenFile
 from stockanalyst.domain.models import (
     CompanyInfo,
@@ -77,8 +77,11 @@ class TickerRepository(Protocol):
 class CustomerRepository(Protocol):
     """Where customers and their watchlists are stored. Raises StorageUnavailable if it can't be reached."""
 
-    def sign_in(self, identity: VerifiedIdentity) -> Customer:
-        """Register the customer on first sign-in (update email/name otherwise) and record the login."""
+    def sign_in(self, identity: VerifiedIdentity, language: Language | None = None) -> Customer:
+        """Register the customer on first sign-in (update email/name otherwise) and record the login. Without a language,
+        theirs stays as it is."""
+
+    def set_language(self, customer_id: int, language: Language) -> None: ...
 
     def find(self, provider: str, subject: str) -> Customer | None:
         """The customer an identity provider knows by `subject`, or None if they never signed in."""
@@ -138,7 +141,7 @@ class PortfolioFileWriter(Protocol):
     def shows_value(self) -> bool:
         """Whether the file needs the portfolio valued, with its exchange rates."""
 
-    def write(self, portfolio: ExportedPortfolio) -> bytes: ...
+    def write(self, portfolio: ExportedPortfolio, language: Language) -> bytes: ...
 
 
 class PortfolioFileReader(Protocol):

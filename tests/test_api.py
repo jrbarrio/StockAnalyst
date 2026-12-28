@@ -84,6 +84,10 @@ def sign_in(app):
     return signed_in
 
 
+def told(response):
+    return response.json()['reason'], response.json()['values']
+
+
 def code(response):
     return response.status_code, response.json()['code']
 
@@ -104,7 +108,58 @@ def test_the_session_says_who_is_signed_in(app, sign_in):
         'email': 'ana@example.com',
         'created_at': '2026-09-27T12:00:00Z',
         'last_login_at': '2026-09-27T12:00:00Z',
+        'language': None,
     }
+
+
+def language(client):
+    return client.get('/api/session').json()['customer']['language']
+
+
+def test_a_customer_chooses_the_language(sign_in):
+    client = sign_in()
+    assert client.put('/api/session/language', json={'language': 'es'}).status_code == 204
+    assert language(client) == 'es'
+    assert language(sign_in()) == 'es'  # signing in again without choosing keeps it
+    assert code(client.put('/api/session/language', json={'language': 'fr'})) == (422, 'invalid_input')
+    assert language(client) == 'es'
+
+
+def test_only_a_customer_can_choose_and_not_for_another(app, sign_in):
+    assert code(browser(app).put('/api/session/language', json={'language': 'es'})) == (401, 'not_signed_in')
+    client = sign_in()
+    other = client.put('/api/session/language', json={'language': 'es'}, headers={'X-Customer': '99'})
+    assert code(other) == (409, 'customer_changed')
+    assert language(client) is None
+
+
+@pytest.mark.parametrize('chosen, kept', [('es', 'es'), ('en', 'en'), ('fr', None), ('', None)])
+def test_the_language_chosen_before_signing_in(app, chosen, kept):
+    app.state.google = Google(ANA)
+    client = browser(app)
+    assert client.get('/login', params={'language': chosen}).status_code < 400
+    assert client.get('/oauth2callback').headers['location'] == '/'
+    assert language(client) == kept
+
+
+@pytest.mark.parametrize(
+    'site, saved', [('same-origin', 'es'), ('same-site', None), ('cross-site', None), ('none', None)]
+)
+def test_another_site_cannot_choose_the_language_with_a_sign_in(app, site, saved):
+    app.state.google = Google(ANA)
+    client = browser(app)
+    client.get('/login?language=es', headers={'Sec-Fetch-Site': site})
+    client.get('/oauth2callback')
+    assert language(client) == saved
+
+
+def test_a_language_chosen_for_a_sign_in_that_was_left_does_not_go_with_the_next(app):
+    app.state.google = Google(ANA)
+    client = browser(app)
+    client.get('/login?language=es')
+    client.get('/login')
+    client.get('/oauth2callback')
+    assert language(client) is None
 
 
 def test_scripts_cannot_read_the_cookie_and_it_is_not_sent_from_other_sites(app):
@@ -178,7 +233,7 @@ def test_a_sign_in_that_was_not_started_here_is_rejected(app):  # with the real 
     'error, result', [(StorageUnavailable('connection refused'), 'no_database'), (RuntimeError('unexpected'), 'failed')]
 )
 def test_a_sign_in_that_cannot_be_stored_starts_no_session(app, services, monkeypatch, error, result):
-    def unavailable(identity):
+    def unavailable(identity, language):
         raise error
 
     monkeypatch.setattr(services.customers, 'sign_in', unavailable)
@@ -242,7 +297,7 @@ def test_an_unavailable_database_gives_its_reason(services, sign_in, monkeypatch
     monkeypatch.setattr(services.customers, 'find', find)
     response = client.get('/api/session')
     assert code(response) == (503, 'storage_unavailable')
-    assert 'connection refused' in response.json()['message'] and '`make db-up`' in response.json()['message']
+    assert told(response) == ('storage_unavailable', {'detail': 'connection refused'})
 
 
 def test_unexpected_errors_show_no_details(services, sign_in, monkeypatch):
@@ -418,25 +473,25 @@ def test_types_of_transaction(sign_in, type_):
 
 
 @pytest.mark.parametrize(
-    'changes, expected, message',
+    'changes, expected, reason',
     [
-        ({'shares': None}, (422, 'invalid_input'), 'Enter how many shares (more than 0).'),
-        ({'shares': 1e-9}, (422, 'invalid_input'), 'Enter how many shares (more than 0).'),  # stored as 0
-        ({'shares': 1e300}, (422, 'invalid_input'), 'Check these values: shares.'),
-        ({'shares': 'NaN'}, (422, 'invalid_input'), 'Check these values: shares.'),
-        ({'price': -1}, (422, 'invalid_input'), "The price can't be negative."),
-        ({'date': '2026-09-28'}, (422, 'invalid_input'), "The date can't be in the future."),
-        ({'date': '1999-12-31'}, (422, 'invalid_input'), "The date can't be before 01 Jan 2000."),
-        ({'type': 'gift'}, (422, 'invalid_input'), 'Check these values: type.'),
-        ({'type': 'sell'}, (409, 'oversold'), None),
-        ({'symbol': 'NOSUCH'}, (404, 'ticker_not_found'), None),
+        ({'shares': None}, (422, 'invalid_input'), 'shares_missing'),
+        ({'shares': 1e-9}, (422, 'invalid_input'), 'shares_missing'),  # stored as 0
+        ({'shares': 1e300}, (422, 'invalid_input'), 'wrong_fields'),
+        ({'shares': 'NaN'}, (422, 'invalid_input'), 'wrong_fields'),
+        ({'price': -1}, (422, 'invalid_input'), 'price_negative'),
+        ({'date': '2026-09-28'}, (422, 'invalid_input'), 'date_in_the_future'),
+        ({'date': '1999-12-31'}, (422, 'invalid_input'), 'date_too_early'),
+        ({'type': 'gift'}, (422, 'invalid_input'), 'wrong_fields'),
+        ({'type': 'sell'}, (409, 'oversold'), 'oversold'),
+        ({'symbol': 'NOSUCH'}, (404, 'ticker_not_found'), 'ticker_not_found'),
     ],
 )
-def test_rejected_transactions_store_nothing(sign_in, changes, expected, message):
+def test_rejected_transactions_store_nothing(sign_in, changes, expected, reason):
     client = sign_in()
     response = record(client, **changes)
     assert code(response) == expected
-    assert message in (None, response.json()['message'])
+    assert response.json()['reason'] == reason
     assert client.get('/api/transactions').json() == []
 
 
@@ -444,10 +499,8 @@ def test_a_ticker_with_transactions_the_customer_was_not_told_about_is_not_remov
     client = sign_in()
     record(client)
     response = client.delete('/api/watchlist/TEF.MC?transactions=0')
-    assert (
-        code(response) == (409, 'transactions_changed')
-        and 'now has 1 recorded transaction.' in response.json()['message']
-    )
+    assert code(response) == (409, 'transactions_changed')
+    assert told(response) == ('transactions_changed', {'symbol': 'TEF.MC', 'count': 1})
     assert code(client.delete('/api/watchlist/TEF.MC')) == (422, 'invalid_input')
     assert len(client.get('/api/transactions').json()) == 1
     assert client.delete('/api/watchlist/TEF.MC?transactions=1').status_code == 204
@@ -460,7 +513,7 @@ def test_a_purchase_that_a_sale_needs_cannot_be_deleted(sign_in):
     record(client, type='sell', date='2026-02-05')
     bought, sold = client.get('/api/transactions').json()
     response = client.delete(f'/api/transactions/{bought["id"]}')
-    assert code(response) == (409, 'oversold') and 'a later sale needs these shares' in response.json()['message']
+    assert code(response) == (409, 'oversold') and response.json()['reason'] == 'cannot_delete'
     assert client.delete(f'/api/transactions/{sold["id"]}').status_code == 204
     assert client.get('/api/transactions').json() == [bought]
 
@@ -492,7 +545,7 @@ def test_a_missing_exchange_rate(services, sign_in):
     assert record(client, symbol='AAPL').status_code == 201
     response = client.get('/api/portfolio')
     assert code(response) == (409, 'exchange_rate_not_loaded')
-    assert 'make load TICKERS="USDEUR=X"' in response.json()['message']
+    assert told(response) == ('exchange_rate_not_loaded', {'symbol': 'USDEUR=X'})
     assert len(client.get('/api/transactions').json()) == 1
 
 
@@ -558,16 +611,16 @@ def test_check_a_file(sign_in):
 
 def test_the_wrong_rows_of_a_file(sign_in):
     problems = check_file(sign_in(), PURCHASE, PURCHASE.replace('Buy', 'Gift'), '2027-01-05;TEF.MC;;Sell;1;1;EUR;1')
-    assert [(p['row'], p['message'][:35]) for p in problems.json()['problems']] == [
-        (3, '"Gift" is not a type: use Buy, Compa'[:35]),
-        (4, "The date can't be in the future."),
+    assert [(p['row'], p['reason'], p['values']) for p in problems.json()['problems']] == [
+        (3, 'not_a_type', {'written': 'Gift'}),
+        (4, 'date_in_the_future', {}),
     ]
 
 
 def test_files_that_are_not_read(app, sign_in):
     client = sign_in()
     response = client.post('/api/imports/check', content=b'%PDF-1.7')
-    assert code(response) == (422, 'file_rejected') and 'Export the portfolio as CSV' in response.json()['message']
+    assert code(response) == (422, 'file_rejected') and response.json()['reason'] == 'pdf_not_imported'
     assert code(client.post('/api/imports/check')) == (422, 'file_rejected')
     assert code(check_file(browser(app), PURCHASE)) == (401, 'not_signed_in')
     assert code(check_file(client, PURCHASE, headers={'Origin': 'https://evil.example'})) == (403, 'forbidden_origin')
@@ -617,21 +670,21 @@ def test_the_app_works_with_only_some_files_at_once(services, sign_in, monkeypat
 
 
 @pytest.mark.parametrize(
-    'error, expected, message',
+    'error, expected, reason',
     [
-        (None, (404, 'ticker_not_found'), 'No data found for "NEW.MC".'),
-        (MarketDataUnavailable('NEW.MC', 'limit'), (502, 'market_data_unavailable'), 'Wait some minutes'),
-        (MarketDataUnavailable('NEW.MC', 'refused'), (502, 'market_data_unavailable'), 'has to be updated'),
-        (MarketDataUnavailable('NEW.MC', 'no_answer'), (502, 'market_data_unavailable'), 'Try again in a moment'),
-        (MarketDataUnavailable('NEW.MC', 'incomplete'), (502, 'market_data_unavailable'), 'nothing was stored'),
+        (None, (404, 'ticker_not_found'), 'ticker_not_found'),
+        (MarketDataUnavailable('NEW.MC', 'limit'), (502, 'market_data_unavailable'), 'yahoo_limit'),
+        (MarketDataUnavailable('NEW.MC', 'refused'), (502, 'market_data_unavailable'), 'yahoo_refused'),
+        (MarketDataUnavailable('NEW.MC', 'no_answer'), (502, 'market_data_unavailable'), 'yahoo_no_answer'),
+        (MarketDataUnavailable('NEW.MC', 'incomplete'), (502, 'market_data_unavailable'), 'yahoo_incomplete'),
     ],
 )
-def test_tickers_that_cannot_be_downloaded(services, sign_in, error, expected, message):
+def test_tickers_that_cannot_be_downloaded(services, sign_in, error, expected, reason):
     services.loader.provider.error = error
     client = sign_in()
     for path in ('imports/tickers', 'watchlist'):
         response = client.post(f'/api/{path}', json={'symbol': 'NEW.MC'})
-        assert code(response) == expected and message in response.json()['message']
+        assert code(response) == expected and told(response) == (reason, {'symbol': 'NEW.MC'})
     assert code(record(client, symbol='NEW.MC')) == expected
 
 
@@ -644,7 +697,7 @@ def test_reading_a_file_stops_at_the_limit(sign_in):
             yield bytes(1024 * 1024)
 
     response = sign_in().post('/api/imports/check', content=endless())
-    assert code(response) == (422, 'file_rejected') and 'larger than 5 MB' in response.json()['message']
+    assert code(response) == (422, 'file_rejected') and told(response) == ('file_too_large', {'most': 5})
 
 
 def test_only_the_customer_can_export_their_portfolio(app, sign_in):
@@ -706,7 +759,7 @@ def test_types_that_cannot_be_changed(sign_in):
     address = f'/api/transactions/{before[0]["id"]}/type'
     refused = ana.put(address, json={'type': 'sell'})
     assert code(refused) == (409, 'oversold')
-    assert refused.json()['message'].startswith("Can't change the type: there wouldn't be enough shares (selling 10")
+    assert refused.json()['reason'] == 'cannot_change_type' and refused.json()['values']['sold'] == 10
     assert code(luis.put(address, json={'type': 'scrip'})) == (404, 'transaction_not_found')
     assert ana.get('/api/transactions').json() == before
 
@@ -718,7 +771,7 @@ def test_too_many_changes_at_once(services, sign_in, monkeypatch):
     client = sign_in()
     monkeypatch.setattr(services.customers.turns, 'turn', busy)
     response = record(client)
-    assert code(response) == (503, 'changes_busy') and 'Try again in a moment' in response.json()['message']
+    assert code(response) == (503, 'changes_busy')
 
 
 @pytest.fixture
@@ -787,6 +840,4 @@ def test_choices_about_splits_that_are_refused(with_a_split, sign_in):
     before = with_a_split.get('/api/transactions').json()
     response = with_a_split.put(SPLIT_ADDRESS, json={'counted': False})
     assert code(response) == (409, 'oversold')
-    assert response.json()['message'].startswith(
-        "Can't change whether the split counts: there wouldn't be enough shares"
-    )
+    assert response.json()['reason'] == 'cannot_choose_split'

@@ -88,11 +88,15 @@ React client ─► HTTP API ─┐                                  ┌─ Post
 - **ARC-11** Only the state of the session, the sign-in and the client's files are answered without a session. The API
   describes itself in `/api/openapi.json`, for those signed in; the client's types are generated from that description,
   and the tests fail if they are out of date.
-- **ARC-12** An error is a status, a `code` and a `message` for the customer: `not_signed_in` (401), `forbidden_origin`
+- **ARC-12** An error is a status, a `code`, which decides what the page does, and the `reason` and `values` of its message (ARC-16): `not_signed_in` (401), `forbidden_origin`
   (403), `not_found`, `ticker_not_found`, `transaction_not_found` and `split_not_found` (404), `oversold`, `question_changed`, `transactions_changed`, `import_changed`,
   `customer_changed` and `exchange_rate_not_loaded` (409), `invalid_input`, `file_rejected` and `copilot_rejected`
   (422), `copilot_limit` (429), `copilot_unavailable` and `market_data_unavailable` (502), `copilot_not_configured`,
   `copilot_spent`, `files_busy`, `changes_busy` and `storage_unavailable` (503), and `internal` (500), whose details are only in the log.
+- **ARC-16** The API sends no sentences: a `reason` of a closed list and its values, or the keys of a verdict or a signal, and
+  the client writes them in the language of the page. One that the client doesn't know, as the page is older than the
+  server, asks to reload it. `tests/test_reasons.py` has an example of every reason, which the client's tests write in both
+  languages. The server writes only the files (EXP-19).
 - **ARC-13** The API answers only at its own address (`APP_URL`), and accepts changes only from its own pages, as the
   browser says in `Origin`. Otherwise other sites, or other apps on this machine, could make changes for whoever is signed
   in. Its pages run no scripts from elsewhere and can't be shown inside other sites.

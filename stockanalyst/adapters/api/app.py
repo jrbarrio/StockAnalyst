@@ -95,7 +95,7 @@ def description(request: Request, customer: SignedInCustomer):
 
 @pages.api_route('/api/{path:path}', methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
 def unknown_operation(path: str, customer: SignedInCustomer):
-    raise HTTPException(404, 'There is nothing at this address')
+    raise HTTPException(404)
 
 
 async def client(request: Request):

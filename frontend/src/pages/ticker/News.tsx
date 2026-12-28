@@ -5,6 +5,7 @@ import {ExternalLink} from '../../components/ExternalLink';
 import {Loaded} from '../../components/Loaded';
 import {Message} from '../../components/Message';
 import {localDate, localTime} from '../../format';
+import {t} from '../../texts';
 
 export function News({symbol}: {symbol: string}) {
   return (
@@ -13,7 +14,7 @@ export function News({symbol}: {symbol: string}) {
         articles.length ? (
           articles.map(article => <Article key={article.id} article={article} />)
         ) : (
-          <Message>No recent news.</Message>
+          <Message>{t().tickers.noNews}</Message>
         )
       }
     </Loaded>
@@ -24,7 +25,7 @@ function Article({article: {title, url, provider, published_at: published}}: {ar
   const date = published && `${localDate(published)} ${localTime(published)}`;
   return (
     <article>
-      <strong>
+      <strong lang="en">
         <ExternalLink address={url}>{title}</ExternalLink>
       </strong>
       <p className="caption">{[provider, date].filter(Boolean).join(' · ')}</p>

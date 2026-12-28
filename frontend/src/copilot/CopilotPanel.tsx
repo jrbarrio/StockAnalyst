@@ -6,6 +6,7 @@ import {Icon} from '../components/Icon';
 import {Message} from '../components/Message';
 import {ConfirmationCard} from './ConfirmationCard';
 import {Conversation, type Entry, isChanging, isWaiting, type View} from './conversation';
+import {t} from '../texts';
 
 const LONGEST_QUESTION = 4000;
 const PAGES: Record<string, View['page']> = {'/stock': 'tickers', '/alerts': 'alerts', '/profile': 'profile'};
@@ -32,16 +33,12 @@ export function CopilotPanel({open, configured, onClose}: Props) {
     <section className="copilot" aria-label="Copilot" hidden={!open}>
       <div className="copilot-title">
         <h2>Copilot</h2>
-        <button ref={close} type="button" className="button plain" aria-label="Close Copilot" onClick={onClose}>
+        <button ref={close} type="button" className="button plain" aria-label={t().copilot.close} onClick={onClose}>
           <Icon name="close" />
         </button>
       </div>
       {configured ? <Chat conversation={conversation} question={question} /> : <NotConfigured />}
-      <p className="caption notice">
-        Your questions, and the portfolio data needed to answer them, go to OpenRouter and the AI provider it chooses,
-        which may keep them or train on them. Your name and email aren't sent. Answers can be wrong and aren't
-        investment advice.
-      </p>
+      <p className="caption notice">{t().copilot.notice}</p>
     </section>
   );
 }
@@ -61,10 +58,7 @@ function useEscape(active: boolean, action: () => void) {
 function NotConfigured() {
   return (
     <div className="conversation">
-      <Message kind="warning">
-        {"The Copilot isn't configured: it needs a key of OpenRouter. Put it in `.env` as `OPENROUTER_API_KEY`, " +
-          'restart the app and reload this page.'}
-      </Message>
+      <Message kind="warning">{t().copilot.notConfigured}</Message>
     </div>
   );
 }
@@ -102,12 +96,8 @@ function Chat({conversation, question}: ChatProps) {
 
   return (
     <>
-      <div ref={log} className="conversation" role="log" aria-label="Conversation">
-        {!entries.length && (
-          <p className="caption">
-            Ask about your portfolio or your tickers, such as “How has my portfolio evolved in the last month?”
-          </p>
-        )}
+      <div ref={log} className="conversation" role="log" aria-label={t().copilot.conversation}>
+        {!entries.length && <p className="caption">{t().copilot.introduction}</p>}
         {entries.map(entry => (
           <Shown
             key={entry.id}
@@ -116,13 +106,13 @@ function Chat({conversation, question}: ChatProps) {
             onCancel={() => andFocus(() => conversation.cancel())}
           />
         ))}
-        {busy && !isWaiting(state) && <p className="caption">Working on it…</p>}
+        {busy && !isWaiting(state) && <p className="caption">{t().copilot.working}</p>}
       </div>
       <form className="question-form" onSubmit={send}>
         <textarea
           ref={question}
-          aria-label="Question"
-          placeholder="Ask the Copilot"
+          aria-label={t().copilot.question}
+          placeholder={t().copilot.placeholder}
           maxLength={LONGEST_QUESTION}
           value={text}
           onChange={event => setText(event.target.value)}
@@ -130,7 +120,7 @@ function Chat({conversation, question}: ChatProps) {
         />
         <div className="actions">
           <button type="submit" className="button primary" disabled={busy || !text.trim()}>
-            Send
+            {t().copilot.send}
           </button>
           {busy && (
             <button
@@ -139,12 +129,12 @@ function Chat({conversation, question}: ChatProps) {
               disabled={isChanging(state)}
               onClick={() => andFocus(() => conversation.stop())}
             >
-              Stop
+              {t().common.stop}
             </button>
           )}
           {canRetry && (
             <button type="button" className="button" onClick={() => andFocus(() => conversation.retry())}>
-              Try again
+              {t().common.tryAgain}
             </button>
           )}
         </div>
@@ -168,9 +158,9 @@ function Shown({entry, onConfirm, onCancel}: ShownProps) {
     case 'answer':
       return <p className={entry.kind}>{entry.text}</p>;
     case 'note':
-      return <p className="caption">{entry.text}</p>;
+      return <p className="caption">{entry.text(t())}</p>;
     case 'problem':
-      return <Message kind="error">{entry.text}</Message>;
+      return <Message kind="error">{entry.text(t())}</Message>;
     case 'proposal':
       return <ConfirmationCard entry={entry} onConfirm={onConfirm} onCancel={onCancel} />;
     case 'tool': {
@@ -178,7 +168,7 @@ function Shown({entry, onConfirm, onCancel}: ShownProps) {
       return (
         <p className="caption tool-used">
           <span className={color}>{mark}</span>
-          {entry.state === 'failed' ? `${entry.label} (failed)` : entry.label}
+          {entry.state === 'failed' ? t().copilot.failed(entry.label(t())) : entry.label(t())}
         </p>
       );
     }

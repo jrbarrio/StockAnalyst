@@ -21,6 +21,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/session/language': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Choose Language */
+    put: operations['choose_language'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/portfolio': {
     parameters: {
       query?: never;
@@ -517,6 +534,8 @@ export interface components {
       created_at: string | null;
       /** Last Login At */
       last_login_at: string | null;
+      /** Language */
+      language: ('en' | 'es') | null;
     };
     /** AddedTicker */
     AddedTicker: {
@@ -588,11 +607,11 @@ export interface components {
     AtAGlance: {
       screen: components['schemas']['Screen'] | null;
       /** Trend */
-      trend: string | null;
+      trend: ('bullish' | 'bearish' | 'mixed') | null;
       /** Rsi */
       rsi: number | null;
       /** Rsi Zone */
-      rsi_zone: string | null;
+      rsi_zone: ('overbought' | 'oversold' | 'neutral') | null;
       /** Target */
       target: number | null;
       /** Target Change */
@@ -662,6 +681,14 @@ export interface components {
       /** Problem */
       problem: string | null;
     };
+    /** ChosenLanguage */
+    ChosenLanguage: {
+      /**
+       * Language
+       * @enum {string}
+       */
+      language: 'en' | 'es';
+    };
     /** ChosenSplit */
     ChosenSplit: {
       /** Symbol */
@@ -689,11 +716,20 @@ export interface components {
       page: 'portfolio' | 'tickers' | 'alerts' | 'profile';
       /** Symbol */
       symbol?: string | null;
+      /**
+       * Language
+       * @default en
+       * @enum {string}
+       */
+      language: 'en' | 'es';
     };
     /** Criterion */
     Criterion: {
-      /** Name */
-      name: string;
+      /**
+       * Key
+       * @enum {string}
+       */
+      key: 'yield' | 'payout' | 'dividends' | 'pe' | 'rsi' | 'bollinger' | 'sma200' | 'ema';
       /**
        * Group
        * @enum {string}
@@ -701,8 +737,53 @@ export interface components {
       group: 'fundamental' | 'timing';
       /** Met */
       met: boolean | null;
-      /** Detail */
-      detail: string;
+      values: components['schemas']['CriterionValues'];
+    };
+    /**
+     * CriterionValues
+     * @description What a criterion compares. Each one has only its own, and none of them if they aren't known.
+     */
+    CriterionValues: {
+      /** Most */
+      most?: number;
+      /** Yield Pct */
+      yield_pct?: number;
+      /** Average Yield Pct */
+      average_yield_pct?: number;
+      /** Payout Ratio */
+      payout_ratio?: number | null;
+      /** Trailing Pe */
+      trailing_pe?: number | null;
+      /** First Year */
+      first_year?: number;
+      /** Last Year */
+      last_year?: number;
+      /** Years Without */
+      years_without?: number[];
+      /** Years With A Cut */
+      years_with_a_cut?: number[];
+      /** Rsi */
+      rsi?: number;
+      /** Lowest Rsi */
+      lowest_rsi?: number;
+      /** Days */
+      days?: number;
+      /** Price */
+      price?: number;
+      /** Lower Band */
+      lower_band?: number;
+      /** Upper Band */
+      upper_band?: number;
+      /** Sma200 */
+      sma200?: number;
+      /** Rising */
+      rising?: boolean;
+      /** From Sma200 */
+      from_sma200?: number;
+      /** Above */
+      above?: boolean;
+      /** Crossed Days Ago */
+      crossed_days_ago?: number | null;
     };
     /** DatedValue */
     DatedValue: {
@@ -761,7 +842,10 @@ export interface components {
       /** Totals */
       totals: components['schemas']['PaymentTotals'][];
     };
-    /** Error */
+    /**
+     * Error
+     * @description `code` is what the page has to do, `reason` the sentence that the client writes, and `values` what goes in it.
+     */
     Error: {
       /**
        * Code
@@ -792,8 +876,83 @@ export interface components {
         | 'copilot_unavailable'
         | 'storage_unavailable'
         | 'internal';
-      /** Message */
-      message: string;
+      /**
+       * Reason
+       * @enum {string}
+       */
+      reason:
+        | 'unknown_type'
+        | 'only_purchases_are_company_equity'
+        | 'scrip_is_received'
+        | 'shares_missing'
+        | 'date_in_the_future'
+        | 'date_too_early'
+        | 'price_negative'
+        | 'number_too_large'
+        | 'identity_incomplete'
+        | 'symbol_missing'
+        | 'price_missing'
+        | 'price_missing_in_file'
+        | 'split_always_counts'
+        | 'unknown_dividend_kind'
+        | 'not_followed'
+        | 'nothing_to_export'
+        | 'wrong_currency'
+        | 'file_too_large'
+        | 'file_damaged'
+        | 'file_without_rows'
+        | 'file_with_too_many_rows'
+        | 'file_with_too_many_columns'
+        | 'file_with_too_many_tickers'
+        | 'excel_too_large'
+        | 'excel_too_old'
+        | 'pdf_not_imported'
+        | 'columns_missing'
+        | 'columns_repeated'
+        | 'sheet_missing'
+        | 'sheets_repeated'
+        | 'numbers_mixed'
+        | 'dates_mixed'
+        | 'not_signed_in'
+        | 'customer_changed'
+        | 'wrong_address'
+        | 'foreign_request'
+        | 'not_found'
+        | 'not_accepted'
+        | 'wrong_fields'
+        | 'ticker_not_found'
+        | 'ticker_not_loaded'
+        | 'transaction_not_found'
+        | 'transactions_changed'
+        | 'split_not_found'
+        | 'question_changed'
+        | 'oversold'
+        | 'cannot_delete'
+        | 'cannot_change_type'
+        | 'cannot_choose_split'
+        | 'exchange_rate_not_loaded'
+        | 'import_changed'
+        | 'files_busy'
+        | 'changes_busy'
+        | 'yahoo_limit'
+        | 'yahoo_refused'
+        | 'yahoo_no_answer'
+        | 'yahoo_incomplete'
+        | 'copilot_not_configured'
+        | 'copilot_limit'
+        | 'copilot_limit_until'
+        | 'copilot_spent'
+        | 'copilot_spent_until'
+        | 'copilot_too_long'
+        | 'copilot_too_expensive'
+        | 'copilot_model'
+        | 'copilot_not_allowed'
+        | 'copilot_refused'
+        | 'copilot_no_provider'
+        | 'copilot_unavailable'
+        | 'storage_unavailable'
+        | 'internal';
+      values: components['schemas']['Values'];
     };
     /** ExpectedPayment */
     ExpectedPayment: {
@@ -855,8 +1014,51 @@ export interface components {
       sheet: string | null;
       /** Row */
       row: number | null;
-      /** Message */
-      message: string;
+      /**
+       * Reason
+       * @enum {string}
+       */
+      reason:
+        | 'unknown_type'
+        | 'only_purchases_are_company_equity'
+        | 'scrip_is_received'
+        | 'shares_missing'
+        | 'date_in_the_future'
+        | 'date_too_early'
+        | 'price_negative'
+        | 'number_too_large'
+        | 'identity_incomplete'
+        | 'symbol_missing'
+        | 'price_missing'
+        | 'price_missing_in_file'
+        | 'split_always_counts'
+        | 'unknown_dividend_kind'
+        | 'not_followed'
+        | 'nothing_to_export'
+        | 'wrong_currency'
+        | 'digits_lost'
+        | 'not_a_number'
+        | 'number_in_two_ways'
+        | 'number_out_of_range'
+        | 'not_a_date'
+        | 'date_in_two_ways'
+        | 'date_is_a_number'
+        | 'date_missing'
+        | 'type_missing'
+        | 'not_a_type'
+        | 'received_as_missing'
+        | 'not_received_as'
+        | 'ticker_missing'
+        | 'not_a_ticker'
+        | 'currency_missing'
+        | 'amount_without_price'
+        | 'amount_missing'
+        | 'amount_wrong'
+        | 'dividend_with_figures'
+        | 'oversold'
+        | 'without_transactions'
+        | 'opposite_dividend';
+      values: components['schemas']['Values'];
     };
     /** FileTransaction */
     FileTransaction: {
@@ -933,6 +1135,11 @@ export interface components {
     /**
      * GetAlerts
      * @description How well the followed tickers meet the criteria for undervalued stocks with continuous dividends, best first.
+     *     `verdict` is all_met, timing_pending (the fundamentals are met, but not enough timing signals) or not_met. Each
+     *     criterion has a `key`: yield (above its 5-year average), payout (its ratio under `most`), dividends (paid from
+     *     `first_year` to `last_year` without a gap or a cut), pe (trailing P/E under `most`), rsi (rising from a low under 30),
+     *     bollinger (price near or below the lower band), sma200 (price near a rising 200-day average) and ema (the 12-day
+     *     average above the 26-day one). `met` is null if there isn't enough data, and `values` has what was compared.
      */
     GetAlerts: {
       /**
@@ -1111,6 +1318,12 @@ export interface components {
     /**
      * GetTechnicalAnalysis
      * @description Technical analysis of a followed ticker: trend, signals, 12-month target, and risk figures such as volatility.
+     *     `ema_signal` compares the averages of 12 and 26 days, and `ema_cross_days` and `ma_cross_days` are the trading days
+     *     since the averages of 12 and 26 days, and of 50 and 200, last crossed. `bb_position` is where the price is in the
+     *     Bollinger bands. `key_risk` is death_cross (the average of 50 days fell below that of 200), below_averages, overbought
+     *     or without_direction (a weak ADX). `catalyst` is what would improve the trend, golden_cross_ahead (the average of 50
+     *     days rising above that of 200) or above_sma50 (a close above it), or golden_cross, one that supports it already.
+     *     `screen` has the criteria that get_alerts explains.
      */
     GetTechnicalAnalysis: {
       /**
@@ -1708,7 +1921,7 @@ export interface components {
        * Verdict
        * @enum {string}
        */
-      verdict: 'all criteria met' | 'fundamentals met, timing signals pending' | 'fundamentals not met';
+      verdict: 'all_met' | 'timing_pending' | 'not_met';
       /** Criteria */
       criteria: components['schemas']['Criterion'][];
       /** Fundamentals Met */
@@ -1771,16 +1984,25 @@ export interface components {
       sma50: number | null;
       /** Sma200 */
       sma200: number | null;
-      /** Trend */
-      trend: string;
+      /**
+       * Trend
+       * @enum {string}
+       */
+      trend: 'bullish' | 'bearish' | 'mixed';
       /** Rsi */
       rsi: number | null;
-      /** Rsi Zone */
-      rsi_zone: string;
+      /**
+       * Rsi Zone
+       * @enum {string}
+       */
+      rsi_zone: 'overbought' | 'oversold' | 'neutral';
       /** Adx */
       adx: number | null;
-      /** Adx Strength */
-      adx_strength: string;
+      /**
+       * Adx Strength
+       * @enum {string}
+       */
+      adx_strength: 'strong' | 'developing' | 'weak';
       /** Bb Upper */
       bb_upper: number | null;
       /** Bb Middle */
@@ -1788,11 +2010,16 @@ export interface components {
       /** Bb Lower */
       bb_lower: number | null;
       /** Bb Position */
-      bb_position: string;
-      /** Ema Signal */
-      ema_signal: string;
+      bb_position: ('above' | 'upper_region' | 'middle_region' | 'lower_region' | 'below') | null;
+      /**
+       * Ema Signal
+       * @enum {string}
+       */
+      ema_signal: 'bullish' | 'bearish' | 'mixed';
       /** Ema Cross Days */
       ema_cross_days: number | null;
+      /** Ma Cross Days */
+      ma_cross_days: number | null;
       /** Year Low */
       year_low: number | null;
       /** Year High */
@@ -1925,12 +2152,10 @@ export interface components {
     Technical: {
       signals: components['schemas']['Signals'];
       risk: components['schemas']['Risk'] | null;
-      /** Summary */
-      summary: string;
       /** Key Risk */
-      key_risk: string | null;
+      key_risk: ('death_cross' | 'below_averages' | 'overbought' | 'without_direction') | null;
       /** Catalyst */
-      catalyst: string | null;
+      catalyst: ('golden_cross_ahead' | 'above_sma50' | 'golden_cross') | null;
       screen: components['schemas']['Screen'] | null;
     };
     /** Ticker */
@@ -2051,6 +2276,76 @@ export interface components {
       /** Days */
       days: number;
     };
+    /**
+     * Values
+     * @description What goes in the sentence of a reason. Each one has only those that it needs.
+     */
+    Values: {
+      /** Symbol */
+      symbol?: string;
+      /**
+       * Date
+       * Format: date
+       */
+      date?: string;
+      /**
+       * Until
+       * Format: date-time
+       */
+      until?: string;
+      /** Sold */
+      sold?: number;
+      /** Held */
+      held?: number;
+      /** Count */
+      count?: number;
+      /** Most */
+      most?: number;
+      /** Fields */
+      fields?: string[];
+      /** Detail */
+      detail?: string;
+      /** Currency */
+      currency?: string;
+      /** Written */
+      written?: string;
+      /** Column */
+      column?: string;
+      /** With Decimals */
+      with_decimals?: string;
+      /** Without Decimals */
+      without_decimals?: string;
+      /** Dates */
+      dates?: string[];
+      /** Amount */
+      amount?: number;
+      /** Shares */
+      shares?: number;
+      /** Price */
+      price?: number;
+      /** Columns */
+      columns?: string[];
+      /** Sheet */
+      sheet?: string | null;
+      /** Sheets */
+      sheets?: string[];
+      /** Row */
+      row?: number;
+      /** Found */
+      found?: components['schemas']['Written'][];
+    };
+    /**
+     * Written
+     * @description A value of a file, and where it is.
+     */
+    Written: {
+      /** Text */
+      text: string;
+      /** Row */
+      row: number;
+      /** Sheet */
+      sheet: string | null;
+    };
     /** YearlyDividend */
     YearlyDividend: {
       /** Year */
@@ -2099,6 +2394,39 @@ export interface operations {
         content: {
           'application/json': components['schemas']['SessionState'];
         };
+      };
+      /** @description Default Response */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Error'];
+        };
+      };
+    };
+  };
+  choose_language: {
+    parameters: {
+      query?: never;
+      header?: {
+        'x-customer'?: number | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ChosenLanguage'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Default Response */
       default: {
@@ -2318,7 +2646,9 @@ export interface operations {
   };
   export: {
     parameters: {
-      query?: never;
+      query?: {
+        language?: 'en' | 'es';
+      };
       header?: {
         'x-customer'?: number | null;
       };

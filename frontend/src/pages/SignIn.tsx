@@ -1,33 +1,32 @@
+import {useState} from 'react';
 import {useSearchParams} from 'react-router';
+import {LanguageChoice} from '../components/LanguageChoice';
 import {Message} from '../components/Message';
-
-const REJECTED: Record<string, string> = {
-  no_email: "Your Google account didn't share an email address, which StockAnalyst needs. Try another account.",
-  no_database:
-    'Could not connect to the database. Start it with `make db-up` and sign in again. The reason is in the ' +
-    'log of the app.',
-  failed: "The sign-in with Google didn't finish. Try again.",
-};
+import {type Language, setLanguage, visitorsChoice} from '../language';
+import {t} from '../texts';
 
 export function SignIn({configured}: {configured: boolean}) {
   const [parameters] = useSearchParams();
+  const [chosen, setChosen] = useState(visitorsChoice.read);
   const result = parameters.get('sign_in') ?? '';
-  const rejected = REJECTED[result];
+  const rejected = Object.entries(t().signIn.rejected).find(([name]) => name === result)?.[1];
   return (
     <div className="app alone">
       <main className="stack">
         <h1>StockAnalyst</h1>
-        <p>Sign in to keep your own list of stocks and browse their prices, financials, dividends and news.</p>
+        <LanguageChoice
+          onChange={language => {
+            visitorsChoice.keep(language);
+            setLanguage(language);
+            setChosen(language);
+          }}
+        />
+        <p>{t().signIn.introduction}</p>
         {configured && rejected && <Message kind="warning">{rejected}</Message>}
-        {!configured && (
-          <Message kind="warning">
-            {'Google sign-in is not configured yet. Fill in the client id and secret, and the cookie secret, in ' +
-              '`secrets.toml` (see `secrets.toml.example`) and restart the app.'}
-          </Message>
-        )}
+        {!configured && <Message kind="warning">{t().signIn.notConfigured}</Message>}
         {configured && (
           <div>
-            <SignInButton chooseAccount={result === 'no_email'} />
+            <SignInButton chooseAccount={result === 'no_email'} language={chosen} />
           </div>
         )}
       </main>
@@ -35,14 +34,19 @@ export function SignIn({configured}: {configured: boolean}) {
   );
 }
 
-function SignInButton({chooseAccount}: {chooseAccount: boolean}) {
+/** Without a language chosen here, that of the account stays as it is. */
+function SignInButton({chooseAccount, language}: {chooseAccount: boolean; language: Language | null}) {
+  const parameters = new URLSearchParams({
+    ...(chooseAccount && {choose_account: 'true'}),
+    ...(language && {language}),
+  }).toString();
   return (
     <button
       type="button"
       className="button primary"
-      onClick={() => window.location.assign(chooseAccount ? '/login?choose_account=true' : '/login')}
+      onClick={() => window.location.assign(parameters ? `/login?${parameters}` : '/login')}
     >
-      {chooseAccount ? 'Sign in with another account' : 'Sign in with Google'}
+      {chooseAccount ? t().signIn.withAnother : t().signIn.withGoogle}
     </button>
   );
 }

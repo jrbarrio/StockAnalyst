@@ -2,7 +2,7 @@ import {screen, waitFor, within} from '@testing-library/react';
 import {expect, test, vi} from 'vitest';
 import {type Schemas} from '../api/client';
 import {discardKeptData, queryClient} from '../api/queries';
-import {Failure, openApp} from '../testing/app';
+import {Failure, openApp, problem} from '../testing/app';
 import {customer, news, prices, session, transactions, watchlist} from '../testing/data';
 import {answer, call, openCopilot, results, step, type Use} from '../testing/copilot';
 import {thinned} from './tools';
@@ -19,7 +19,7 @@ test('it uses the tools the model asks for, and shows them with the answer', asy
   expect(used()).toContain('GET /api/portfolio?period=1mo');
 
   expect(asked()).toHaveLength(3);
-  expect(asked()[0]).toEqual({messages: [{role: 'user', text: 'How is it going?'}], page: 'profile'});
+  expect(asked()[0]).toEqual({messages: [{role: 'user', text: 'How is it going?'}], page: 'profile', language: 'en'});
   expect(asked()[2]!.messages.map(({role}) => role)).toEqual([
     'user',
     'assistant',
@@ -58,7 +58,7 @@ test('a ticker whose symbol the Copilot does not accept is not mentioned', async
   await screen.findByRole('button', {name: 'Copilot'});
   await ask('How is it?');
   await within(log).findByText('A.');
-  expect(asked()[0]).toEqual({messages: [{role: 'user', text: 'How is it?'}], page: 'tickers'});
+  expect(asked()[0]).toEqual({messages: [{role: 'user', text: 'How is it?'}], page: 'tickers', language: 'en'});
 });
 
 test('it gives up after 8 requests to the model', async () => {
@@ -441,7 +441,7 @@ test.each([
   ['there is no answer', () => Promise.reject(new TypeError('Failed to fetch'))],
   [
     'the database is out',
-    () => Promise.resolve(Response.json({code: 'storage_unavailable', message: 'No database.'}, {status: 503})),
+    () => Promise.resolve(Response.json(problem('storage_unavailable', 'No database.'), {status: 503})),
   ],
 ])('a change without a clear answer stops the conversation: %s', async (_, reply) => {
   const {ask, asked, user, log} = await openCopilot([step(BUY)]);
@@ -585,7 +585,7 @@ test.each([
   const api = globalThis.fetch;
   vi.stubGlobal('fetch', (address: string, options: RequestInit) =>
     address === '/api/dividends'
-      ? Promise.resolve(Response.json({code, message: 'It broke.'}, {status}))
+      ? Promise.resolve(Response.json(problem(code, 'It broke.'), {status}))
       : api(address, options),
   );
   await user.click(within(shown).getByRole('button', {name: 'Confirm'}));

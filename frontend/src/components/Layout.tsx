@@ -6,6 +6,7 @@ import {type ApiError, logOut, type Schemas} from '../api/client';
 import {setOutage} from '../api/outage';
 import {CopilotPanel} from '../copilot/CopilotPanel';
 import {Icon, type IconName} from './Icon';
+import {t} from '../texts';
 
 const SidebarSlot = createContext<HTMLElement | null>(null);
 
@@ -46,13 +47,18 @@ export function Layout({customer, copilotConfigured, children}: Props) {
     <SidebarSlot value={slot}>
       <div className={`app${menuOpen ? ' menu-open' : ''}${copilotOpen ? ' copilot-open' : ''}`}>
         <aside>
-          <button type="button" className="close-button" aria-label="Close menu" onClick={() => setMenuOpen(false)}>
+          <button
+            type="button"
+            className="close-button"
+            aria-label={t().layout.closeMenu}
+            onClick={() => setMenuOpen(false)}
+          >
             <Icon name="close" />
           </button>
           <Navigation />
           <hr />
           <div className="stack">
-            <p className="caption">Signed in as {customer.display_name}</p>
+            <p className="caption">{t().layout.signedInAs(customer.display_name)}</p>
             <div>
               <LogOutButton />
             </div>
@@ -64,7 +70,7 @@ export function Layout({customer, copilotConfigured, children}: Props) {
             <button
               type="button"
               className="menu-button"
-              aria-label="Open menu"
+              aria-label={t().layout.openMenu}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen(true)}
             >
@@ -93,16 +99,17 @@ function Navigation() {
   const location = useLocation();
   const [lastTicker, setLastTicker] = useState(''); // so that coming back to My tickers shows the same one
   if (location.pathname === '/stock' && location.search !== lastTicker) setLastTicker(location.search);
+  const names = t().pages;
   const pages: [string, string, IconName][] = [
-    ['/', 'My portfolio', 'portfolio'],
-    [`/stock${lastTicker}`, 'My tickers', 'tickers'],
-    ['/alerts', 'Alerts', 'alerts'],
-    ['/profile', 'My profile', 'profile'],
+    ['/', names.portfolio, 'portfolio'],
+    [`/stock${lastTicker}`, names.tickers, 'tickers'],
+    ['/alerts', names.alerts, 'alerts'],
+    ['/profile', names.profile, 'profile'],
   ];
   return (
-    <nav className="navigation" aria-label="Pages">
+    <nav className="navigation" aria-label={t().layout.navigation}>
       {pages.map(([address, name, icon]) => (
-        <NavLink key={name} to={address} end>
+        <NavLink key={icon} to={address} end>
           <Icon name={icon} />
           {name}
         </NavLink>
@@ -119,7 +126,7 @@ function LogOutButton() {
   });
   return (
     <button type="button" className="button" disabled={leave.isPending} onClick={() => leave.mutate()}>
-      Log out
+      {t().layout.logOut}
     </button>
   );
 }

@@ -1,15 +1,16 @@
 import {type KeyboardEvent, type ReactNode, useId, useState} from 'react';
 
-interface Props {
-  tabs: Record<string, () => ReactNode>;
-  active: string;
-  onChange: (tab: string) => void;
+interface Props<T extends string> {
+  tabs: Record<T, () => ReactNode>;
+  titles: Record<T, string>;
+  active: T;
+  onChange: (tab: T) => void;
 }
 
 /** Each tab is drawn when it is first opened, and stays as it was left after that. */
-export function Tabs({tabs, active, onChange}: Props) {
+export function Tabs<T extends string>({tabs, titles, active, onChange}: Props<T>) {
   const id = useId(),
-    names = Object.keys(tabs);
+    names = Object.keys(tabs) as T[];
   const [opened, setOpened] = useState([active]);
   if (!opened.includes(active)) setOpened([...opened, active]);
 
@@ -36,7 +37,7 @@ export function Tabs({tabs, active, onChange}: Props) {
             onClick={() => onChange(name)}
             onKeyDown={move}
           >
-            {name}
+            {titles[name]}
           </button>
         ))}
       </div>

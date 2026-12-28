@@ -77,6 +77,13 @@ def test_overselling_is_an_error():
         position('A', [tx('A', '2026-01-02', BUY, 1, 1), tx('A', '2026-01-01', SELL, 1, 1)])
 
 
+def test_the_shares_held_are_told_without_what_adding_fractions_leaves():
+    bought = [tx('A', '2026-01-01', BUY, 0.1, 1), tx('A', '2026-01-02', BUY, 0.2, 1)]
+    with pytest.raises(OversoldError) as oversold:
+        position('A', [*bought, tx('A', '2026-01-03', SELL, 0.5, 1)])
+    assert oversold.value.values['held'] == 0.3
+
+
 def test_same_day_purchase_before_sale():
     assert position('A', [tx('A', '2026-01-01', SELL, 1, 2), tx('A', '2026-01-01', BUY, 1, 1)]).shares == 0
 

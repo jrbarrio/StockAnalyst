@@ -7,6 +7,7 @@ those rules, not investment advice.
 """
 
 from dataclasses import dataclass
+from typing import Literal, TypedDict
 
 import pandas as pd
 
@@ -25,25 +26,51 @@ SMA200_SLOPE_DAYS = 20
 NEAR_SMA200 = 0.05  # "near": at most 5% above it
 MIN_TIMING = 2  # timing signals needed alongside all the fundamentals
 
-ALL_MET, TIMING_PENDING, NOT_MET = (
-    'all criteria met',
-    'fundamentals met, timing signals pending',
-    'fundamentals not met',
-)
+Verdict = Literal['all_met', 'timing_pending', 'not_met']
+ALL_MET: Verdict = 'all_met'
+TIMING_PENDING: Verdict = 'timing_pending'  # the fundamentals are met
+NOT_MET: Verdict = 'not_met'
+
+CriterionKey = Literal['yield', 'payout', 'dividends', 'pe', 'rsi', 'bollinger', 'sma200', 'ema']
+
+
+class CriterionValues(TypedDict, total=False):
+    """What a criterion compares. Each one has only its own, and none of them if they aren't known."""
+
+    most: float  # what the payout ratio or the P/E has to be under
+    yield_pct: float
+    average_yield_pct: float  # of 5 years
+    payout_ratio: float | None
+    trailing_pe: float | None
+    first_year: int  # of those in which there have to be dividends
+    last_year: int
+    years_without: list[int]
+    years_with_a_cut: list[int]
+    rsi: float
+    lowest_rsi: float  # in the last `days`
+    days: int  # trading days looked at
+    price: float
+    lower_band: float
+    upper_band: float
+    sma200: float
+    rising: bool  # the average of 200 days, over `days`
+    from_sma200: float  # from it to the price, as a fraction
+    above: bool  # the average of 12 days, of that of 26
+    crossed_days_ago: int | None
 
 
 @dataclass(frozen=True)
 class Criterion:
-    name: str
+    key: CriterionKey
     group: str  # FUNDAMENTAL or TIMING
     met: bool | None  # None: not enough data to tell
-    detail: str
+    values: CriterionValues
 
 
 @dataclass(frozen=True)
 class Screen:
     criteria: list[Criterion]
-    verdict: str  # ALL_MET, TIMING_PENDING or NOT_MET
+    verdict: Verdict
 
     def group(self, group):
         return [c for c in self.criteria if c.group == group]
@@ -63,128 +90,93 @@ def annual_dividends(dividends, today):
 
 def fundamental_criteria(info, dividends, today):
     stats, valuation = info.dividend_stats, info.valuation
-    criteria = []
-
     dy, avg = stats.dividend_yield, stats.five_year_avg_dividend_yield
-    criteria.append(
+    has_yields = dy is not None and avg is not None
+    payout, pe = stats.payout_ratio, valuation.trailing_pe
+    return [
         Criterion(
-            'Yield above its 5-year average',
+            'yield',
             FUNDAMENTAL,
-            dy > avg if dy is not None and avg is not None else None,
-            f'Yield {dy:.2f}% against a 5-year average of {avg:.2f}%'
-            if dy is not None and avg is not None
-            else 'Yield or 5-year average not available',
-        )
-    )
-
-    payout = stats.payout_ratio
-    criteria.append(
+            dy > avg if has_yields else None,
+            {'yield_pct': dy, 'average_yield_pct': avg} if has_yields else {},
+        ),
         Criterion(
-            f'Payout ratio under {MAX_PAYOUT_RATIO:.0%}',
+            'payout',
             FUNDAMENTAL,
             0 < payout < MAX_PAYOUT_RATIO if payout is not None else None,
-            f'Payout ratio {payout:.0%}' if payout is not None else 'Payout ratio not available',
-        )
-    )
+            {'most': MAX_PAYOUT_RATIO, 'payout_ratio': payout},
+        ),
+        unbroken_dividends(dividends, today),
+        Criterion('pe', FUNDAMENTAL, pe < MAX_PE if pe is not None else None, {'most': MAX_PE, 'trailing_pe': pe}),
+    ]
 
+
+def unbroken_dividends(dividends, today):
     yearly = annual_dividends(dividends, today)
-    missing = [y for y, v in yearly.items() if v <= 0]
+    missing = [int(y) for y, v in yearly.items() if v <= 0]
     cuts = [
-        y
+        int(y)
         for (_, before), (y, now) in zip(list(yearly.items())[:-1], list(yearly.items())[1:])
         if before > 0 and now < before * (1 - MAX_DIVIDEND_CUT)
     ]
-    if missing:
-        detail = 'No dividends in ' + ', '.join(map(str, missing))
-    elif cuts:
-        detail = 'Dividend cut in ' + ', '.join(map(str, cuts))
-    else:
-        detail = f'Paid every year {yearly.index[0]}–{yearly.index[-1]} without cuts'
-    criteria.append(
-        Criterion(
-            f'Dividends every year for {DIVIDEND_YEARS} years, no cuts', FUNDAMENTAL, not missing and not cuts, detail
-        )
+    return Criterion(
+        'dividends',
+        FUNDAMENTAL,
+        not missing and not cuts,
+        {
+            'first_year': int(yearly.index[0]),
+            'last_year': int(yearly.index[-1]),
+            'years_without': missing,
+            'years_with_a_cut': cuts,
+        },
     )
-
-    pe = valuation.trailing_pe
-    criteria.append(
-        Criterion(
-            f'P/E under {MAX_PE}',
-            FUNDAMENTAL,
-            pe < MAX_PE if pe is not None else None,
-            f'Trailing P/E {pe:.1f}' if pe is not None else 'P/E not available (no earnings or no data)',
-        )
-    )
-    return criteria
 
 
 def timing_criteria(prices):
     ind = technical.indicators(prices)
-    last = ind.iloc[-1]
-    criteria = []
+    return [recovery(ind), near_lower_band(ind), pullback(ind), momentum(ind)]
 
+
+def recovery(ind):
     rsi = ind['rsi'].dropna()
+    if rsi.empty:
+        return Criterion('rsi', TIMING, None, {})
     recent = rsi.iloc[-RSI_LOOKBACK_DAYS:]
-    recovering = (
-        bool(len(recent) > 1 and recent.min() < technical.RSI_OVERSOLD and recent.iloc[-1] > recent.min())
-        if len(rsi)
-        else None
-    )
-    criteria.append(
-        Criterion(
-            'RSI recovering from oversold',
-            TIMING,
-            recovering,
-            f'RSI {rsi.iloc[-1]:.1f}, lowest {recent.min():.1f} in the last {RSI_LOOKBACK_DAYS} trading days'
-            if len(rsi)
-            else 'Not enough price history',
-        )
-    )
+    now, lowest = float(recent.iloc[-1]), float(recent.min())
+    met = len(recent) > 1 and lowest < technical.RSI_OVERSOLD and now > lowest
+    return Criterion('rsi', TIMING, met, {'rsi': now, 'lowest_rsi': lowest, 'days': RSI_LOOKBACK_DAYS})
 
-    upper, lower = last['bb_upper'], last['bb_lower']
-    has_bands = not pd.isna(upper) and not pd.isna(lower)
-    criteria.append(
-        Criterion(
-            'Price near or below the lower Bollinger band',
-            TIMING,
-            bool(last['close'] <= lower + (upper - lower) * 0.2) if has_bands else None,
-            f'Price {last["close"]:,.2f}, bands {lower:,.2f} – {upper:,.2f}'
-            if has_bands
-            else 'Not enough price history',
-        )
-    )
 
-    sma200 = ind['sma200'].dropna()
-    if len(sma200) > SMA200_SLOPE_DAYS:
-        rising = sma200.iloc[-1] > sma200.iloc[-1 - SMA200_SLOPE_DAYS]
-        near = last['close'] <= sma200.iloc[-1] * (1 + NEAR_SMA200)
-        criteria.append(
-            Criterion(
-                'Pullback toward a rising SMA 200',
-                TIMING,
-                bool(rising and near),
-                f'SMA 200 {sma200.iloc[-1]:,.2f}, {"rising" if rising else "falling"} over {SMA200_SLOPE_DAYS} days; '
-                f'price {last["close"] / sma200.iloc[-1] - 1:+.1%} from it',
-            )
-        )
-    else:
-        criteria.append(Criterion('Pullback toward a rising SMA 200', TIMING, None, 'Not enough price history'))
+def near_lower_band(ind):
+    price, upper, lower = (float(ind[name].iloc[-1]) for name in ('close', 'bb_upper', 'bb_lower'))
+    if pd.isna(upper) or pd.isna(lower):
+        return Criterion('bollinger', TIMING, None, {})
+    met = price <= lower + (upper - lower) * 0.2
+    return Criterion('bollinger', TIMING, met, {'price': price, 'lower_band': lower, 'upper_band': upper})
 
-    ema_cross, _ = technical.days_since_cross(ind['ema12'], ind['ema26'])
-    above = not pd.isna(last['ema12']) and last['ema12'] > last['ema26']
-    criteria.append(
-        Criterion(
-            'EMA 12 above EMA 26 (rebound confirmed)',
-            TIMING,
-            bool(above) if not pd.isna(last['ema26']) else None,
-            (
-                f'{"Above" if above else "Below"} since they crossed {ema_cross} trading days ago'
-                if ema_cross is not None
-                else ('Above' if above else 'Below')
-            ),
-        )
-    )
-    return criteria
+
+def pullback(ind):
+    price, sma200 = float(ind['close'].iloc[-1]), ind['sma200'].dropna()
+    if len(sma200) <= SMA200_SLOPE_DAYS:
+        return Criterion('sma200', TIMING, None, {})
+    average = float(sma200.iloc[-1])
+    rising = bool(average > sma200.iloc[-1 - SMA200_SLOPE_DAYS])
+    near = price <= average * (1 + NEAR_SMA200)
+    values: CriterionValues = {
+        'sma200': average,
+        'rising': rising,
+        'days': SMA200_SLOPE_DAYS,
+        'from_sma200': price / average - 1,
+    }
+    return Criterion('sma200', TIMING, rising and near, values)
+
+
+def momentum(ind):
+    last = ind.iloc[-1]
+    crossed, _ = technical.days_since_cross(ind['ema12'], ind['ema26'])
+    above = not pd.isna(last['ema12']) and bool(last['ema12'] > last['ema26'])
+    met = above if not pd.isna(last['ema26']) else None
+    return Criterion('ema', TIMING, met, {'above': above, 'crossed_days_ago': crossed})
 
 
 def screen(info, dividends, prices, today):

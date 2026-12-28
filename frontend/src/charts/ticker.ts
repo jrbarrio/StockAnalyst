@@ -2,6 +2,9 @@
 import type {Schemas} from '../api/client';
 import * as theme from '../theme';
 import {type Figure, stacked} from './Chart';
+import {t} from '../texts';
+import {big, MILLION} from '../format';
+import {currentLanguage} from '../language';
 
 export const CHARTED_LINES: Record<string, string[]> = {
   income_stmt: ['Total Revenue', 'Gross Profit', 'Operating Income', 'EBITDA', 'Net Income'],
@@ -15,16 +18,16 @@ export const CHARTED_LINES: Record<string, string[]> = {
   cashflow: ['Operating Cash Flow', 'Capital Expenditure', 'Free Cash Flow', 'Cash Dividends Paid'],
 };
 
-const RATINGS = {strong_buy: 'Strong buy', buy: 'Buy', hold: 'Hold', sell: 'Sell', strong_sell: 'Strong sell'} as const;
-type Rating = keyof typeof RATINGS;
+const RATINGS = ['strong_buy', 'buy', 'hold', 'sell', 'strong_sell'] as const;
+export type PriceStyle = 'candles' | 'line';
 
-export function priceFigure(prices: Schemas['Prices'], style: string, windows: number[]): Figure {
+export function priceFigure(prices: Schemas['Prices'], style: PriceStyle, windows: number[]): Figure {
   const {dates: x, open, high, low, close, volume, averages} = prices;
   const price =
-    style === 'Candles'
+    style === 'candles'
       ? {
           type: 'candlestick',
-          name: 'Price',
+          name: t().words.price,
           x,
           open,
           high,
@@ -33,7 +36,7 @@ export function priceFigure(prices: Schemas['Prices'], style: string, windows: n
           increasing: {line: {color: theme.RISE}},
           decreasing: {line: {color: theme.FALL}},
         }
-      : {type: 'scatter', mode: 'lines', name: 'Close', x, y: close, line: {color: theme.VALUE}};
+      : {type: 'scatter', mode: 'lines', name: t().prices.close, x, y: close, line: {color: theme.VALUE}};
   const lines = averages.lines
     .filter(({window}) => windows.includes(window))
     .map(({window, values}) => ({
@@ -44,12 +47,32 @@ export function priceFigure(prices: Schemas['Prices'], style: string, windows: n
       y: values,
       line: {width: 1.2, color: theme.AVERAGES[`SMA ${window}` as keyof typeof theme.AVERAGES]},
     }));
-  const bars = {type: 'bar', name: 'Volume', x, y: volume, yaxis: 'y2', marker: {color: theme.VOLUME}};
-  const layout = stacked([0.75, 0.25], 0.03);
+  const volumes = largeAmounts([volume]);
+  const bars = {
+    type: 'bar',
+    name: t().words.volume,
+    x,
+    y: volumes.series[0],
+    yaxis: 'y2',
+    marker: {color: theme.VOLUME},
+    ...volumes.hovers[0],
+  };
+  const layout = stacked([0.75, 0.25], 0.03, [{}, volumes.axis]);
   return {
     height: 620,
     traces: [price, ...lines, bars],
     layout: {...layout, xaxis: {...(layout.xaxis as object), rangeslider: {visible: false}}},
+  };
+}
+
+/** Series that share an axis. In Spanish the large ones are drawn in millions, and the axis says so. */
+function largeAmounts(series: (number | null)[][]) {
+  const largest = Math.max(...series.flat().map(value => Math.abs(value ?? 0)));
+  if (currentLanguage() !== 'es' || largest < 10 * MILLION) return {series, hovers: series.map(() => ({})), axis: {}};
+  return {
+    series: series.map(values => values.map(value => value && value / MILLION)),
+    hovers: series.map(values => ({customdata: values.map(big), hovertemplate: '%{x}: %{customdata}'})),
+    axis: {title: {text: t().charts.millions}},
   };
 }
 
@@ -77,9 +100,12 @@ export function indicatorsFigure(indicators: Schemas['Indicators']): Figure {
   return {
     height: 760,
     traces: [
-      line('Bollinger upper', indicators.bb_upper, theme.BAND, 0.8),
-      line('Bollinger lower', indicators.bb_lower, theme.BAND, 0.8, {fill: 'tonexty', fillcolor: theme.BAND_AREA}),
-      line('Close', indicators.close, theme.VALUE, 1.6),
+      line(t().technical.upperBand, indicators.bb_upper, theme.BAND, 0.8),
+      line(t().technical.lowerBand, indicators.bb_lower, theme.BAND, 0.8, {
+        fill: 'tonexty',
+        fillcolor: theme.BAND_AREA,
+      }),
+      line(t().prices.close, indicators.close, theme.VALUE, 1.6),
       line('EMA 12', indicators.ema12, theme.AVERAGES['EMA 12'], 1.1),
       line('EMA 26', indicators.ema26, theme.AVERAGES['EMA 26'], 1.1),
       line('SMA 50', indicators.sma50, theme.AVERAGES['SMA 50'], 1.1),
@@ -98,22 +124,24 @@ export function statementFigure({periods, lines}: Schemas['FinancialStatement'],
   const charted = CHARTED_LINES[statement]!.flatMap(name => lines.find(line => line.name === name) ?? []);
   if (!charted.length) return null;
   const x = [...periods].reverse();
+  const {series, hovers, axis} = largeAmounts(charted.map(({values}) => [...values].reverse()));
   return {
     height: 380,
-    traces: charted.map(({name, values}, index) => ({
+    traces: charted.map(({name}, index) => ({
       type: 'bar',
       name,
       x,
-      y: [...values].reverse(),
+      y: series[index],
       marker: {color: theme.HOLDING_COLORS[index]},
+      ...hovers[index],
     })),
-    layout: {barmode: 'group', xaxis: {type: 'category'}},
+    layout: {barmode: 'group', xaxis: {type: 'category'}, yaxis: axis},
   };
 }
 
 export function paymentsFigure(payments: Schemas['DatedValue'][], range: string): Figure {
   return {
-    title: `Dividends per share, each payment by ex-dividend date (last ${range})`,
+    title: t().tickerDividends.payments(range),
     height: 360,
     traces: [
       {
@@ -131,7 +159,7 @@ export function paymentsFigure(payments: Schemas['DatedValue'][], range: string)
 /** The current year is usually incomplete: it is grey, so that it isn't read as a cut. */
 export function yearlyFigure(years: Schemas['YearlyDividend'][], thisYear: number): Figure {
   return {
-    title: 'Dividends per share by year (grey = current year so far)',
+    title: t().tickerDividends.perYear,
     height: 360,
     traces: [
       {
@@ -147,17 +175,16 @@ export function yearlyFigure(years: Schemas['YearlyDividend'][], thisYear: numbe
 }
 
 export function ratingsFigure(trends: Schemas['RecommendationTrend'][]): Figure {
-  const months = ['This month', '1 month ago', '2 months ago', '3 months ago'];
-  const x = trends.map(trend => months[trend.months_ago] ?? trend.period);
+  const x = trends.map(trend => t().analysts.month(trend.months_ago));
   return {
-    title: 'Analyst recommendations',
+    title: t().analysts.recommendations,
     height: 360,
-    traces: Object.entries(RATINGS).map(([rating, name]) => ({
+    traces: RATINGS.map(rating => ({
       type: 'bar',
-      name,
+      name: t().analysts.ratings[rating],
       x,
-      y: trends.map(trend => trend[rating as Rating]),
-      marker: {color: theme.RATINGS[rating as Rating]},
+      y: trends.map(trend => trend[rating]),
+      marker: {color: theme.RATINGS[rating]},
     })),
     layout: {barmode: 'stack'},
   };

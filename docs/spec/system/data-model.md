@@ -15,7 +15,7 @@ customers ──< customer_watchlist >── tickers ──< market data tables
 
 | Table | Key | Contents |
 |---|---|---|
-| `customers` | `id`; unique (`auth_provider`, `subject`) | Email, name, first and last sign-in |
+| `customers` | `id`; unique (`auth_provider`, `subject`) | Email, name, first and last sign-in, and `language`: `en`, `es` or null if not chosen (ACC-14) |
 | `customer_watchlist` | `customer_id`, `ticker` | Followed tickers and when they were added |
 | `customer_transactions` | `id` | Date, side, shares, price, `company_equity`, `scrip_dividend` |
 | `customer_dividends` | `customer_id`, `ticker`, `ex_date` | Payments whose type the customer chose: `cash` or `scrip` |

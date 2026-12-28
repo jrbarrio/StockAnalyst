@@ -112,7 +112,7 @@ class FakeCustomerRepository:
         self.kinds = {}  # customer id -> {(symbol, ex_date): kind}
         self.splits = {}  # customer id -> {(symbol, split date): whether it counts}
 
-    def sign_in(self, identity):
+    def sign_in(self, identity, language=None):
         key = (identity.provider, identity.subject)
         existing = self.customers.get(key)
         now = self.clock()
@@ -122,12 +122,18 @@ class FakeCustomerRepository:
             identity.name,
             created_at=existing.created_at if existing else now,
             last_login_at=now,
+            language=language or (existing.language if existing else None),
         )
         self.customers[key] = customer
         return customer
 
     def find(self, provider, subject):
         return self.customers.get((provider, subject))
+
+    def set_language(self, customer_id, language):
+        for key, customer in self.customers.items():
+            if customer.id == customer_id:
+                self.customers[key] = replace(customer, language=language)
 
     def watchlist(self, customer_id):
         trades = self.trades.get(customer_id, [])

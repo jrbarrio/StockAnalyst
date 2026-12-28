@@ -29,6 +29,12 @@ Transactions are the only source of a customer's holdings. Shares, cost, gains a
 - **TX-15** Record is disabled while a transaction is being sent, so a double click records it once, and a rejected
   one stays in the form to be corrected. So does one that couldn't be sent, or whose answer didn't arrive, once the page is
   back after an outage; the history says whether it was recorded.
+- **TX-26** Shares and prices are read as they are written, also in a browser of another language. A point or a comma can be
+  the decimal mark if the number can be read in only one way: `10.35` and `10,35` are the same, and so are `1,234.56` and
+  `1.234,56`. When both ways are possible, the decimal mark of the page's language is taken as such (`1.234` in English,
+  `1,234` in Spanish), and the other is rejected with the two ways to write it: `1.2340` or `1234`.
+- **TX-27** What is entered and not recorded yet stays in the form while the customer visits other pages. It is forgotten
+  when it is recorded, or when the page is loaded again.
 - **TX-08** On the same day, splits apply first, then purchases, then sales.
 
 ## Correcting

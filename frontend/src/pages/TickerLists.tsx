@@ -1,6 +1,6 @@
 import {type FormEvent, useRef, useState} from 'react';
 import {Link} from 'react-router';
-import {request, type Schemas} from '../api/client';
+import {request, type Schemas, textOf} from '../api/client';
 import {useChange} from '../api/queries';
 import {Change} from '../components/Change';
 import {Help} from '../components/Help';
@@ -8,6 +8,7 @@ import {Icon} from '../components/Icon';
 import {InSidebar} from '../components/Layout';
 import {Message} from '../components/Message';
 import {Section} from '../components/Section';
+import {t} from '../texts';
 
 type Ticker = Schemas['FollowedTicker'];
 
@@ -39,19 +40,19 @@ export function TickerLists({tickers, selected, onSelect, onRemove, problem}: Pr
     <InSidebar>
       <hr />
       <div className="stack">
-        <Section title={`My tickers (${owned.length})`}>
+        <Section title={t().tickers.owned(owned.length)}>
           {owned.map(ticker => (
             <div key={ticker.symbol} className="ticker-row">
               {button(ticker)}
             </div>
           ))}
-          {!owned.length && <p className="caption">No stocks owned yet.</p>}
+          {!owned.length && <p className="caption">{t().tickers.noneOwned}</p>}
           <Link className="link-with-icon" to="/">
             <Icon name="edit" />
-            Record purchases and sales
+            {t().tickers.record}
           </Link>
         </Section>
-        <Section title={`Observation (${observed.length})`}>
+        <Section title={t().tickers.observation(observed.length)}>
           {observed.map(ticker => (
             <div key={ticker.symbol} className="ticker-row">
               {button(ticker)}
@@ -70,6 +71,7 @@ function Remove({ticker, onRemove}: {ticker: Ticker; onRemove: Props['onRemove']
   const {symbol, transactions} = ticker;
   const dialog = useRef<HTMLDialogElement>(null);
   const [removing, setRemoving] = useState(false);
+  const title = t().tickers.stopFollowing(symbol);
 
   async function remove() {
     setRemoving(true);
@@ -82,25 +84,22 @@ function Remove({ticker, onRemove}: {ticker: Ticker; onRemove: Props['onRemove']
       <button
         type="button"
         className="button remove-button"
-        aria-label={`Stop following ${symbol}`}
-        title={`Stop following ${symbol}`}
+        aria-label={title}
+        title={title}
         disabled={removing}
         onClick={() => (transactions ? dialog.current!.showModal() : remove())}
       >
         <Icon name="close" />
       </button>
-      <dialog ref={dialog} role="alertdialog" aria-label={`Stop following ${symbol}`}>
+      <dialog ref={dialog} role="alertdialog" aria-label={title}>
         <div className="stack">
-          <p>
-            {`Stop following ${symbol} and delete its ${transactions} transaction${transactions === 1 ? '' : 's'}? ` +
-              "This can't be undone."}
-          </p>
+          <p>{t().tickers.alsoDelete(symbol, transactions)}</p>
           <div className="row">
             <button type="button" className="button primary" onClick={remove}>
-              Delete {symbol}
+              {t().tickers.delete(symbol)}
             </button>
             <button type="button" className="button" onClick={() => dialog.current!.close()}>
-              Cancel
+              {t().common.cancel}
             </button>
           </div>
         </div>
@@ -127,28 +126,28 @@ function AddTicker({onAdded}: {onAdded: (symbol: string) => void}) {
     <form className="stack" onSubmit={submit}>
       <div className="field">
         <div className="field-label">
-          <label htmlFor="new-ticker">Add a ticker</label>
-          <Help>Madrid-listed stocks end in .MC, e.g. TEF.MC. Crypto looks like BTC-EUR.</Help>
+          <label htmlFor="new-ticker">{t().tickers.add}</label>
+          <Help>{t().tickers.addHelp}</Help>
         </div>
         <input
           id="new-ticker"
           value={text}
           onChange={event => setText(event.target.value)}
           autoComplete="off"
-          placeholder="Any Yahoo Finance symbol, e.g. AAPL"
+          placeholder={t().tickers.addExample}
         />
       </div>
       <div>
         <button type="submit" className="button" disabled={add.isPending}>
-          Add to observation
+          {t().tickers.addToObservation}
         </button>
       </div>
       {add.isPending && (
         <p className="caption" role="status">
-          Loading {add.variables}…
+          {t().common.loadingTicker(add.variables)}
         </p>
       )}
-      {add.isError && <Message kind="error">{add.error.message}</Message>}
+      {add.isError && <Message kind="error">{textOf(add.error)(t())}</Message>}
     </form>
   );
 }

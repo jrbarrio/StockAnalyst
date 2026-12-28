@@ -143,7 +143,6 @@ def technical(symbol: FollowedSymbol, services: Services) -> schemas.Technical |
     return schemas.Technical(
         signals=analysis.signals,
         risk=analysis.risk,
-        summary=analysis.summary,
         key_risk=analysis.key_risk,
         catalyst=analysis.catalyst,
         screen=screen(checked) if checked else None,

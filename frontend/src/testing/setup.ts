@@ -3,8 +3,10 @@ import '@testing-library/jest-dom/vitest';
 import {cleanup} from '@testing-library/react';
 import {afterEach, beforeEach, vi} from 'vitest';
 import {setOutage} from '../api/outage';
-import {queryClient} from '../api/queries';
+import {forgetWhoseLanguage, queryClient} from '../api/queries';
+import {setLanguage} from '../language';
 import {importing} from '../pages/portfolio/importing';
+import {unrecorded} from '../pages/portfolio/unrecorded';
 
 vi.mock('plotly.js-finance-dist-min', () => ({default: {react: vi.fn(), purge: vi.fn()}}));
 
@@ -33,6 +35,10 @@ beforeEach(() => {
   queryClient.clear();
   setOutage(null);
   importing.close();
+  unrecorded.form = null;
+  forgetWhoseLanguage();
+  sessionStorage.clear();
+  setLanguage('en');
 });
 
 afterEach(() => {

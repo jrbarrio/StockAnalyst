@@ -50,7 +50,7 @@ export const TEXT = '#eeeef7',
 export const MAP_FALL = '#b8432f',
   MAP_ZERO = '#4c5172',
   MAP_RISE = '#14796a';
-export const MAP_LIMITS = {Day: 0.02, Period: 0.3, Gain: 0.6};
+export const MAP_LIMITS = {day: 0.02, period: 0.3, gain: 0.6};
 
 /** From grey at 0 to full red or green at `limit` and beyond; grey without a value. */
 export function returnColor(rate: number | null, limit: number) {

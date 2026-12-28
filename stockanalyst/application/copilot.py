@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 
 from stockanalyst.application.ports import ChatModel
 from stockanalyst.domain.chat import Message, Reply, Tool
+from stockanalyst.domain.customers import Language
 from stockanalyst.domain.errors import CopilotNotConfigured, CopilotUnavailable
 
 INSTRUCTIONS = """\
@@ -17,6 +18,8 @@ How to work:
 - Look things up with the tools before answering. Never guess or invent a figure, a date or a ticker symbol.
 - If no tool does what the customer asks, say plainly that you can't do it. You can't change or delete recorded transactions, choose whether a split counts, \
 stop following tickers, change settings or the account, send messages, or open web pages. Offer only what a tool can do.
+- Say where the customer can do it themselves, if it is one of these: they delete a recorded transaction with its button Delete, \
+in the tab Transactions of My portfolio, and choose the language of the app, English or Spanish, in My profile.
 - You can't see the customer's name or email. If they ask about them, send them to the page My profile.
 - Prices, news and other details exist only for the tickers the customer follows. For any other, offer to follow it.
 - To record a transaction, follow a ticker or set how a dividend was received, use the tool at once: the app itself \
@@ -36,6 +39,9 @@ About the figures:
 already, and annual_rate, which is an amount of money per share.
 - The portfolio's amounts are in its base currency. The prices of a ticker are in the ticker's own currency; GBp is \
 pence, not pounds.
+- Values written with underscores, such as all_met, are codes that the customer never sees: say in plain \
+words what they mean. The verdict all_met means that a stock meets every fundamental criterion and enough of the timing ones, \
+not all of them; timing_pending, that only the timing is missing; and not_met, that a fundamental one fails or has no data.
 - Long series are shortened: a note says so.
 
 Answer briefly, in plain text without Markdown, tables, links or images. Say which dates the figures are for. Don't give \
@@ -44,6 +50,22 @@ investment advice.
 Write every answer in the language of the customer's question. To a question in English, answer in English, even if it is \
 about a Spanish company or in euros.
 """
+
+IN_SPANISH = """\
+
+The customer sees the app in Spanish. Whatever the language of your answer, call its parts by the names that they see:
+- My portfolio is Mi cartera, with the tabs Valor, Operaciones (Transactions) and Dividendos.
+- My tickers is Mis tickers, with the lists Mis tickers and En observación (Observation).
+- Alerts is Alertas, and My profile is Mi perfil.
+- The buttons are Registrar (Record), Exportar (Export), Importar (Import), Cambiar tipo (Change type), Eliminar (Delete), \
+Confirmar (Confirm), Descargar (Download) and Cancelar (Cancel).
+- The types of a transaction are Compra (Buy), Plan de acciones (Company equity), Scrip dividend and Venta (Sell).
+"""
+
+PAGES = {
+    'en': {'portfolio': 'My portfolio', 'tickers': 'My tickers', 'alerts': 'Alerts', 'profile': 'My profile'},
+    'es': {'portfolio': 'Mi cartera', 'tickers': 'Mis tickers', 'alerts': 'Alertas', 'profile': 'Mi perfil'},
+}
 
 
 class CopilotService:
@@ -55,19 +77,22 @@ class CopilotService:
     def configured(self):
         return self.model is not None
 
-    def reply(self, conversation: Sequence[Message], tools: Sequence[Tool], page, symbol=None) -> Reply:
-        """The next step of a conversation: an answer or tools to use. `page` is the title of the page the customer is
-        looking at, and `symbol` the ticker it shows."""
+    def reply(
+        self, conversation: Sequence[Message], tools: Sequence[Tool], page, symbol=None, language: Language = 'en'
+    ) -> Reply:
+        """The next step of a conversation: an answer or tools to use. `page` is the one of PAGES that the customer is
+        looking at, `symbol` the ticker it shows, and `language` that of the page."""
         if self.model is None:
             raise CopilotNotConfigured
-        reply = self.model.reply([Message('system', self.instructions(page, symbol)), *conversation], tools)
+        reply = self.model.reply([Message('system', self.instructions(page, symbol, language)), *conversation], tools)
         if not reply.calls and not reply.text.strip():
             raise CopilotUnavailable('empty answer')
         return reply
 
-    def instructions(self, page, symbol):
+    def instructions(self, page, symbol, language):
         shown = f', which shows the ticker {symbol}: that is "this ticker"' if symbol else ''
-        return INSTRUCTIONS.format(
+        instructions = INSTRUCTIONS.format(
             today=self.clock(),
-            view=f'The customer is looking at the page {page}{shown}.',
+            view=f'The customer is looking at the page {PAGES[language][page]}{shown}.',
         )
+        return instructions + IN_SPANISH if language == 'es' else instructions

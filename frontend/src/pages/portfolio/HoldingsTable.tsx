@@ -1,6 +1,7 @@
 import type {Schemas} from '../../api/client';
 import {Change} from '../../components/Change';
 import {general, money, NOTHING, number, percent} from '../../format';
+import {t} from '../../texts';
 
 interface Props {
   holdings: Schemas['Holding'][];
@@ -10,18 +11,19 @@ interface Props {
 }
 
 export function HoldingsTable({holdings, currency, period, onOpen}: Props) {
+  const texts = t().holdings;
   const headers = [
-    'Ticker',
-    'Shares',
-    'Avg cost',
-    'Price',
-    `Purchase value (${currency})`,
-    `Value (${currency})`,
-    'Weight',
-    `Cash dividends (${currency})`,
-    'Scrip shares',
-    'Gain',
-    'Day',
+    t().words.ticker,
+    t().words.shares,
+    texts.averageCost,
+    t().words.price,
+    texts.cost(currency),
+    texts.value(currency),
+    texts.weight,
+    texts.dividends(currency),
+    texts.scripShares,
+    t().words.gain,
+    texts.day,
     period,
     '',
   ];
@@ -63,7 +65,7 @@ export function HoldingsTable({holdings, currency, period, onOpen}: Props) {
               </td>
               <td>
                 <button type="button" className="button" onClick={() => onOpen(h.symbol)}>
-                  Open
+                  {t().common.open}
                 </button>
               </td>
             </tr>

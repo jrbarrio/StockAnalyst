@@ -8,10 +8,12 @@ import {Choice} from '../../components/Choice';
 import {Loaded} from '../../components/Loaded';
 import {Message} from '../../components/Message';
 import {Metric, Metrics} from '../../components/Metric';
-import {PERIOD_LABELS, type PeriodLabel, PERIODS} from '../../components/periods';
+import {type Period, PERIODS} from '../../components/periods';
 import {Screen} from '../../components/Screen';
-import {capitalize, day, money, NOTHING, number, percent, signedPercent} from '../../format';
+import {day, money, NOTHING, number, percent, signedPercent} from '../../format';
 import {useRemembered} from '../../remembered';
+import {t} from '../../texts';
+import {summary} from './summary';
 
 export function Technical({symbol, currency}: {symbol: string; currency: string}) {
   return (
@@ -20,27 +22,29 @@ export function Technical({symbol, currency}: {symbol: string; currency: string}
         analysis ? (
           <>
             <Signals signals={analysis.signals} currency={currency} />
-            <p>{analysis.summary}</p>
+            <p>{summary(analysis)}</p>
             {analysis.screen && <Screen screen={analysis.screen} />}
             {analysis.key_risk && (
               <p>
-                <strong>Key risk:</strong> {analysis.key_risk}
+                <strong>{t().technical.keyRisk}</strong>{' '}
+                {t().technical.risks[analysis.key_risk](analysis.signals.ma_cross_days ?? 0)}
               </p>
             )}
             {analysis.catalyst && (
               <p>
-                <strong>Catalyst:</strong> {analysis.catalyst}
+                <strong>{t().technical.catalyst}</strong>{' '}
+                {t().technical.catalysts[analysis.catalyst](
+                  number(analysis.signals.sma50),
+                  analysis.signals.ma_cross_days ?? 0,
+                )}
               </p>
             )}
             <Indicators symbol={symbol} />
             {analysis.risk && <Risk risk={analysis.risk} />}
-            <p className="caption">
-              {`Indicators on daily closes up to ${day(analysis.signals.as_of)}, computed with TA-Lib. A reading of past ` +
-                'prices, not investment advice.'}
-            </p>
+            <p className="caption">{t().technical.asOf(day(analysis.signals.as_of))}</p>
           </>
         ) : (
-          <Message>No price history to analyse.</Message>
+          <Message>{t().technical.none}</Message>
         )
       }
     </Loaded>
@@ -49,64 +53,50 @@ export function Technical({symbol, currency}: {symbol: string; currency: string}
 
 function Signals({signals: s, currency}: {signals: Schemas['Signals']; currency: string}) {
   const price = (value: number | null) => money(value, currency);
+  const texts = t().technical;
   return (
     <Metrics columns={3}>
       <Metric
-        label="Trend"
-        value={capitalize(s.trend)}
-        help={
-          `Price ${price(s.price)} against SMA 50 ${price(s.sma50)} and SMA 200 ${price(s.sma200)}. Bullish: above both; ` +
-          'bearish: below them; mixed: in between.'
-        }
+        label={texts.trend}
+        value={texts.trends[s.trend]}
+        help={texts.trendHelp(price(s.price), price(s.sma50), price(s.sma200))}
       />
-      <Metric
-        label="RSI (14)"
-        value={number(s.rsi, 1)}
-        delta={capitalize(s.rsi_zone)}
-        plain
-        help="Relative Strength Index: above 70 overbought, below 30 oversold."
-      />
+      <Metric label="RSI (14)" value={number(s.rsi, 1)} delta={texts.rsiZones[s.rsi_zone]} plain help={texts.rsiHelp} />
       <Metric
         label="ADX (14)"
         value={number(s.adx, 1)}
-        delta={capitalize(s.adx_strength)}
+        delta={texts.adxStrengths[s.adx_strength]}
         plain
-        help={
-          'Average Directional Index, the strength of the trend whatever its direction: 25 or more is a strong trend, ' +
-          'under 20 a weak one.'
-        }
+        help={texts.adxHelp}
       />
       <Metric
         label="EMA 12/26"
-        value={capitalize(s.ema_signal)}
+        value={texts.trends[s.ema_signal]}
         plain
-        delta={s.ema_cross_days === null ? null : `Crossed ${s.ema_cross_days} trading days ago`}
-        help="Short-term momentum: bullish while the 12-day EMA is above the 26-day EMA."
+        delta={s.ema_cross_days === null ? null : texts.crossed(s.ema_cross_days)}
+        help={texts.emaHelp}
       />
       <Metric
         label="Bollinger (20, 2σ)"
-        value={capitalize(s.bb_position)}
-        help={`Bands ${price(s.bb_lower)} – ${price(s.bb_upper)}, middle ${price(s.bb_middle)}.`}
+        value={s.bb_position ? texts.bandPositions[s.bb_position] : texts.unknownBands}
+        help={texts.bandsHelp(price(s.bb_lower), price(s.bb_upper), price(s.bb_middle))}
       />
       <Metric
-        label="Technical target (12M)"
+        label={texts.target}
         value={price(s.target)}
         delta={s.target_change === null ? null : signedPercent(s.target_change, 1)}
-        help={
-          `1-year range ${price(s.year_low)} – ${price(s.year_high)}. Bullish trend: the 1-year high; otherwise the 50% ` +
-          'Fibonacci retracement of that range.'
-        }
+        help={texts.targetHelp(price(s.year_low), price(s.year_high))}
       />
     </Metrics>
   );
 }
 
 function Indicators({symbol}: {symbol: string}) {
-  const [period, setPeriod] = useRemembered<PeriodLabel>('technical period', '1Y');
-  const query = useQuery({...indicatorsQuery(symbol, PERIODS[period]), placeholderData: keepPreviousData});
+  const [period, setPeriod] = useRemembered<Period>('technical period', '1y');
+  const query = useQuery({...indicatorsQuery(symbol, period), placeholderData: keepPreviousData});
   return (
     <>
-      <Choice label="Period" options={PERIOD_LABELS} value={period} onChange={setPeriod} />
+      <Choice label={t().common.period} options={PERIODS} names={t().periods} value={period} onChange={setPeriod} />
       <Loaded query={query}>
         {indicators => indicators.dates.length > 0 && <IndicatorsChart indicators={indicators} />}
       </Loaded>
@@ -119,27 +109,20 @@ function IndicatorsChart({indicators}: {indicators: Schemas['Indicators']}) {
 }
 
 function Risk({risk}: {risk: Schemas['Risk']}) {
+  const texts = t().technical;
   return (
     <>
-      <h3>Risk (last 12 months)</h3>
+      <h3>{texts.risk}</h3>
       <Metrics columns={3}>
-        <Metric label="Return" value={signedPercent(risk.annual_return, 1)} />
+        <Metric label={texts.return} value={signedPercent(risk.annual_return, 1)} />
+        <Metric label={texts.volatility} value={percent(risk.volatility, 1)} help={texts.volatilityHelp} />
+        <Metric label={texts.sharpe} value={number(risk.sharpe)} help={texts.sharpeHelp} />
+        <Metric label={texts.sortino} value={number(risk.sortino)} help={texts.sortinoHelp} />
+        <Metric label={texts.maxDrawdown} value={percent(risk.max_drawdown, 1)} help={texts.maxDrawdownHelp} />
         <Metric
-          label="Volatility"
-          value={percent(risk.volatility, 1)}
-          help="Annualized standard deviation of daily returns"
-        />
-        <Metric label="Sharpe ratio" value={number(risk.sharpe)} help="Return / volatility (risk-free rate 0)" />
-        <Metric
-          label="Sortino ratio"
-          value={number(risk.sortino)}
-          help="Return / annualized volatility of the down days only"
-        />
-        <Metric label="Max drawdown" value={percent(risk.max_drawdown, 1)} help="Largest fall from a previous high" />
-        <Metric
-          label="Avg drawdown"
-          value={risk.avg_drawdown_days ? `${number(risk.avg_drawdown_days, 0)} days` : NOTHING}
-          help="Average length of the periods below a previous high, in trading days"
+          label={texts.averageDrawdown}
+          value={risk.avg_drawdown_days ? texts.days(number(risk.avg_drawdown_days, 0)) : NOTHING}
+          help={texts.averageDrawdownHelp}
         />
       </Metrics>
     </>

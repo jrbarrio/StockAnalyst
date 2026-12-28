@@ -4,13 +4,14 @@ import {Help} from './Help';
 interface Props<T extends string> {
   label: string;
   options: readonly T[];
+  names: Record<T, string>;
   value: T;
   onChange: (option: T) => void;
   help?: ReactNode;
 }
 
 /** One of a few options, all in view. */
-export function Choice<T extends string>({label, options, value, onChange, help}: Props<T>) {
+export function Choice<T extends string>({label, options, names, value, onChange, help}: Props<T>) {
   const name = useId();
   return (
     <div className="field">
@@ -22,7 +23,7 @@ export function Choice<T extends string>({label, options, value, onChange, help}
         {options.map(option => (
           <label key={option}>
             <input type="radio" name={name} checked={option === value} onChange={() => onChange(option)} />
-            <span>{option}</span>
+            <span>{names[option]}</span>
           </label>
         ))}
       </div>

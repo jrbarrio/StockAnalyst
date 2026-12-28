@@ -122,5 +122,5 @@ def test_the_csv_does_not_need_the_exchange_rates(services, ana):
 def test_without_transactions_there_is_nothing_to_export(services, ana):
     services.tickers.repository.save(stock('TEF.MC'))
     services.customers.watch(ana, 'TEF.MC')
-    with pytest.raises(InvalidInput, match='no transactions to export'):
+    with pytest.raises(InvalidInput, match='nothing_to_export'):
         services.exporting.export(ana, 'csv')

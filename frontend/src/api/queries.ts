@@ -8,7 +8,7 @@ import {
   queryOptions,
   useMutation,
 } from '@tanstack/react-query';
-import type {PERIODS, PeriodLabel} from '../components/periods';
+import type {Period} from '../components/periods';
 import {
   ApiError,
   type ExportFormat,
@@ -18,11 +18,12 @@ import {
   type Schemas,
   setShownCustomer,
   stopsThePage,
+  textOf,
 } from './client';
 import {currentOutage, setOutage} from './outage';
+import {browserLanguage, type Language, setLanguage, visitorsChoice} from '../language';
 
 const MINUTE = 60 * 1000;
-type Period = (typeof PERIODS)[PeriodLabel];
 
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({onError: noticeError}),
@@ -46,7 +47,34 @@ export const sessionQuery = queryOptions({
 async function loadSession() {
   const session = await request('get', '/api/session', {});
   if (session.customer) setShownCustomer(session.customer.id);
+  showLanguageOf(session.customer);
   return session;
+}
+
+let shownTo: number | null | undefined; // whose language the page has: null for a visitor
+
+/** Only when somebody comes in or goes: the session is read again after each change, and the language chosen in another tab
+ * must not change this one in the middle of something. */
+function showLanguageOf(customer: Schemas['Account'] | null) {
+  const id = customer?.id ?? null;
+  if (id === shownTo) return;
+  shownTo = id;
+  if (customer) visitorsChoice.forget();
+  setLanguage((customer ? customer.language : visitorsChoice.read()) ?? browserLanguage());
+}
+
+/** For the tests: as when the page is loaded. */
+export function forgetWhoseLanguage() {
+  shownTo = undefined;
+}
+
+/** Saves the language in the account, and only then changes that of the page. */
+export function useChooseLanguage() {
+  return useMutation({
+    scope: {id: 'language'}, // one after another, so the last one chosen stays
+    mutationFn: (language: Language) => request('put', '/api/session/language', {body: {language}}),
+    onSuccess: (_, language) => setLanguage(language),
+  });
 }
 
 export const alertsQuery = queryOptions({queryKey: ['alerts'], queryFn: () => request('get', '/api/alerts', {})});
@@ -193,7 +221,7 @@ export async function exportPortfolio(format: ExportFormat, signal?: AbortSignal
     if (outage?.code === 'customer_changed') throw outage;
     save(file);
   } catch (error) {
-    const problem = error instanceof ApiError ? error : new ApiError('internal', 'Something went wrong.');
+    const problem = error instanceof ApiError ? error : new ApiError('internal', textOf(error));
     if (!signal?.aborted) {
       noticeError(problem);
       void discardKeptData();

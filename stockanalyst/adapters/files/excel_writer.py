@@ -8,12 +8,10 @@ from datetime import UTC, datetime, time
 
 import xlsxwriter
 
-from stockanalyst.adapters.files.excel_reader import EX_DATE
-from stockanalyst.adapters.files.excel_tables import DIVIDENDS, TRANSACTIONS
+from stockanalyst.adapters.files.names import EX_DATE, NAMES
+from stockanalyst.adapters.files.sheets import DIVIDENDS, TRANSACTIONS
 from stockanalyst.domain.file_reading import AMOUNT, CURRENCY, DATE, NAME, PRICE, RECEIVED_AS, SHARES, TICKER, TYPE
-from stockanalyst.domain.portfolio_file import CHOICE_TYPES, RECEIVED, RowType, type_of
-
-HOLDINGS, VALUE_HISTORY = 'Holdings', 'Value history'
+from stockanalyst.domain.portfolio_file import CHOICE_TYPES, RowType, type_of
 
 INK, PALE, BRIGHT, GOLD, WHITE = '#23263B', '#AEB2CC', '#EEEEF7', '#F0C46A', '#FFFFFF'
 GRAY, GRID, AXIS = '#666A85', '#DCDDE6', '#CFD1DE'
@@ -29,16 +27,17 @@ ROWS_TO_ADD = 1_000  # below the last one, that also have the list of types
 class ExcelWriter:
     shows_value = True
 
-    def write(self, portfolio):
+    def write(self, portfolio, language):
         content = io.BytesIO()
         with xlsxwriter.Workbook(content, {'in_memory': True}) as book:
             book.set_properties({'created': datetime.combine(portfolio.exported_on, time(), UTC)})
-            Report(book, portfolio).write()
+            Report(book, portfolio, NAMES[language]).write()
         return content.getvalue()
 
 
 class Report:
-    def __init__(self, book, portfolio):
+    def __init__(self, book, portfolio, names):
+        self.names = names
         self.book = book
         self.portfolio = portfolio
         self.history = portfolio.history
@@ -46,7 +45,7 @@ class Report:
         self.formats = {}
 
     def write(self):
-        overview = self.book.add_worksheet('Overview')
+        overview = self.book.add_worksheet(self.names.overview)
         self.write_holdings()
         self.write_transactions()
         self.write_dividends()
@@ -72,23 +71,25 @@ class Report:
         sheet.set_column('K:K', 2)
         for row, height in ((1, 22), (2, 32), (3, 22)):
             sheet.set_row(row, height)
-        history, first_day = self.history, self.portfolio.transactions[0].trade_date
+        names, history, first_day = self.names, self.history, self.portfolio.transactions[0].trade_date
         day = history.as_of or self.portfolio.exported_on
         gain = '+#,##0.00;-#,##0.00;0.00'
-        last_year = f'{history.dividends_last_year:,.2f} in 12 months'
+        last_year = names.in_12_months.format(names.figure(f'{history.dividends_last_year:,.2f}'))
         self.write_figure(
             sheet,
             'B:D',
-            f'My portfolio on {written(day)}',
+            names.portfolio_on.format(names.day(day)),
             history.current_value,
             f'{MONEY}" {self.base}"',
             '',
             GOLD,
             22,
         )
-        self.write_figure(sheet, 'E:F', 'Total gain', history.total_gain, gain, history.total_return)
-        self.write_figure(sheet, 'G:H', 'Net invested', history.net_invested, MONEY, f'since {written(first_day)}')
-        self.write_figure(sheet, 'I:J', 'Dividends collected', history.total_dividends, MONEY, last_year)
+        self.write_figure(sheet, 'E:F', names.total_gain, history.total_gain, gain, history.total_return)
+        self.write_figure(
+            sheet, 'G:H', names.net_invested, history.net_invested, MONEY, names.since.format(names.day(first_day))
+        )
+        self.write_figure(sheet, 'I:J', names.dividends_collected, history.total_dividends, MONEY, last_year)
         if history.holdings:
             sheet.insert_chart('B6', self.holdings_chart())
         sheet.insert_chart('F6', self.value_chart(months))
@@ -110,16 +111,16 @@ class Report:
         chart = self.book.add_chart({'type': 'bar'})
         chart.add_series(
             {
-                'name': f'Value ({self.base})',
-                'categories': [HOLDINGS, 1, 0, shown, 0],
-                'values': [HOLDINGS, 1, 7, shown, 7],
+                'name': self.names.value.format(self.base),
+                'categories': [self.names.holdings, 1, 0, shown, 0],
+                'values': [self.names.holdings, 1, 7, shown, 7],
                 'fill': {'color': BARS},
                 'gap': 45,
                 'data_labels': {'value': True, 'num_format': '#,##0', 'font': font()},
             }
         )
-        largest = '' if shown == len(self.history.holdings) else f' (the {shown} largest)'
-        chart.set_title(title(f'Holdings by value, in {self.base}{largest}'))
+        largest = '' if shown == len(self.history.holdings) else self.names.the_largest.format(shown)
+        chart.set_title(title(self.names.holdings_by_value.format(self.base) + largest))
         chart.set_y_axis(
             {'reverse': True, 'major_tick_mark': 'none', 'num_font': font(bold=True), 'line': {'color': AXIS}}
         )
@@ -130,19 +131,19 @@ class Report:
     def value_chart(self, months):
         chart = self.book.add_chart({'type': 'line'})
         lines = (
-            ('Value', 1, {'color': VALUE_LINE, 'width': 2}),
-            ('Net invested', 2, {'color': INVESTED_LINE, 'width': 1.75, 'dash_type': 'dash'}),
+            (self.names.value.partition(' (')[0], 1, {'color': VALUE_LINE, 'width': 2}),
+            (self.names.net_invested, 2, {'color': INVESTED_LINE, 'width': 1.75, 'dash_type': 'dash'}),
         )
         for name, column, line in lines:
             chart.add_series(
                 {
                     'name': name,
-                    'categories': [VALUE_HISTORY, 1, 0, months, 0],
-                    'values': [VALUE_HISTORY, 1, column, months, column],
+                    'categories': [self.names.value_history, 1, 0, months, 0],
+                    'values': [self.names.value_history, 1, column, months, column],
                     'line': line,
                 }
             )
-        chart.set_title(title(f'Value over time, in {self.base}'))
+        chart.set_title(title(self.names.value_over_time_in.format(self.base)))
         yearly = {'num_format': 'yyyy', 'major_unit': 1, 'major_unit_type': 'years'}
         dates = yearly if months > 12 else {'num_format': 'mmm yyyy'}
         chart.set_x_axis({'date_axis': True, **dates, 'num_font': font(GRAY), 'line': {'color': AXIS}})
@@ -160,19 +161,19 @@ class Report:
     # --- Tables --------------------------------------------------------------------
 
     def write_holdings(self):
-        base, history = self.base, self.history
+        base, history, names = self.base, self.history, self.names
         columns = [
             (TICKER, 11, {'bold': True}),
             (NAME, 32, {}),
             (SHARES, 10, {'align': 'right'}),
-            ('Avg cost', 11, {'num_format': MONEY}),
+            (names.average_cost, 11, {'num_format': MONEY}),
             (PRICE, 11, {'num_format': MONEY}),
             (CURRENCY, 11, {'indent': 1}),
-            (f'Cost ({base})', 13, {'num_format': MONEY}),
-            (f'Value ({base})', 13, {'num_format': MONEY}),
-            ('Weight', 9, {'num_format': PART}),
-            (f'Dividends ({base})', 15, {'num_format': MONEY}),
-            ('Price gain', 11, {'num_format': CHANGE}),
+            (names.cost.format(base), 13, {'num_format': MONEY}),
+            (names.value.format(base), 13, {'num_format': MONEY}),
+            (names.weight, 9, {'num_format': PART}),
+            (names.dividends.format(base), 15, {'num_format': MONEY}),
+            (names.price_gain, 11, {'num_format': CHANGE}),
         ]
         rows = [
             [
@@ -190,18 +191,20 @@ class Report:
             ]
             for held in history.holdings
         ]
-        sheet = self.write_table(HOLDINGS, 'Holdings', columns, rows)
+        sheet = self.write_table(names.holdings, names.holdings, columns, rows)
         for criteria, color in (('<', DOWN), ('>', UP)):
             style = self.book.add_format({'font_color': color})
             sheet.conditional_format(
                 1, 10, max(len(rows), 1), 10, {'type': 'cell', 'criteria': criteria, 'value': 0, 'format': style}
             )
         total = {'bold': True, 'top': 1, 'num_format': MONEY}
-        totals = ['Total', *[None] * 5, *(sum(row[column] or 0 for row in rows) for column in (6, 7)), None]
+        totals = [names.total, *[None] * 5, *(sum(row[column] or 0 for row in rows) for column in (6, 7)), None]
         for column, value in enumerate([*totals, sum(row[9] for row in rows), None]):
             put(sheet, max(len(rows), 1) + 1, column, value, self.format(**total))
 
     def write_transactions(self):
+        names, titles = self.names, self.names.columns
+        table = names.sheets[TRANSACTIONS]
         columns = [
             (DATE, 13, {'num_format': DAY, 'align': 'left'}),
             (TICKER, 11, {'bold': True}),
@@ -218,16 +221,17 @@ class Report:
                 t.trade_date,
                 t.symbol,
                 stocks[t.symbol].name,
-                type_of(t).value,
+                names.types[type_of(t)],
                 t.shares,
                 t.price,
                 stocks[t.symbol].currency,
-                Formula(f'={TRANSACTIONS}[[#This Row],[{SHARES}]]*{TRANSACTIONS}[[#This Row],[{PRICE}]]', t.amount),
+                Formula(f'={table}[[#This Row],[{titles[SHARES]}]]*{table}[[#This Row],[{titles[PRICE]}]]', t.amount),
             ]
             for t in self.portfolio.transactions
         ]
-        sheet = self.write_table(TRANSACTIONS, TRANSACTIONS, columns, rows)
-        choose(sheet, 3, len(rows), [type_.value for type_ in RowType if type_ not in CHOICE_TYPES.values()])
+        sheet = self.write_table(table, table, columns, rows)
+        options = [names.types[type_] for type_ in RowType if type_ not in CHOICE_TYPES.values()]
+        self.choose(sheet, 3, len(rows), options)
 
     def write_dividends(self):
         columns = [
@@ -237,23 +241,25 @@ class Report:
             (RECEIVED_AS, 14, {}),
         ]
         rows = [
-            [d.ex_date, d.symbol, self.portfolio.stocks[d.symbol].name, RECEIVED[d.kind]]
+            [d.ex_date, d.symbol, self.portfolio.stocks[d.symbol].name, self.names.received[d.kind]]
             for d in self.portfolio.dividends
         ]
-        choose(self.write_table(DIVIDENDS, DIVIDENDS, columns, rows), 3, len(rows), list(RECEIVED.values()))
+        table = self.names.sheets[DIVIDENDS]
+        self.choose(self.write_table(table, table, columns, rows), 3, len(rows), list(self.names.received.values()))
 
     def write_value_history(self):
         """Returns how many months it has."""
         columns = [
             (DATE, 13, {'num_format': DAY, 'align': 'left'}),
-            (f'Value ({self.base})', 15, {'num_format': MONEY}),
-            (f'Net invested ({self.base})', 18, {'num_format': MONEY}),
+            (self.names.value.format(self.base), 15, {'num_format': MONEY}),
+            (f'{self.names.net_invested} ({self.base})', 18, {'num_format': MONEY}),
         ]
         rows = [[day.date(), value, invested] for day, value, invested in self.history.month_ends()]
-        self.write_table(VALUE_HISTORY, 'ValueHistory', columns, rows)
+        self.write_table(self.names.value_history, self.names.history_table, columns, rows)
         return max(len(rows), 1)
 
     def write_table(self, name, table_name, columns, rows):
+        """The title of a column is its key, if it is one of those that are imported."""
         sheet = self.book.add_worksheet(name)
         sheet.hide_gridlines(2)
         sheet.set_landscape()
@@ -263,18 +269,25 @@ class Report:
         sheet.freeze_panes(1, 0)
         styles = [self.format(**look) for _, _, look in columns]
         headers = []
-        for column, (header, width, look) in enumerate(columns):
+        for column, (key, width, look) in enumerate(columns):
             sheet.set_column(column, column, width)
-            is_number = 'num_format' in look and look['num_format'] != DAY or header == SHARES
+            is_number = 'num_format' in look and look['num_format'] != DAY or key == SHARES
             align = 'right' if is_number else 'left'
             heading = self.format(bold=True, font_color=WHITE, bg_color=INK, align=align)
-            headers.append({'header': header, 'header_format': heading, 'format': styles[column]})
+            headers.append(
+                {'header': self.names.columns.get(key, key), 'header_format': heading, 'format': styles[column]}
+            )
         options = {'name': table_name, 'columns': headers, 'style': 'Table Style Light 1'}
         sheet.add_table(0, 0, max(len(rows), 1), len(columns) - 1, options)  # a table has at least a row
         for row, values in enumerate(rows, start=1):
             for column, value in enumerate(values):
                 put(sheet, row, column, value, styles[column])
         return sheet
+
+    def choose(self, sheet, column, rows, options):
+        """A list to choose the value of a column from, also in the rows that are added."""
+        rule = {'validate': 'list', 'source': options, 'error_message': self.names.choose_one}
+        sheet.data_validation(1, column, rows + ROWS_TO_ADD, column, rule)
 
 
 @dataclass(frozen=True)
@@ -294,16 +307,6 @@ def put(sheet, row, column, value, style):
         sheet.write_number(row, column, value, style)
     else:
         sheet.write_datetime(row, column, value, style)
-
-
-def choose(sheet, column, rows, options):
-    """A list to choose the value of a column from, also in the rows that are added."""
-    rule = {'validate': 'list', 'source': options, 'error_message': 'Choose one of the list.'}
-    sheet.data_validation(1, column, rows + ROWS_TO_ADD, column, rule)
-
-
-def written(day):
-    return f'{day:%d %b %Y}'
 
 
 def font(color=INK, **changes):

@@ -39,10 +39,10 @@ def test_steady_rise_is_a_strong_bullish_trend():
     s = analysis.signals
     assert s.trend == BULLISH and s.ema_signal == BULLISH
     assert s.rsi > 70 and s.rsi_zone == 'overbought'
-    assert s.adx > 25 and s.adx_strength == 'strong trend'
+    assert s.adx > 25 and s.adx_strength == 'strong'
     assert s.target == s.year_high  # bullish: the 1-year high
     assert analysis.risk.max_drawdown == 0 and analysis.risk.sharpe > 0
-    assert analysis.summary.startswith('The trend is bullish')
+    assert (analysis.key_risk, analysis.catalyst) == ('overbought', None)
 
 
 def test_rise_then_fall_is_bearish_with_a_death_cross():
@@ -52,8 +52,8 @@ def test_rise_then_fall_is_bearish_with_a_death_cross():
     assert s.trend == BEARISH and s.ema_signal == BEARISH
     assert s.golden_cross is False and s.ma_cross_days is not None
     assert s.target == pytest.approx(s.year_low + (s.year_high - s.year_low) / 2)  # 50% retracement
-    assert analysis.key_risk.startswith('Death cross')
-    assert 'golden cross' in analysis.catalyst
+    assert analysis.key_risk == 'death_cross'
+    assert analysis.catalyst == 'golden_cross_ahead'
     assert analysis.risk.max_drawdown == pytest.approx(90 / 140 - 1, abs=0.01)
 
 

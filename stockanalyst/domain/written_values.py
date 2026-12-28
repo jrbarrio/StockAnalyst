@@ -6,16 +6,14 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
+from stockanalyst.domain.errors import Unreadable
+
 NUMBER = re.compile(r'[+-]?\d[\d.,]{0,39}', re.ASCII)
 SCIENTIFIC = re.compile(r'[+-]?\d[\d.,]*[eE][+-]?\d+', re.ASCII)
 YEAR_FIRST = re.compile(r'(\d{4})([-/.])(\d{1,2})\2(\d{1,2})', re.ASCII)
 YEAR_LAST = re.compile(r'(\d{1,2})([-/.])(\d{1,2})\2(\d{4}|\d{2})', re.ASCII)
 LONGEST_QUOTE = 40
 DAY_FIRST, MONTH_FIRST = 'day first', 'month first'
-
-
-class Unreadable(ValueError):
-    """A value that can't be read, or that can be read in two ways. The message is written for the customer."""
 
 
 @dataclass(frozen=True)
@@ -30,8 +28,9 @@ def trimmed(text):
     return text.strip()  # also the no-break spaces of some spreadsheets
 
 
-def quoted(text):
-    return f'"{text}"' if len(text) <= LONGEST_QUOTE else f'"{text[:LONGEST_QUOTE]}…"'
+def shortened(text):
+    """To quote it."""
+    return text if len(text) <= LONGEST_QUOTE else f'{text[:LONGEST_QUOTE]}…'
 
 
 # --- Numbers -------------------------------------------------------------------
@@ -67,19 +66,22 @@ def decimal_mark_of(text):
 def read_number(text, style):
     text = trimmed(text)
     if SCIENTIFIC.fullmatch(text):
-        raise Unreadable(f'{quoted(text)} has lost digits: write the whole number')
+        raise Unreadable('digits_lost', written=shortened(text))
     marks = possible_marks(text)
     if not marks:
-        raise Unreadable(f'{quoted(text)} is not a number')
+        raise Unreadable('not_a_number', written=shortened(text))
     if text.lstrip('+-').isdigit():
         return Decimal(text)
     if style.decimal_mark is None:
         whole, decimals = re.split('[.,]', text)
         raise Unreadable(
-            f'{quoted(text)} can be read in two ways: write {text}0 if it has decimals, or {whole}{decimals} if it does not'
+            'number_in_two_ways',
+            written=shortened(text),
+            with_decimals=f'{text}0',
+            without_decimals=f'{whole}{decimals}',
         )
     if style.decimal_mark not in marks:
-        raise Unreadable(f'{quoted(text)} is not a number')
+        raise Unreadable('not_a_number', written=shortened(text))
     thousands = '.' if style.decimal_mark == ',' else ','
     return Decimal(text.replace(thousands, '').replace(style.decimal_mark, '.'))
 
@@ -125,13 +127,11 @@ def read_date(text, style):
     text = trimmed(text)
     dates = possible_dates(text)
     if not dates:
-        raise Unreadable(f'{quoted(text)} is not a date such as 2021-02-15')
+        raise Unreadable('not_a_date', written=shortened(text))
     if len(set(dates.values())) == 1 and len(dates) == 2:
         return dates[DAY_FIRST]
     if style.date_order is None:
-        raise Unreadable(
-            f'{quoted(text)} can be read in two ways: write it as {dates[DAY_FIRST]} or {dates[MONTH_FIRST]}'
-        )
+        raise Unreadable('date_in_two_ways', written=shortened(text), dates=[dates[DAY_FIRST], dates[MONTH_FIRST]])
     if style.date_order not in dates:
-        raise Unreadable(f'{quoted(text)} is not a date such as 2021-02-15')
+        raise Unreadable('not_a_date', written=shortened(text))
     return dates[style.date_order]

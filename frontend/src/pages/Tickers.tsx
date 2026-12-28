@@ -1,13 +1,14 @@
 import {useQuery} from '@tanstack/react-query';
 import {useNavigate, useSearchParams} from 'react-router';
 import {shownTicker, tickerAddress} from '../addresses';
-import {request, type Schemas} from '../api/client';
+import {request, type Schemas, textOf} from '../api/client';
 import {useChange, watchlistQuery} from '../api/queries';
 import {InSidebar} from '../components/Layout';
 import {Loaded} from '../components/Loaded';
 import {Message} from '../components/Message';
 import {TickerLists} from './TickerLists';
 import {About, TickerDetails} from './ticker/TickerDetails';
+import {t} from '../texts';
 
 type Ticker = Schemas['FollowedTicker'];
 
@@ -37,7 +38,7 @@ function Followed({tickers}: {tickers: Ticker[]}) {
         selected={selected?.symbol}
         onSelect={symbol => navigate(tickerAddress(symbol))}
         onRemove={stopFollowing}
-        problem={remove.error?.message}
+        problem={remove.isError ? textOf(remove.error)(t()) : undefined}
       />
       {selected ? (
         <TickerDetails symbol={selected.symbol} />
@@ -46,11 +47,8 @@ function Followed({tickers}: {tickers: Ticker[]}) {
           <InSidebar>
             <About />
           </InSidebar>
-          <h1>Welcome to StockAnalyst</h1>
-          <Message>
-            You are not following any tickers yet. Add one to watch in the sidebar, or record the stocks you own in the
-            Transactions tab of My portfolio.
-          </Message>
+          <h1>{t().tickers.welcome}</h1>
+          <Message>{t().tickers.none}</Message>
         </div>
       )}
     </>

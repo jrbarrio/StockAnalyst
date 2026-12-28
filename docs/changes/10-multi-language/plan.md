@@ -3,8 +3,8 @@
 Implements the [intent](intent.md). There are six steps. Each one updates its specs first, ends with `npm run check`
 passing, and stops there for the owner to look at it and commit it.
 
-Status: agreed on 2026-12-28, with the [eight points](#agreed-by-the-owner) and the [glossary](#glossary). Not started: the
-owner says when. The branch is `multi-language`, and the owner makes the commits.
+Status: agreed on 2026-12-28, with the [eight points](#agreed-by-the-owner) and the [glossary](#glossary). Started
+the same day. The [results](#results) are below. The branch is `multi-language`, and the owner makes the commits.
 
 ## Before starting
 
@@ -211,60 +211,60 @@ No outside service gets a new request.
 
 ### Step 1: the client's texts in one place
 
-- [ ] `texts/en.ts`, the language kept in one place, and every text of the client taken from it.
-- [ ] Names of their own for what is remembered or compared by its label.
-- [ ] The ESLint rule, and the test with the made-up language.
+- [x] `texts/en.ts`, the language kept in one place, and every text of the client taken from it.
+- [x] Names of their own for what is remembered or compared by its label.
+- [x] The ESLint rule, and the test with the made-up language.
 
 Check: the browser tests pass without changing what they expect, and the screenshots are the same as before.
 
 ### Step 2: reasons and facts from the server
 
-- [ ] `reason` and `values` in the errors and in the problems of an import, with their cases.
-- [ ] The keys of the criteria, verdicts and technical analysis, and their sentences in the client.
-- [ ] What the Copilot's model gets: errors in English, and the facts explained in the schemas.
-- [ ] `make api-types`.
+- [x] `reason` and `values` in the errors and in the problems of an import, with their cases.
+- [x] The keys of the criteria, verdicts and technical analysis, and their sentences in the client.
+- [x] What the Copilot's model gets: errors in English, and the facts explained in the schemas.
+- [x] `make api-types`.
 
 Check: the same as in step 1. A throwaway script compares the sentences of before and after, over the test tickers and the cases, one by one.
 
 ### Step 3: figures, dates and the form
 
-- [ ] `format.ts` in both languages, with its cases, and the settings of Plotly.
-- [ ] The two number fields of the form, which is also kept while changing pages.
-- [ ] Tests of every row of the table of typed numbers.
+- [x] `format.ts` in both languages, with its cases, and the settings of Plotly.
+- [x] The two number fields of the form, which is also kept while changing pages.
+- [x] Tests of every row of the table of typed numbers.
 
 Check: in English only the form changes. The charts are looked at in both languages, with amounts over 1,000 million.
 
 ### Step 4: Spanish, and choosing it
 
-- [ ] `texts/es.ts`, with the approved glossary.
-- [ ] The column, the operation, the sign-in, and the choice in My profile and on the sign-in page.
-- [ ] The language in the instructions of the Copilot.
-- [ ] Browser tests in Spanish: each page and tab, an error, an import, a card, and changing the language with a form, a
+- [x] `texts/es.ts`, with the approved glossary.
+- [x] The column, the operation, the sign-in, and the choice in My profile and on the sign-in page.
+- [x] The language in the instructions of the Copilot.
+- [x] Browser tests in Spanish: each page and tab, an error, an import, a card, and changing the language with a form, a
       preview and a conversation open. The buttons that choose the language, in `PRESSES`.
-- [ ] Screenshots of every page in Spanish, at 1,280 and 390 px: nothing cut or out of view.
-- [ ] The saving of the language, with a temporary Postgres and never the owner's: a new customer, one who had chosen, one
+- [x] Screenshots of every page in Spanish, at 1,280 and 390 px: nothing cut or out of view.
+- [x] The saving of the language, with a temporary Postgres and never the owner's: a new customer, one who had chosen, one
       who signs in without choosing, and `make db-schema` twice over an old backup.
 
 Check: success criteria 1 to 6.
 
 ### Step 5: the files
 
-- [ ] The three files in both languages, and the import of both.
-- [ ] Tests: each file in Spanish imported with the page in English and the other way round; one with mixed names; repeated
+- [x] The three files in both languages, and the import of both.
+- [x] Tests: each file in Spanish imported with the page in English and the other way round; one with mixed names; repeated
       columns and sheets; and files exported before this change, kept as test data.
-- [ ] Look at the PDF and the Excel file in Spanish, with the longest names.
+- [x] Look at the PDF and the Excel file in Spanish, with the longest names.
 
 Check: success criterion 7. The time to check a file of 5,000 rows is the same as before.
 
 ### Step 6: try it for real and finish
 
-- [ ] In Chrome and Firefox, set to English and to Spanish: the first language, and a comma and a point typed in the form.
-- [ ] A CSV and an Excel file in Spanish, saved again by LibreOffice, and imported.
-- [ ] The real questions of change 05 with the page in Spanish, some in each language. This uses requests of the owner's key, so
+- [x] In Chrome and Firefox, set to English and to Spanish: the first language, and a comma and a point typed in the form.
+- [x] A CSV and an Excel file in Spanish, saved again by LibreOffice, and imported.
+- [x] The real questions of change 05 with the page in Spanish, some in each language. This uses requests of the owner's key, so
       ask first.
-- [ ] The owner reads every page in Spanish, with their own portfolio.
-- [ ] `README.md`, `STATUS.md`, `CLAUDE.md`, `docs/TECH_STACK.md` and the diagrams.
-- [ ] A security review, and a review against `docs/REVIEW.md`, by an agent that didn't write the change. Then `docs/IMPROVE.md`.
+- [x] The owner reads every page in Spanish, with their own portfolio. Accepted on 2026-12-28, after `make db-schema`.
+- [x] `README.md`, `STATUS.md`, `CLAUDE.md`, `docs/TECH_STACK.md` and the diagrams.
+- [x] A security review, and a review against `docs/REVIEW.md`, by an agent that didn't write the change. Then `docs/IMPROVE.md`.
 
 Check: the eight success criteria.
 
@@ -282,6 +282,56 @@ On 2026-12-28:
 7. **After logging out, the sign-in page follows the browser again**, not the language of who left. So one customer's language
    never passes to another on a shared computer.
 8. **The CSV in English keeps the decimal comma and `;`** of EXP-08.
+
+## Results
+
+Built on 2026-12-28, all the steps in a row, as the owner asked, without commits in between.
+
+| Tried | Result |
+|---|---|
+| Chrome 159 and Firefox 162, set to English and Spanish | Each starts in its language. `10,35` and `10.35` are both 10.35. `1,234` in English and `1.234` in Spanish are refused, with how to write them |
+| `10,35` in Firefox before this change | Not tried |
+| CSV and Excel in both languages, saved again by LibreOffice | They import the same as the originals |
+| Files exported by the code of before | They import the same as those of now. The CSV in English is the same, byte by byte |
+| Checking a CSV of 4,999 rows, one at a time, with the in-memory adapters | 0.47 s before and after |
+| Temporary Postgres: old schema with a customer, then every script twice | The customer has no language, and the values chosen stay. Signing in without choosing doesn't change it; another value is refused |
+
+With the real model, `openai/gpt-6-luna`, over the in-memory data and with the page in Spanish, asking in both languages:
+
+| Run | Result |
+|---|---|
+| 9 questions, 3 times each: evolution, a purchase at `9,5`, a sale of too many shares, an export, the criteria, the technical analysis, deleting (in both languages) and changing the language | 27 of 27 in the language of the question, and every card right. In 47 requests; the median took 1.8 s and the slowest 5.1 s. But 3 of 6 answers about the criteria or the technical analysis quoted the code `all_met`, and none said how to delete or to change the language |
+| With the instructions corrected: the last five of those questions, 5 times each | 25 of 25 right, without codes, in 37 requests |
+| With the instructions corrected: the other four, 3 times each | 12 of 12 right, in 25 requests |
+
+A first run of 33 requests doesn't count, as the script stopped reading before the answers.
+
+What differs from the plan:
+
+- "Entry signal" is "Señal de compra", as "Señales de entrada" are the timing signals.
+- The names of the sheets are in `adapters/files/sheets.py`, apart from the others: the process that opens an Excel file has a
+  limit of memory, and would otherwise load pandas.
+- A stock with fewer than 26 days of prices said "Below" in the criterion of the EMA. Now it says that there isn't enough
+  history, also in English.
+- A file can have 1,000 columns at most (IMP-04), and `/login` takes the language only from the app's own page: both from the
+  security review.
+- In the PDF, thousands under a million are written out in Spanish, as on the page.
+
+### Reviews
+
+On 2026-12-28, by two agents that didn't write the change, who tried each finding for real. Security: nothing above Low.
+
+| Finding | Now |
+|---|---|
+| With fractions of shares, a refused sale said "only 0.30000000000000004 held" | Fixed |
+| The analysts' consensus was translated, against decision 6 of the intent | Fixed: it is in English |
+| Another site could change the language of an account by starting a sign-in | Fixed |
+| A 5 MB CSV with millions of columns took 1.40 s to check, 0.53 s before the change | Fixed: a limit of columns. It takes 0.18 s |
+| Agreement of a notice of the import in Spanish; dates and decimals in the tooltips of charts; the second of two languages chosen in a row was ignored | Fixed |
+| A language chosen on the sign-in page and left there goes to the next customer of that tab | Not fixed: GAP-23 |
+
+That codes reach the customer happened twice, on the page and in the Copilot's answers: AGENTS.md has it now. Putting each error
+back in a copy showed that the test of the two languages in a row didn't see it, and it was corrected.
 
 ## Undoing it
 

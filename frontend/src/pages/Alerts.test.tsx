@@ -20,9 +20,13 @@ test('each ticker is in the cell of the criteria it meets', async () => {
 
 test('the criteria of the selected ticker say whether they are met, or not known', async () => {
   openApp('/alerts?symbol=PEND.MC');
-  expect((await screen.findByText(/P\/E under 20/)).textContent).toBe('✓ P/E under 20 · 12.00');
-  expect(screen.getByText(/RSI under 30/).textContent).toBe('✗ RSI under 30 · 55.0');
-  expect(screen.getByText(/Near support/).textContent).toBe('– Near support · Not known');
+  expect((await screen.findByText(/P\/E under 20/)).textContent).toBe('✓ P/E under 20 · Trailing P/E 12.0');
+  expect(screen.getByText(/RSI recovering/).textContent).toBe(
+    '✗ RSI recovering from oversold · RSI 55.0, lowest 41.0 in the last 10 trading days',
+  );
+  expect(screen.getByText(/Bollinger/).textContent).toBe(
+    '– Price near or below the lower Bollinger band · Not enough price history',
+  );
 });
 
 test('the ranking opens a ticker', async () => {

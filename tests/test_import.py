@@ -1,11 +1,12 @@
 """docs/spec/portfolio/export-and-import.md: what importing a CSV file would do."""
 
 import random
+import re
 from datetime import date, timedelta
 
 import pytest
 
-from stockanalyst.domain.errors import FileRejected, ImportChanged, MarketDataUnavailable, TickerNotFound
+from stockanalyst.domain.errors import FileRejected, ImportChanged, MarketDataUnavailable, TickerNotFound, WithReason
 from stockanalyst.domain.portfolio import BUY, CASH, SCRIP, SELL, Transaction, TransactionType, split_questions
 from tests.portfolios import (
     ANA,
@@ -53,7 +54,7 @@ def marked(ticker='TEF.MC', type_='Dividend in cash', day='2025-06-02'):
 
 
 def problems(plan):
-    return [(problem.place and problem.place.row, problem.message) for problem in plan.problems]
+    return [(p.place and p.place.row, str(WithReason(p.reason, **p.values))) for p in plan.problems]
 
 
 def listed(new):
@@ -161,7 +162,7 @@ def test_a_file_saved_in_english(services, ana, delimiter):
 
 def test_a_price_that_a_spreadsheet_made_a_thousand_times_larger_is_noticed(check):
     plan = check(row(shares='80', price='1727325', amount='138186'))
-    assert problems(plan) == [(2, "the amount 138186 isn't 80 shares × 1727325: correct the one that is wrong")]
+    assert problems(plan) == [(2, 'amount_wrong amount=138186.0 shares=80.0 price=1727325.0')]
 
 
 def test_the_columns_are_found_by_name(services, ana):
@@ -182,37 +183,37 @@ def test_the_mark_against_formulas_is_not_part_of_the_ticker(check):
 @pytest.mark.parametrize(
     'content, reason',
     [
-        (b'', 'has no transactions'),
-        (b' \r\n\r\n', 'has no transactions'),
-        (TITLES.encode(), 'has no transactions'),
-        (f'{TITLES}\n;;;;;;;\n'.encode(), 'has no transactions'),
-        (b'%PDF-1.7 ...', "PDF can't be imported"),
-        (b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1', 'without a password'),
-        (b'\x89PNG\r\n\x1a\n\x00\x00', 'damaged or of another kind'),
-        (b'PK\x05\x06' + bytes(18), 'damaged or of another kind'),
-        (TITLES.encode('utf-16'), 'damaged or of another kind'),
-        (f'{TITLES}\n2025-03-03;"TEF.MC;'.encode(), 'damaged or of another kind'),
-        (f'{TITLES}\n{"x" * 200_000}'.encode(), 'damaged or of another kind'),
-        (b'Date;Ticker;Shares\n2025-03-03;TEF.MC;1', 'lacks these columns: Type, Price, Currency, Amount'),
-        (b'a,b\n1,2', 'lacks these columns: Date, Ticker'),
-        (f'{TITLES};price\n'.encode(), 'more than one column called Price'),
-        ('\n'.join([TITLES, *['x'] * 5001]).encode(), 'more than 5,000 transactions. Divide it'),
-        (f'{TITLES}\n{row()}\n{row(price="4.5")}'.encode(), '"4,5" in row 2 and "4.5" in row 3'),
+        (b'', 'file_without_rows'),
+        (b' \r\n\r\n', 'file_without_rows'),
+        (TITLES.encode(), 'file_without_rows'),
+        (f'{TITLES}\n;;;;;;;\n'.encode(), 'file_without_rows'),
+        (b'%PDF-1.7 ...', 'pdf_not_imported'),
+        (b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1', 'excel_too_old'),
+        (b'\x89PNG\r\n\x1a\n\x00\x00', 'file_damaged'),
+        (b'PK\x05\x06' + bytes(18), 'file_damaged'),
+        (TITLES.encode('utf-16'), 'file_damaged'),
+        (f'{TITLES}\n2025-03-03;"TEF.MC;'.encode(), 'file_damaged'),
+        (f'{TITLES}\n{"x" * 200_000}'.encode(), 'file_damaged'),
+        (b'Date;Ticker;Shares\n2025-03-03;TEF.MC;1', "columns_missing columns=['type', 'price', 'currency', 'amount']"),
+        (b'a,b\n1,2', "columns_missing columns=['date', 'ticker'"),
+        (f'{TITLES};price\n'.encode(), "columns_repeated columns=['Price']"),
+        ('\n'.join([TITLES, *['x'] * 5001]).encode(), 'file_with_too_many_rows most=5000'),
+        (f'{TITLES}\n{row()}\n{row(price="4.5")}'.encode(), "numbers_mixed .*'4,5', 'row': 2.*'4.5', 'row': 3"),
         (
             f'{TITLES}\n{row("25/02/2021")}\n{row("02/25/2021")}'.encode(),
-            '"25/02/2021" in row 2 and "02/25/2021" in row 3',
+            "dates_mixed .*'25/02/2021', 'row': 2.*'02/25/2021', 'row': 3",
         ),
     ],
 )
 def test_files_that_are_rejected(services, ana, content, reason):
-    with pytest.raises(FileRejected, match=reason):
+    with pytest.raises(FileRejected, match=re.escape(reason).replace(r'\.\*', '.*')):
         services.importing.check(ana, content)
 
 
 def test_a_file_with_too_many_tickers_to_download(check):
     rows = [row(ticker=f'NEW{n}.MC') for n in range(51)]
     assert len(check(*rows[:50]).missing) == 50
-    with pytest.raises(FileRejected, match='51 tickers whose data has to be downloaded, and at most 50'):
+    with pytest.raises(FileRejected, match='file_with_too_many_tickers count=51 most=50'):
         check(*rows)
 
 
@@ -222,34 +223,34 @@ def test_a_file_with_too_many_tickers_to_download(check):
 @pytest.mark.parametrize(
     'wrong, message',
     [
-        (row(''), 'the date is missing'),
-        (row('soon'), '"soon" is not a date such as 2021-02-15'),
-        (row('2026-12-26'), "the date can't be in the future"),
-        (row('1999-12-31'), "the date can't be before 01 Jan 2000"),
-        (row(ticker=''), 'the ticker is missing'),
-        (row(ticker='TEF MC'), '"TEF MC" is not a ticker'),
-        (row(ticker='A' * 31), f'"{"A" * 31}" is not a ticker'),
-        (row(type_=''), 'the type is missing'),
-        (row(type_='Split'), '"Split" is not a type'),
-        (row(shares='', amount='0'), 'enter how many shares (more than 0)'),
-        (row(shares='0', amount='0'), 'enter how many shares (more than 0)'),
-        (row(shares='-10', amount='-45'), 'enter how many shares (more than 0)'),
-        (row(shares='0,000000001', amount='0,0000000045'), 'enter how many shares (more than 0)'),  # stored as 0
-        (row(price='-4,5', amount='-45'), "the price can't be negative"),
-        (row(price='4,5 €'), 'Price: "4,5 €" is not a number'),
-        (row(shares='1,2E+05'), 'Shares: "1,2E+05" has lost digits'),
-        (row(shares='9' * 13, price='1', amount='9' * 13), "shares and prices can't be more than 1,000,000,000,000"),
-        (row(shares='1' * 30, amount='1'), 'out of range'),
-        (row(amount=''), 'the amount is missing'),
-        (row(amount='0'), "the amount 0 isn't 10 shares"),
-        (row(price=''), 'there is an amount but no price'),
-        (row(currency=''), 'the currency is missing'),
-        (row(currency='USD'), 'TEF.MC is quoted in EUR, not in "USD"'),
-        (row(currency='eur'), 'TEF.MC is quoted in EUR, not in "eur"'),
-        (row(ticker='HBFN.L', currency='GBP'), 'HBFN.L is quoted in GBp, not in "GBP"'),
-        (row('2001-01-02', price='', amount=''), 'there is no TEF.MC price on or before 2001-01-02'),
-        (marked('OLMT.MC'), 'there are no transactions of OLMT.MC'),
-        (f'{marked()}1', 'has only a date and a ticker'),
+        (row(''), 'date_missing'),
+        (row('soon'), 'not_a_date written=soon'),
+        (row('2026-12-26'), 'date_in_the_future'),
+        (row('1999-12-31'), 'date_too_early date=2000-01-01'),
+        (row(ticker=''), 'ticker_missing'),
+        (row(ticker='TEF MC'), 'not_a_ticker written=TEF MC'),
+        (row(ticker='A' * 31), f'not_a_ticker written={"A" * 31}'),
+        (row(type_=''), 'type_missing'),
+        (row(type_='Split'), 'not_a_type written=Split'),
+        (row(shares='', amount='0'), 'shares_missing'),
+        (row(shares='0', amount='0'), 'shares_missing'),
+        (row(shares='-10', amount='-45'), 'shares_missing'),
+        (row(shares='0,000000001', amount='0,0000000045'), 'shares_missing'),  # stored as 0
+        (row(price='-4,5', amount='-45'), 'price_negative'),
+        (row(price='4,5 €'), 'not_a_number written=4,5 € column=Price'),
+        (row(shares='1,2E+05'), 'digits_lost written=1,2E+05 column=Shares'),
+        (row(shares='9' * 13, price='1', amount='9' * 13), 'number_too_large most=1000000000000.0'),
+        (row(shares='1' * 30, amount='1'), 'number_out_of_range'),
+        (row(amount=''), 'amount_missing'),
+        (row(amount='0'), 'amount_wrong amount=0.0 shares=10.0 price=4.5'),
+        (row(price=''), 'amount_without_price'),
+        (row(currency=''), 'currency_missing'),
+        (row(currency='USD'), 'wrong_currency symbol=TEF.MC currency=EUR written=USD'),
+        (row(currency='eur'), 'wrong_currency symbol=TEF.MC currency=EUR written=eur'),
+        (row(ticker='HBFN.L', currency='GBP'), 'wrong_currency symbol=HBFN.L currency=GBp written=GBP'),
+        (row('2001-01-02', price='', amount=''), 'price_missing_in_file symbol=TEF.MC date=2001-01-02'),
+        (marked('OLMT.MC'), 'without_transactions symbol=OLMT.MC'),
+        (f'{marked()}1', 'dividend_with_figures'),
     ],
 )
 def test_rows_that_are_wrong(check, wrong, message):
@@ -266,7 +267,7 @@ def test_every_wrong_row_is_told(check):
 
 def test_a_number_and_a_date_with_two_meanings(check):
     ambiguous = row('03/02/2021', shares='1', price='1,727', amount='1,727')
-    assert 'can be read in two ways' in problems(check(ambiguous))[0][1]
+    assert '_in_two_ways' in problems(check(ambiguous))[0][1]
     plan = check(ambiguous, row('25/02/2021'))  # which tells how both are written
     assert listed(plan.added)[0] == ('TEF.MC', BUY, 1, 1.727)
     assert plan.added[0].transaction.trade_date == date(2021, 2, 3)
@@ -312,8 +313,10 @@ def test_a_price_far_from_the_close_is_told(check, price, amount, far_close):
     assert new.far_close == far_close
 
 
-def test_repeated_columns_are_told_quickly(check):
-    with pytest.raises(FileRejected, match='more than one column called Date'):
+def test_repeated_columns(check):
+    with pytest.raises(FileRejected, match='columns_repeated'):
+        check(titles=TITLES + ';Date' * 900)
+    with pytest.raises(FileRejected, match='file_with_too_many_columns'):
         check(titles=TITLES + ';Date' * 100_000)
 
 
@@ -351,21 +354,21 @@ def test_sales_can_come_before_their_purchases_in_the_file(check):
 
 def test_a_sale_needs_shares_on_its_date(check):
     plan = check(row('2025-03-02', type_='Sell'), row())
-    assert problems(plan) == [(None, 'selling 10 TEF.MC on 2025-03-02 but only 0 held')]
+    assert problems(plan) == [(None, 'oversold symbol=TEF.MC date=2025-03-02 sold=10.0 held=0.0')]
 
 
 def test_a_new_sale_can_leave_a_recorded_one_without_shares(services, ana, check):
     services.customers.record(ana, 'TEF.MC', BUY, 10, DAY, 4.5)
     services.customers.record(ana, 'TEF.MC', SELL, 8, date(2025, 5, 5), 5)
     plan = check(row('2025-04-01', type_='Sell', shares='5', amount='22,5'))
-    assert problems(plan) == [(None, 'selling 8 TEF.MC on 2025-05-05 but only 5 held')]
+    assert problems(plan) == [(None, 'oversold symbol=TEF.MC date=2025-05-05 sold=8.0 held=5.0')]
 
 
 def test_sales_count_the_shares_of_splits(services, check):
     services.tickers.repository.save(stock('SPLT.MC', splits={'2025-06-02': 3.0}))
     bought = row(ticker='SPLT.MC')
     assert problems(check(bought, row('2025-07-01', 'SPLT.MC', 'Sell', '30', '1', amount='30'))) == []
-    assert 'only 30 held' in problems(check(bought, row('2025-07-01', 'SPLT.MC', 'Sell', '31', '1', amount='31')))[0][1]
+    assert 'held=30.0' in problems(check(bought, row('2025-07-01', 'SPLT.MC', 'Sell', '31', '1', amount='31')))[0][1]
 
 
 def test_sales_wait_until_the_rows_of_their_ticker_are_right(check):
@@ -410,7 +413,7 @@ def test_marked_dividends(services, ana, check):
 
 def test_two_opposite_marks_of_a_dividend(check):
     plan = check(row(), marked(), marked(type_='Dividend in shares'))
-    assert problems(plan) == [(4, 'row 3 says the opposite of this dividend')]
+    assert problems(plan) == [(4, 'opposite_dividend row=3 sheet=None')]
 
 
 # --- Recorded with another type --------------------------------------------------
