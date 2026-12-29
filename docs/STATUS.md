@@ -39,4 +39,4 @@ What each change altered in the [diagrams](architecture/README.md):
 | 07 | Web app components | The turns that the changes of each customer take |
 | 08 | Containers, web app components | The choices about splits, among what is stored and what CustomerService does |
 | 09 | Web app components | The Copilot panel also asks to confirm an export |
-| 10 | Web app components | The texts of the client, in each language, and the API that sends reasons instead of sentences |
+| 10 | Containers, web app components | The texts of the client in each language, the language of each customer, the API that sends reasons instead of sentences, and the names in the files |
