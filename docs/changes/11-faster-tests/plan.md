@@ -3,7 +3,7 @@
 Implements the [intent](intent.md). There are three steps. Each one ends with `npm run check` passing and its times written
 here, and stops there for the owner to look at it and commit it.
 
-Status: agreed on 2026-12-29. The three steps are built and reviewed. The fixes of the [review](#review) wait for the owner to commit them, and a push has to say what the checks take on GitHub.
+Status: agreed on 2026-12-29. Everything is built and [reviewed](#review), and the goals are met, the one of GitHub in a single run so far.
 
 ## Before starting
 
@@ -162,9 +162,9 @@ Two problems appeared when everything ran together, both of this change, and bot
 |---|---|---|---|
 | `npm run check:quick` | 67 s | 19 s | 20 s or less |
 | `npm run check` | 124 s | 63 s | 65 s or less |
-| GitHub | 326 s | 308 s in its first run | 240 s or less |
+| GitHub | 326 s | 308 s in its first run, 230 s after the review, one run | 240 s or less |
 
-The goal on GitHub was missed: see the [review](#review). There, the backend and the client tests already used every processor:
+The first run on GitHub missed its goal: see the [review](#review). There, the backend and the client tests already used every processor:
 limited to four threads, the checks before the browser tests take 47 s instead of 49 s.
 
 The times are the median of three runs. The test code has 4 lines fewer than before the change.
@@ -175,7 +175,7 @@ Done on 2026-12-29 against `docs/REVIEW.md`, without anything Important.
 
 | Finding | What was done |
 |---|---|
-| The goal on GitHub is missed: 61 s and then 247 s for the browser tests, which were 254 s. The trials here left out the traces that GitHub recorded of every test. With four threads, the browser tests take 190 s before the change and 152 s after it with traces, and 108 s without them | GitHub runs them without traces, and repeats with traces only those that failed. By the same proportion, about 235 s in all. **To be measured with the next push** |
+| The goal on GitHub is missed: 61 s and then 247 s for the browser tests, which were 254 s. The trials here left out the traces that GitHub recorded of every test. With four threads, the browser tests take 190 s before the change and 152 s after it with traces, and 108 s without them | GitHub runs them without traces, and repeats with traces only those that failed. The next run took 55 s and then 175 s, 230 s in all |
 | `UI_PROCESSES` isn't in the spec | Added to its table of settings, with the owner's agreement. No rule changes |
 | The client tests take 61 s on GitHub instead of 28 s, with 2 processes | Nothing: with 3, the checks before the browser tests take the same, 41 s against 42 s, and the slow test of the client has less room |
 | `test_financials` waited once for two choices, so it could read the chart of the first one. Only from reading the code: it never failed, even with the browser 20 times slower | It waits for each one |
@@ -189,7 +189,7 @@ What stays open:
 
 - A test that fails now and then can pass when it is repeated. Its first failure leaves a screenshot, and its trace is of the
   second time.
-- GitHub's times vary: the browser tests took 254 to 290 s in the three runs before this change. One run settles little.
+- GitHub's times vary: the browser tests took 254 to 290 s in the three runs before this change. The 230 s are of one run, 10 s under the goal, so a slower one can miss it.
 
 ## What can go wrong
 
