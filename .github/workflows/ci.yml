@@ -45,6 +45,7 @@ jobs:
 
       - name: Run every check
         env:
+          UI_PROCESSES: 6
           # The runner's Google Chrome, instead of downloading Playwright's Chromium.
           PYTEST_ADDOPTS: --browser-channel=chrome --tracing=retain-on-failure --screenshot=only-on-failure
         run: npm run check

@@ -296,23 +296,17 @@ def test_the_value_is_visible_without_the_sidebar(sign_in):
 
 
 @pytest.mark.spec('VAL-04')
-@pytest.mark.parametrize(
-    'period, offset',
-    [
-        ('1M', pd.DateOffset(months=1)),
-        ('3M', pd.DateOffset(months=3)),
-        ('6M', pd.DateOffset(months=6)),
-        ('2Y', pd.DateOffset(years=2)),
-    ],
-)
-def test_periods_count_back_from_the_valuation_date(sign_in, period, offset):
+def test_periods_count_back_from_the_valuation_date(sign_in, subtests):
     app = sign_in('investor')
-    app.choose(period)
-    expect(app.side_metric(f'Gain ({period})')).to_be_visible()
     days = trading_days()
-    expected = days[days >= pd.Timestamp(AS_OF) - offset]
-    drawn = app.traces()['Value of your stocks']['x']
-    assert (day(drawn[0]), day(drawn[-1]), len(drawn)) == (expected[0].date(), AS_OF, len(expected))
+    for period, months in {'1M': 1, '3M': 3, '6M': 6, '2Y': 24}.items():
+        with subtests.test(period=period):
+            with app.redrawing():
+                app.choose(period)
+            expect(app.side_metric(f'Gain ({period})')).to_be_visible()
+            expected = days[days >= timestamp(AS_OF) - pd.DateOffset(months=months)]
+            drawn = app.traces()['Value of your stocks']['x']
+            assert (day(drawn[0]), day(drawn[-1]), len(drawn)) == (expected[0].date(), AS_OF, len(expected))
 
 
 @pytest.mark.spec('VAL-04')

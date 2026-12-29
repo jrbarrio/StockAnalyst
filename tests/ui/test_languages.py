@@ -58,39 +58,45 @@ def left_in_english(app, known=()):
     return [text for text in texts if ENGLISH.search(text) and not any(name in text for name in known)]
 
 
-PLACES = [
-    ('/', 'Valor'),
-    ('/', 'Operaciones'),
-    ('/', 'Dividendos'),
-    *(
-        ('/stock?symbol=ACME.MC', tab)
-        for tab in ('Gráfico', 'Técnico', 'Perfil', 'Cuentas', 'Dividendos', 'Analistas', 'Accionistas', 'Noticias')
-    ),
-    ('/alerts', None),
-    ('/profile', None),
-]
+TABS = {
+    '/': ['Valor', 'Operaciones', 'Dividendos'],
+    '/stock?symbol=ACME.MC': [
+        'Gráfico',
+        'Técnico',
+        'Perfil',
+        'Cuentas',
+        'Dividendos',
+        'Analistas',
+        'Accionistas',
+        'Noticias',
+    ],
+    '/alerts': [None],
+    '/profile': [None],
+}
 
 
 @pytest.mark.spec('LAN-01', 'LAN-06')
 @pytest.mark.parametrize('size', SIZES)
-@pytest.mark.parametrize('path, tab', PLACES, ids=[f'{path[1:6]}-{tab}' for path, tab in PLACES])
-def test_every_page_is_in_spanish_and_fits(in_spanish, path, tab, size):
+@pytest.mark.parametrize('path', TABS)
+def test_every_page_is_in_spanish_and_fits(in_spanish, subtests, path, size):
     app = in_spanish('investor', path)
     width, height = SIZES[size]
-    app.page.set_viewport_size({'width': width, 'height': height})
-    if tab:
-        app.open_tab(tab)
-        for section in app.panel.locator('summary').all():
-            section.click()
-        app.settle()
-    assert left_in_english(app, YAHOO) == []
-    assert app.page.evaluate(READ_CUT) == []
-    name = f'{path[1:6]}-{tab or ""}'.strip('-').lower()
-    name = unicodedata.normalize('NFD', name).encode('ascii', 'ignore').decode()
-    whole = app.main.evaluate('main => main.offsetTop + main.scrollHeight')
-    app.page.set_viewport_size({'width': width, 'height': max(height, whole)})
-    app.page.wait_for_timeout(400)  # charts redraw
-    app.page.screenshot(path=app.screenshots / f'es-{name}-{size}.png')
+    for tab in TABS[path]:
+        with subtests.test(tab=tab):
+            app.page.set_viewport_size({'width': width, 'height': height})
+            if tab:
+                app.open_tab(tab)
+                for section in app.panel.locator('summary').all():
+                    section.click()
+                app.settle()
+            assert left_in_english(app, YAHOO) == []
+            assert app.page.evaluate(READ_CUT) == []
+            name = f'{path[1:6]}-{tab or ""}'.strip('-').lower()
+            name = unicodedata.normalize('NFD', name).encode('ascii', 'ignore').decode()
+            whole = app.main.evaluate('main => main.offsetTop + main.scrollHeight')
+            app.page.set_viewport_size({'width': width, 'height': max(height, whole)})
+            app.let_charts_redraw()
+            app.page.screenshot(path=app.screenshots / f'es-{name}-{size}.png')
 
 
 @pytest.mark.spec('LAN-03', 'LAN-05')

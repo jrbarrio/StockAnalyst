@@ -148,27 +148,25 @@ def test_price_chart(acme):
 
 
 @pytest.mark.spec('TKD-04', 'TKD-05')
-@pytest.mark.parametrize(
-    'period, start, weekly',
-    [
-        ('1M', timestamp(TODAY) - pd.DateOffset(months=1), False),
-        ('YTD', pd.Timestamp(TODAY.year, 1, 1), False),
-        ('5Y', timestamp(TODAY) - pd.DateOffset(years=5), False),
-        ('10Y', timestamp(TODAY) - pd.DateOffset(years=10), True),
-        ('Max', pd.Timestamp(2000, 1, 1), True),
-    ],
-)
-def test_chart_periods(acme, period, start, weekly):
+def test_chart_periods(acme, subtests):
     app = acme('Chart')
-    app.choose(period)
-    app.page.wait_for_timeout(500)
-    drawn = dates(app.traces()['Price']['x'])
-    days = trading_days()
-    first = days[days >= pd.Timestamp(start)][0]
-    assert drawn[0] == ((first - pd.Timedelta(days=first.weekday())) if weekly else first).date()
-    if weekly:
-        assert {d.weekday() for d in drawn} == {0}
-        assert {(b - a).days for a, b in pairwise(drawn)} == {7}
+    today, days = timestamp(TODAY), trading_days()
+    for period, start, weekly in (
+        ('1M', today - pd.DateOffset(months=1), False),
+        ('YTD', pd.Timestamp(TODAY.year, 1, 1), False),
+        ('5Y', today - pd.DateOffset(years=5), False),
+        ('10Y', today - pd.DateOffset(years=10), True),
+        ('Max', pd.Timestamp(2000, 1, 1), True),
+    ):
+        with subtests.test(period=period):
+            with app.redrawing():
+                app.choose(period)
+            drawn = dates(app.traces()['Price']['x'])
+            first = days[days >= start][0]
+            assert drawn[0] == ((first - pd.Timedelta(days=first.weekday())) if weekly else first).date()
+            if weekly:
+                assert {d.weekday() for d in drawn} == {0}
+                assert {(b - a).days for a, b in pairwise(drawn)} == {7}
 
 
 @pytest.mark.spec('TKD-09', 'TKD-10')
@@ -199,40 +197,41 @@ def test_profile(acme):
     app.capture('ticker-profile')
 
 
-@pytest.mark.spec('TKD-11', 'TKD-12')
-@pytest.mark.parametrize(
-    'statement, lines',
-    [
-        ('Income statement', ['Total Revenue', 'Gross Profit', 'Operating Income', 'EBITDA', 'Net Income']),
-        (
-            'Balance sheet',
-            [
-                'Total Assets',
-                'Total Liabilities Net Minority Interest',
-                'Stockholders Equity',
-                'Total Debt',
-                'Cash And Cash Equivalents',
-            ],
-        ),
-        ('Cash flow', ['Operating Cash Flow', 'Capital Expenditure', 'Free Cash Flow', 'Cash Dividends Paid']),
+STATEMENTS = {
+    'Income statement': ['Total Revenue', 'Gross Profit', 'Operating Income', 'EBITDA', 'Net Income'],
+    'Balance sheet': [
+        'Total Assets',
+        'Total Liabilities Net Minority Interest',
+        'Stockholders Equity',
+        'Total Debt',
+        'Cash And Cash Equivalents',
     ],
-)
-def test_financials(acme, statement, lines):
-    app = acme('Financials')
-    app.choose(statement)
-    app.page.wait_for_timeout(500)
-    years = ['2022-12-31', '2023-12-31', '2024-12-31', '2025-12-31']
-    traces = app.traces()
-    assert list(traces) == lines
-    assert traces[lines[0]]['x'] == years  # oldest first
-    header, *rows = app.grid()
-    assert header[1:] == years[::-1]  # newest first
-    assert len(rows) == len(lines) + 1  # every line, not only those charted
-    app.capture(f'ticker-financials-{statement.split()[0].lower()}')
+    'Cash flow': ['Operating Cash Flow', 'Capital Expenditure', 'Free Cash Flow', 'Cash Dividends Paid'],
+}
 
-    app.choose('Quarterly')
-    app.page.wait_for_timeout(500)
-    assert app.grid()[0][1:] == ['2025-12-31', '2025-09-30', '2025-06-30', '2025-03-31']
+
+@pytest.mark.spec('TKD-11', 'TKD-12')
+def test_financials(acme, subtests):
+    app = acme('Financials')
+    years = ['2022-12-31', '2023-12-31', '2024-12-31', '2025-12-31']
+    quarters = ['2025-12-31', '2025-09-30', '2025-06-30', '2025-03-31']
+    for statement, lines in STATEMENTS.items():
+        with subtests.test(statement=statement):
+            if statement != 'Income statement':  # the one shown first
+                with app.redrawing():
+                    app.choose('Annual')
+                    app.choose(statement)
+            traces = app.traces()
+            assert list(traces) == lines
+            assert traces[lines[0]]['x'] == years  # oldest first
+            header, *rows = app.grid()
+            assert header[1:] == years[::-1]  # newest first
+            assert len(rows) == len(lines) + 1  # every line, not only those charted
+            app.capture(f'ticker-financials-{statement.split()[0].lower()}')
+
+            with app.redrawing():
+                app.choose('Quarterly')
+            assert app.grid()[0][1:] == quarters
 
 
 @pytest.mark.spec('TKD-14', 'TKD-15', 'TKD-16', 'FUT-09', 'FUT-10')
@@ -258,20 +257,21 @@ def test_dividends(acme):
 
 
 @pytest.mark.spec('TKD-13')
-@pytest.mark.parametrize('range_, years', [('1Y', None), ('2Y', None), ('5Y', 5), ('10Y', 10), ('20Y', 20)])
-def test_dividend_ranges(acme, range_, years):
+def test_dividend_ranges(acme, subtests):
     app = acme('Dividends')
-    app.choose(range_)
-    app.page.wait_for_timeout(500)
-    bars = app.chart()['traces'][0]
     payments = [*yearly(0.20, 60, years=21), *yearly(0.10, 240, years=21)]
-    if years is None:  # one bar per payment
-        since = (timestamp(TODAY) - pd.DateOffset(years=int(range_[0]))).date()
-        assert sorted(dates(bars['x'])) == sorted(d for d in payments if d > since)
-    else:
-        assert [int(x) for x in bars['x']] == list(range(TODAY.year - years + 1, TODAY.year + 1))
-        *full, current = bars['color']
-        assert len(set(full)) == 1 and current not in full  # the incomplete year is grey
+    for years in (1, 2, 5, 10, 20):
+        with subtests.test(years=years):
+            with app.redrawing():
+                app.choose(f'{years}Y')
+            bars = app.chart()['traces'][0]
+            if years < 5:  # one bar per payment
+                since = (timestamp(TODAY) - pd.DateOffset(years=years)).date()
+                assert sorted(dates(bars['x'])) == sorted(d for d in payments if d > since)
+            else:
+                assert [int(x) for x in bars['x']] == list(range(TODAY.year - years + 1, TODAY.year + 1))
+                *full, current = bars['color']
+                assert len(set(full)) == 1 and current not in full  # the incomplete year is grey
 
 
 @pytest.mark.spec('TKD-15', 'FUT-11')
@@ -403,7 +403,7 @@ def test_technical_chart(acme):
         expect(app.metric(metric)).to_be_visible()
     app.capture('ticker-technical')
 
-    app.choose('10Y')
-    app.page.wait_for_timeout(500)
+    with app.redrawing():
+        app.choose('10Y')
     drawn = dates(app.traces()['Close']['x'])
     assert (drawn[-1] - drawn[-2]).days in (1, 3)  # always daily

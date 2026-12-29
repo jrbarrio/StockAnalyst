@@ -3,7 +3,7 @@
 Implements the [intent](intent.md). There are three steps. Each one ends with `npm run check` passing and its times written
 here, and stops there for the owner to look at it and commit it.
 
-Status: agreed on 2026-12-29. Nothing is built yet: step 1 starts when the owner says so.
+Status: agreed on 2026-12-29. The three steps are built, and wait for the owner to look at them and commit them. The review and `docs/IMPROVE.md` are left.
 
 ## Before starting
 
@@ -43,6 +43,27 @@ Tried on 2026-12-29 in a copy outside the project, with steps 1 and 2 done rough
    dividend, a sale, or a split that leaves a fraction. The ones kept have to reach all that the present ones do. If 10
    can't, there are more. The list of cases goes in this plan.
 
+### Result of step 1
+
+Built on 2026-12-29. `npm run check:quick` takes 17 s instead of 67 s, the median of three runs, and the backend tests on their
+own 10.5 s instead of 61 s. There are 1,254 cases instead of 1,275: 40 random ones fewer in the import and the splits, 18 more
+because each scrip portfolio is now a case of its own, and one new test. The coverage of each file is the same.
+
+| Random portfolios | Kept | What they have to reach, and do |
+|---|---|---|
+| Scrip dividends | 10 for each spacing, instead of 30 | A purchase recognized for another dividend, before or after it; a dividend marked as cash or not; choices of cash and of shares; no dividend collected in cash |
+| Import | 10 in each format, instead of 20 | Purchases, sales, company equity and scrip dividends in three currencies; both choices in each; prices of 0 and over 100,000; shares below a millionth, over 1,000, whole and with 8 decimals |
+| Splits | 10, instead of 30 | One split and several, with a reverse one or without; fractions of a share; purchases before and after the split |
+
+They also reach every line and branch of `domain/` and `application/` that the previous ones did. The scrip portfolios came one
+after another from a single seed, so they were built again with one seed each. The first 40 seeds never gave a portfolio that
+collects nothing in cash, which the previous ones had once: seed 50 was looked for because of it.
+
+- The kept tables tell 10 from 10.0, as each gives columns of another type.
+- The number of processes is `-n logical --maxprocesses 8`. With `auto`, xdist can count only the physical processors, which
+  could be 2 on GitHub.
+- The suite also passes in 2, 3 and 4 processes, file by file, with `TZ=Asia/Tokyo` and in a fresh clone.
+
 ## Step 2: the browser tests
 
 1. `sign_in` asks for `/login` and then opens the page of the test directly, instead of opening the first page, pressing the
@@ -64,6 +85,23 @@ Tried on 2026-12-29 in a copy outside the project, with steps 1 and 2 done rough
    stays only if the page has a chart or a map. Those of the double clicks and of "nothing was sent" stay, as there is nothing
    to wait for.
 4. `make test-ui` runs in 8 processes here. On GitHub it keeps 6 unless a run there shows that another number is quicker.
+
+### Result of step 2
+
+Built on 2026-12-29. The browser tests take 38 s instead of 57 s, and `npm run check` 55 s instead of 124 s, the median of three
+runs. Limited to four processor threads, as many as GitHub gives, they take 90 s instead of 116 s, measured at the same time.
+What to expect on GitHub is [below](#after-the-three-steps).
+
+There are 224 tests that pass instead of 260, and the 36 fewer are those joined in the table above, whose cases are now 53
+subtests. They check the same 223 rules.
+
+- The cases joined use the subtests that pytest already has. With two cases broken on purpose, each one was named, the rest
+  still ran, and the rules were in the list of those that fail.
+- A chart is drawn just after the page says that it has nothing left to load, so the tests wait until its data are others
+  (`AppPage.redrawing`).
+- With four processor threads, 4, 6 and 8 processes take about the same, 101 to 106 s with the three at once. GitHub keeps 6,
+  with `UI_PROCESSES`.
+- They pass also with `TZ=Asia/Tokyo`, and were run nine times without a failure.
 
 ## Step 3: repeated tests
 
@@ -87,6 +125,49 @@ Looked at and kept, although they look repeated:
   files, but only the second limits the memory.
 - The PDF of 5,000 transactions, at 4 s. It is the only one that shows how the time grows (AGENTS.md).
 - The client's tests. They take 12 s next to the other checks, less than the backend ones, so the check wouldn't end sooner.
+
+### Result of step 3
+
+Built on 2026-12-29. The table was done as written: 1,252 backend cases, two fewer than after step 2. The six tests are now
+`test_customers.py::test_shares_that_are_gone_meanwhile_cannot_be_sold`, and `meanwhile` is in `tests/conftest.py`, where it
+makes the other change after the last thing that is read. The fixture `ana`, the same in four files, is there too: it wasn't in
+the table, but without it the test code would have grown.
+
+Broken on purpose, in copies, with the old tests and with the ones that remain:
+
+| What was broken | Old | Remaining |
+|---|---|---|
+| Excel: prices with fewer decimals, types lost, or a choice left out | Fails | Fails |
+| Excel: shares rounded | **Passes** | **Passes**, and fails since the correction below |
+| CSV: the order, the mark at its start or the amounts; the mockup out of date | Fails | Fails |
+| A change isn't prepared again when something else has changed | The 6 fail | The 6 fail |
+| A sale, a deletion or a change of type ignores the choices about splits | 1 fails for each | 1 fails for each |
+| A sale, a deletion or a change of type isn't checked | 2 fail for each | 2 fail for each |
+
+**A test that didn't check what it said.** `test_nothing_is_lost_in_any_portfolio` ran for CSV and for Excel, but exported a CSV
+in both, since before this change. Now it exports the format that it names. The app was right: the Excel cases pass, and they
+fail if the shares are rounded. No other test has a parameter that it doesn't use.
+
+### After the three steps
+
+Two problems appeared when everything ran together, both of this change, and both are corrected:
+
+- `tests/conftest.py` imported the whole app, which pytest does once more before it starts its processes: 1 s. The import is now
+  inside the fixture.
+- `schema.test.ts` of the client ran out of its 5 s once. Vitest starts about 15 processes, and next to the 8 of the backend they
+  didn't fit. `scripts/check.js` gives Vitest 4, or half of the processors if they are fewer, and that test takes 0.5 to 0.7 s
+  instead of 1.3 to 4.7. No limit was raised.
+
+| | Before | Now | Goal |
+|---|---|---|---|
+| `npm run check:quick` | 67 s | 19 s | 20 s or less |
+| `npm run check` | 124 s | 63 s | 65 s or less |
+| GitHub | 326 s | Not measured: about 265 s expected | 240 s or less |
+
+**The goal on GitHub will probably be missed.** Limited to four processor threads, the browser tests take 90 s instead of 116 s,
+but the checks before them 47 s instead of 49 s: there, the backend and the client tests already used every processor.
+
+The times are the median of three runs. The test code has 4 lines fewer than before the change.
 
 ## What can go wrong
 

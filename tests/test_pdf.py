@@ -11,7 +11,7 @@ from pypdf import PdfReader
 from stockanalyst.adapters.files.names import NAMES
 from stockanalyst.adapters.files.pdf_writer import axis_ticks, day_labels, map_color, price, shares, short
 from stockanalyst.domain.portfolio import BUY, CASH, SELL, Transaction
-from tests.portfolios import ANA, TRANSACTIONS, in_memory_services, record_sample_portfolio, stock, store_sample_stocks
+from tests.portfolios import TRANSACTIONS, in_memory_services, record_sample_portfolio, stock, store_sample_stocks
 
 DAY = date(2025, 3, 3)
 
@@ -22,11 +22,6 @@ def services():
     store_sample_stocks(services)
     services.tickers.repository.save(stock('TEF.MC'))
     return services
-
-
-@pytest.fixture
-def ana(services):
-    return services.customers.sign_in(ANA)
 
 
 @pytest.fixture

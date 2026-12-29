@@ -15,7 +15,7 @@ from stockanalyst.adapters.files.reader import FileReader
 from stockanalyst.domain.errors import ExchangeRateNotLoaded, FileRejected, WithReason
 from stockanalyst.domain.file_reading import Place
 from stockanalyst.domain.portfolio import BUY, SELL
-from tests.portfolios import ANA, LUIS, in_memory_services, record_sample_portfolio, stock, store_sample_stocks
+from tests.portfolios import in_memory_services, record_sample_portfolio, stock, store_sample_stocks
 
 DAY = date(2025, 3, 3)
 TRANSACTION_TITLES = ['Date', 'Ticker', 'Name', 'Type', 'Shares', 'Price', 'Currency', 'Amount']
@@ -29,11 +29,6 @@ def services():
     store_sample_stocks(services)
     services.tickers.repository.save(stock('TEF.MC'))
     return services
-
-
-@pytest.fixture
-def ana(services):
-    return services.customers.sign_in(ANA)
 
 
 @pytest.fixture
@@ -383,13 +378,3 @@ def test_harmful_files_take_little_time_and_memory(tmp_path):
 def test_a_file_at_the_limit_is_read(check):
     rows = [[DAY, 'TEF.MC', '', 'Buy', number + 1, 2, 'EUR'] for number in range(5000)]
     assert len(FileReader().read(workbook(rows)).rows) == 5000
-
-
-def test_an_imported_file_has_the_same_figures(services, ana):
-    record_sample_portfolio(services, ana)
-    luis = services.customers.sign_in(LUIS)
-    content = services.exporting.export(ana, 'xlsx').content
-    services.importing.record(luis, content, services.importing.check(luis, content).plan.fingerprint)
-    assert exported(services, luis) == exported(services, ana)
-    assert not services.importing.check(luis, content).plan.ready
-    assert not services.importing.check(ana, services.exporting.export(luis, 'csv').content).plan.ready

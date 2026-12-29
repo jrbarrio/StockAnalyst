@@ -7,7 +7,7 @@
     "check:quick": "node scripts/check.js --quick",
     "format": "npm --prefix frontend run format && uv run ruff format .",
     "test": "npm run test:backend && npm run test:frontend",
-    "test:backend": "uv run pytest --cov",
+    "test:backend": "uv run pytest --cov -n logical --maxprocesses 8",
     "test:frontend": "npm --prefix frontend test"
   }
 }

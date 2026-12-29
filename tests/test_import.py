@@ -31,11 +31,6 @@ def services():
 
 
 @pytest.fixture
-def ana(services):
-    return services.customers.sign_in(ANA)
-
-
-@pytest.fixture
 def check(services, ana):
     """What importing these rows would do for Ana."""
 
@@ -93,7 +88,7 @@ def test_what_the_customer_exported_is_already_recorded(services, ana):
 
 
 @pytest.mark.parametrize('extension', ['csv', 'xlsx'])
-@pytest.mark.parametrize('seed', range(20))
+@pytest.mark.parametrize('seed', range(10))
 def test_nothing_is_lost_in_any_portfolio(services, ana, seed, extension):
     chance = random.Random(seed)
     repository, held = services.customers.repository, {}
@@ -116,7 +111,7 @@ def test_nothing_is_lost_in_any_portfolio(services, ana, seed, extension):
     traded = {t.symbol for t in repository.transactions(ana.id)}
     expected = {key: kind for key, kind in repository.dividend_kinds(ana.id).items() if key[0] in traded}
     plan = services.importing.check(
-        services.customers.sign_in(LUIS), services.exporting.export(ana, 'csv').content
+        services.customers.sign_in(LUIS), services.exporting.export(ana, extension).content
     ).plan
     assert plan.problems == []
     assert sorted(without_ids(n.transaction for n in plan.added)) == sorted(

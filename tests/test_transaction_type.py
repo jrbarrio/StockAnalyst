@@ -205,50 +205,12 @@ def test_no_exchange_rate_is_needed(services, ana):
 
 
 @pytest.fixture
-def meanwhile(services, monkeypatch):
-    """Makes another change just after what is recorded is read, as another tab can."""
-    repository = services.customers.repository
-    read = repository.dividend_kinds
-
-    def arrange(change):
-        def read_once(customer_id):
-            kinds = read(customer_id)
-            monkeypatch.setattr(repository, 'dividend_kinds', read)
-            change()
-            return kinds
-
-        monkeypatch.setattr(repository, 'dividend_kinds', read_once)
-
-    return arrange
-
-
-@pytest.fixture
 def become_a_sale(services, ana, meanwhile):
     """A purchase of 50 shares that becomes a sale during the next change, so 50 are left."""
     bought = record(services, ana, TransactionType.BUY, shares=50)
-    return lambda: meanwhile(lambda: services.customers.change_type(ana, bought.id, TransactionType.SELL))
-
-
-def test_a_sale_is_checked_with_the_new_type(services, ana, become_a_sale):
-    become_a_sale()
-    with pytest.raises(OversoldError):
-        record(services, ana, TransactionType.SELL, shares=60, day=date(2025, 8, 1))
-
-
-def test_a_deletion_is_checked_with_the_new_type(services, ana, become_a_sale):
-    other = record(services, ana, TransactionType.BUY, shares=10, day=date(2025, 7, 1))
-    services.customers.record(ana, 'TEF.MC', SELL, 60, date(2025, 8, 1), 12)
-    become_a_sale()
-    with pytest.raises(OversoldError):
-        services.customers.delete_transaction(ana, other.id)
-    assert len(services.customers.transactions(ana)) == 4
-
-
-def test_another_change_of_type_is_checked_with_the_new_type(services, ana, become_a_sale):
-    other = record(services, ana, TransactionType.BUY, shares=60, day=date(2025, 7, 1))
-    become_a_sale()
-    with pytest.raises(OversoldError):
-        services.customers.change_type(ana, other.id, TransactionType.SELL)
+    return lambda: meanwhile(
+        services.customers, lambda: services.customers.change_type(ana, bought.id, TransactionType.SELL)
+    )
 
 
 def test_removing_a_ticker_is_checked_again(services, ana, become_a_sale, monkeypatch):
@@ -277,7 +239,7 @@ def test_an_import_is_refused_if_a_type_has_changed(services, ana, become_a_sale
 
 def test_the_dividend_is_decided_with_the_choices_there_are(services, ana, meanwhile):
     recorded = record(services, ana, TransactionType.SCRIP, shares=1)  # too few to be recognized without a choice
-    meanwhile(lambda: services.customers.set_dividend_kind(ana, 'TEF.MC', EX_DATE, SCRIP))
+    meanwhile(services.customers, lambda: services.customers.set_dividend_kind(ana, 'TEF.MC', EX_DATE, SCRIP))
     change = services.customers.change_type(ana, recorded.id, TransactionType.BUY)
     assert change.marked_as_cash == EX_DATE
     assert services.customers.dividend_kinds(ana) == {('TEF.MC', EX_DATE): CASH}
@@ -339,40 +301,41 @@ def next_weekday(day):
     return day + timedelta(days=7 - day.weekday() if day.weekday() > 4 else 0)
 
 
+# 25, 28, 37 and 50 reach every case, such as a purchase recognized for another dividend or none collected in cash.
+@pytest.mark.parametrize('seed', [1, 2, 3, 4, 5, 6, 25, 28, 37, 50])
 @pytest.mark.parametrize('days_between_dividends', [182, 30])
-def test_any_scrip_dividend_can_become_a_purchase_and_go_back(days_between_dividends):
-    chance = random.Random(7)
-    for _ in range(30):
-        services = in_memory_services()
-        ex_dates = [
-            next_weekday(date(2024, 1, 2) + timedelta(days=days_between_dividends * n + chance.randint(1, 10)))
-            for n in range(1, 5)
-        ]
-        dividends = {str(day): chance.choice([0.1, 0.2, 0.5]) for day in ex_dates}
-        services.tickers.repository.save(stock('TEF.MC', dividends=dividends))
-        ana = services.customers.sign_in(ANA)
-        services.customers.record(ana, 'TEF.MC', BUY, 100, date(2024, 1, 2), 10)
-        for _ in range(chance.randint(1, 5)):
-            day = chance.choice(ex_dates) + timedelta(days=chance.randint(-15, 60))
-            worth = 100 * chance.choice([0.1, 0.2, 0.5]) * chance.uniform(0.4, 1.6)
-            record(services, ana, chance.choice([TransactionType.SCRIP, TransactionType.BUY]), worth / 10, day)
-        for day in ex_dates:
-            if chance.random() < 0.25:
-                services.customers.set_dividend_kind(ana, 'TEF.MC', day, chance.choice([CASH, SCRIP]))
+def test_any_scrip_dividend_can_become_a_purchase_and_go_back(days_between_dividends, seed):
+    chance = random.Random(seed)
+    services = in_memory_services()
+    ex_dates = [
+        next_weekday(date(2024, 1, 2) + timedelta(days=days_between_dividends * n + chance.randint(1, 10)))
+        for n in range(1, 5)
+    ]
+    dividends = {str(day): chance.choice([0.1, 0.2, 0.5]) for day in ex_dates}
+    services.tickers.repository.save(stock('TEF.MC', dividends=dividends))
+    ana = services.customers.sign_in(ANA)
+    services.customers.record(ana, 'TEF.MC', BUY, 100, date(2024, 1, 2), 10)
+    for _ in range(chance.randint(1, 5)):
+        day = chance.choice(ex_dates) + timedelta(days=chance.randint(-15, 60))
+        worth = 100 * chance.choice([0.1, 0.2, 0.5]) * chance.uniform(0.4, 1.6)
+        record(services, ana, chance.choice([TransactionType.SCRIP, TransactionType.BUY]), worth / 10, day)
+    for day in ex_dates:
+        if chance.random() < 0.25:
+            services.customers.set_dividend_kind(ana, 'TEF.MC', day, chance.choice([CASH, SCRIP]))
 
+    before = figures(services, ana)
+    for scrip in [t for t in services.customers.transactions(ana) if t.scrip_dividend]:
+        change = services.customers.change_type(ana, scrip.id, TransactionType.BUY)
+        own = min(ex_dates, key=lambda day: (abs((scrip.trade_date - day).days), day))
+        assert change.recognized_for != own
+        assert (scrip.id in services.portfolio.scrip_purchase_ids(ana)) == (change.recognized_for is not None)
+        services.customers.change_type(ana, scrip.id, TransactionType.SCRIP)
+        assert figures(services, ana) == before
+    for bought in [t for t in services.customers.transactions(ana) if t.type is TransactionType.BUY]:
         before = figures(services, ana)
-        for scrip in [t for t in services.customers.transactions(ana) if t.scrip_dividend]:
-            change = services.customers.change_type(ana, scrip.id, TransactionType.BUY)
-            own = min(ex_dates, key=lambda day: (abs((scrip.trade_date - day).days), day))
-            assert change.recognized_for != own
-            assert (scrip.id in services.portfolio.scrip_purchase_ids(ana)) == (change.recognized_for is not None)
-            services.customers.change_type(ana, scrip.id, TransactionType.SCRIP)
+        services.customers.change_type(ana, bought.id, TransactionType.SCRIP)
+        change = services.customers.change_type(ana, bought.id, TransactionType.BUY)
+        if change.marked_as_cash:
+            assert bought.id in before['scrip']  # the customer has said that it isn't
+        else:
             assert figures(services, ana) == before
-        for bought in [t for t in services.customers.transactions(ana) if t.type is TransactionType.BUY]:
-            before = figures(services, ana)
-            services.customers.change_type(ana, bought.id, TransactionType.SCRIP)
-            change = services.customers.change_type(ana, bought.id, TransactionType.BUY)
-            if change.marked_as_cash:
-                assert bought.id in before['scrip']  # the customer has said that it isn't
-            else:
-                assert figures(services, ana) == before

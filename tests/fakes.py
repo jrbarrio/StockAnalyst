@@ -3,6 +3,7 @@
 from copy import deepcopy
 from dataclasses import replace
 from datetime import UTC, datetime
+from functools import lru_cache
 from itertools import count
 
 import pandas as pd
@@ -15,6 +16,11 @@ from stockanalyst.domain.portfolio import CASH, Recorded
 
 
 def daily_prices(start='2024-01-01', end='2026-09-25', close=10.0):
+    return _built_prices(start, end, close).copy()
+
+
+@lru_cache(maxsize=None, typed=True)  # building them took most of the time of the tests; 10 and 10.0 give other columns
+def _built_prices(start, end, close):
     index = pd.bdate_range(start, end, name='date')
     data = pd.DataFrame(0.0, index=index, columns=PRICE_COLUMNS)
     data[['open', 'high', 'low', 'close', 'adj_close']] = close

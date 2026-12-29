@@ -10,14 +10,29 @@ from tests.ui.market import TODAY
 PATHS = ['/', '/stock', '/alerts', '/profile']
 
 
-@pytest.mark.spec('ACC-01', 'ACC-02')
-@pytest.mark.parametrize('path', PATHS)
-def test_every_page_asks_visitors_to_sign_in(visit, in_memory_app, path):
-    app = visit(in_memory_app)
-    app.open(path)
+@pytest.fixture
+def sign_in(visit, in_memory_app, new_customer):
+    """As a customer does, with the button."""
 
-    expect(app.main.get_by_role('button')).to_have_text(['Sign in with Google'])
-    expect(app.page.get_by_role('link', name='My portfolio')).to_have_count(0)
+    def signed_in(scenario, **claims):
+        new_customer(scenario, **claims)
+        app = visit(in_memory_app)
+        app.page.get_by_role('button', name='Sign in with Google').click()
+        expect(app.sidebar.get_by_role('button', name='Log out')).to_be_visible(timeout=20_000)
+        app.settle()
+        return app
+
+    return signed_in
+
+
+@pytest.mark.spec('ACC-01', 'ACC-02')
+def test_every_page_asks_visitors_to_sign_in(visit, in_memory_app, subtests):
+    app = visit(in_memory_app)
+    for path in PATHS:
+        with subtests.test(path=path):
+            app.open(path)
+            expect(app.main.get_by_role('button')).to_have_text(['Sign in with Google'])
+            expect(app.page.get_by_role('link', name='My portfolio')).to_have_count(0)
     app.capture('sign-in')
 
 

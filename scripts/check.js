@@ -1,7 +1,10 @@
 // Runs every check, even after one fails, and fails if any does. With --quick, without the end-to-end tests.
 import {spawn, spawnSync} from 'node:child_process';
+import {availableParallelism} from 'node:os';
 
 const SECRETS = 'gitleaks --no-banner --redact --verbose';
+// Vitest would use every processor, and with those of the other checks some tests would run out of time.
+const CLIENT_WORKERS = Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2)));
 const CHECKS = {
   Prettier: 'npm --prefix frontend run format:check',
   ESLint: 'npm --prefix frontend run lint',
@@ -12,7 +15,7 @@ const CHECKS = {
   'gitleaks, history': `${SECRETS} git .`,
   'gitleaks, folder': `${SECRETS} dir . --config ops/gitleaks-folder.toml`,
   'Backend tests': 'npm run test:backend',
-  'Frontend tests': 'npm run test:frontend',
+  'Frontend tests': `npm run test:frontend -- -- --maxWorkers=${CLIENT_WORKERS}`,
 };
 const END_TO_END = {'End-to-end tests': 'make test-ui'};
 

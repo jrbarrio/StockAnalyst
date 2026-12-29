@@ -6,12 +6,10 @@ from datetime import date
 
 import pytest
 
-from stockanalyst.adapters.api.settings import PROJECT
 from stockanalyst.domain.errors import InvalidInput
 from stockanalyst.domain.portfolio import BUY, SCRIP, SELL
-from tests.portfolios import ANA, LUIS, in_memory_services, record_sample_portfolio, stock, store_sample_stocks
+from tests.portfolios import LUIS, in_memory_services, stock
 
-MOCKUP = PROJECT / 'docs' / 'file-mockups' / 'csv' / 'c-spreadsheet.csv'
 DAY = date(2025, 3, 3)
 
 
@@ -20,22 +18,9 @@ def services():
     return in_memory_services()
 
 
-@pytest.fixture
-def ana(services):
-    return services.customers.sign_in(ANA)
-
-
 def csv_rows(services, customer):
     content = services.exporting.export(customer, 'csv').content.decode('utf-8-sig')
     return list(csv.reader(io.StringIO(content), delimiter=';'))[1:]
-
-
-def test_the_sample_portfolio_gives_the_file_of_the_mockup(services, ana):
-    store_sample_stocks(services)
-    record_sample_portfolio(services, ana)
-    file = services.exporting.export(ana, 'csv')
-    assert file.name == 'stockanalyst-2026-12-25.csv'
-    assert file.content.splitlines() == MOCKUP.read_bytes().replace(b'1727,325;', b'1727,3250;').splitlines()
 
 
 def test_what_is_recorded_is_exported_and_not_what_is_derived_from_it(services, ana):
