@@ -220,6 +220,7 @@ def test_financials(acme, subtests):
             if statement != 'Income statement':  # the one shown first
                 with app.redrawing():
                     app.choose('Annual')
+                with app.redrawing():
                     app.choose(statement)
             traces = app.traces()
             assert list(traces) == lines

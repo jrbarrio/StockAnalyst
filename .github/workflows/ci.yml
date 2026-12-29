@@ -47,8 +47,16 @@ jobs:
         env:
           UI_PROCESSES: 6
           # The runner's Google Chrome, instead of downloading Playwright's Chromium.
-          PYTEST_ADDOPTS: --browser-channel=chrome --tracing=retain-on-failure --screenshot=only-on-failure
+          PYTEST_ADDOPTS: --browser-channel=chrome --screenshot=only-on-failure
         run: npm run check
+
+      # Recording the traces of every test made them take 40% longer.
+      - name: Repeat the browser tests that failed, with traces
+        if: failure()
+        continue-on-error: true # also when none of them had failed
+        run: >-
+          uv run pytest tests/ui --last-failed --last-failed-no-failures none -o cache_dir=.pytest_cache/ui
+          --browser-channel=chrome --tracing=on --screenshot=on --output=test-results/repeated
 
       - name: Upload the Playwright report
         if: failure()

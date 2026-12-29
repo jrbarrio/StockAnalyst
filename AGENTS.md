@@ -60,4 +60,8 @@ its language or what it keeps in the home folder. The time zone and git's line e
 what its result depends on, with several values if the app has to work with all of them. After adding a file that is
 compared byte by byte, or a test of dates, run the tests also in a fresh clone or in another time zone (`TZ=Asia/Tokyo`).
 
+Times differ too. Before saying what something will take on GitHub, run the command of `ci.yml` with all its options and
+variables, limited to two cores of two threads (`taskset -c 0,1,8,9` on the owner's computer), next to the code of before in the same
+conditions. Its own runs vary by tens of seconds: compare several. A step that runs only when something fails is tried in a copy with each kind of failure.
+
 At Deploy, after the review fixes and before the merge, follow `docs/IMPROVE.md`.

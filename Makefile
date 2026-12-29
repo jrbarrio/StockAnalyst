@@ -55,8 +55,9 @@ test: frontend/node_modules/.package-lock.json
 	cd frontend && npm run typecheck
 	npm test
 
+# With a list of failures of its own, which GitHub repeats (ci.yml).
 test-ui: frontend/dist/index.html
-	uv run pytest tests/ui -n $(UI_PROCESSES)
+	uv run pytest tests/ui -n $(UI_PROCESSES) -o cache_dir=.pytest_cache/ui
 
 db-up:
 	docker compose up -d db

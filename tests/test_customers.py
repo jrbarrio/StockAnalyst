@@ -1,5 +1,4 @@
 from datetime import date
-from functools import partial
 
 import pytest
 
@@ -224,39 +223,36 @@ def test_a_transaction_recorded_meanwhile_is_not_deleted_with_its_ticker(setup, 
 
 
 SPLIT = date(2025, 6, 2)
-# Each one leaves 150 of 250 shares.
+# Each one takes away 100 shares.
 MEANWHILE = {
     'a purchase becomes a sale': lambda customers, ana, bought: customers.change_type(
         ana, bought.id, TransactionType.SELL
     ),
     'a split stops counting': lambda customers, ana, bought: customers.count_split(ana, 'TEF.MC', SPLIT, False),
 }
+# Each one needs some of those 100, given another purchase of 80 shares.
+OPERATIONS = {
+    'sale': lambda customers, ana, other: customers.record(ana, 'TEF.MC', SELL, 80, date(2025, 8, 1), 12),
+    'deletion': lambda customers, ana, other: customers.delete_transaction(ana, other.id),
+    'change of type': lambda customers, ana, other: customers.change_type(ana, other.id, TransactionType.SELL),
+}
 
 
 @pytest.mark.parametrize('change', MEANWHILE.values(), ids=MEANWHILE)
-@pytest.mark.parametrize('operation', ['sale', 'deletion', 'change of type'])
+@pytest.mark.parametrize('operation', OPERATIONS.values(), ids=OPERATIONS)
 def test_shares_that_are_gone_meanwhile_cannot_be_sold(meanwhile, operation, change):
     services = in_memory_services()
     services.tickers.repository.save(stock('TEF.MC', splits={str(SPLIT): 2.0}))
     customers = services.customers
     ana = customers.sign_in(ANA)
-    buy(customers, ana, 'TEF.MC', 100, day=date(2025, 1, 7))
+    buy(customers, ana, 'TEF.MC', 100, day=date(2025, 1, 7))  # 200 after the split
     bought = buy(customers, ana, 'TEF.MC', 50, day=date(2025, 7, 1))
-    sale = ana, 'TEF.MC', SELL, 160, date(2025, 8, 1), 12
-    if operation == 'sale':
-        act = partial(customers.record, *sale)
-    elif operation == 'deletion':
-        other = buy(customers, ana, 'TEF.MC', 10, day=date(2025, 7, 2))
-        customers.record(*sale)
-        act = partial(customers.delete_transaction, ana, other.id)
-    else:
-        other = buy(customers, ana, 'TEF.MC', 160, day=date(2025, 7, 2))
-        act = partial(customers.change_type, ana, other.id, TransactionType.SELL)
-    recorded = len(customers.repository.transactions(ana.id))
+    other = buy(customers, ana, 'TEF.MC', 80, day=date(2025, 7, 2))
+    customers.record(ana, 'TEF.MC', SELL, 160, date(2025, 8, 1), 12)
     meanwhile(customers, lambda: change(customers, ana, bought))
     with pytest.raises(OversoldError):
-        act()
-    assert len(customers.repository.transactions(ana.id)) == recorded
+        operation(customers, ana, other)
+    assert len(customers.repository.transactions(ana.id)) == 4
 
 
 def test_unwatch_deletes_the_tickers_transactions(setup):
