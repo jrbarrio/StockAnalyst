@@ -1,0 +1,98 @@
+.page-bar {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem 2rem 0;
+  border-bottom: 1px solid var(--border);
+  background: #282b43;
+  container-type: inline-size;
+}
+.page-bar:not(:has(.tabs)) {
+  padding-bottom: 1rem;
+}
+.first-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.first-line h1 {
+  flex: 1;
+  min-width: 11rem;
+  font-size: 1.5rem;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.second-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 2rem;
+}
+.page-bar .tabs {
+  margin: 0;
+  border: 0;
+}
+.joined {
+  display: flex;
+  align-items: center;
+}
+.joined .caption {
+  margin-right: 0.6rem;
+}
+.joined .button {
+  border-radius: 0;
+}
+.joined .button + .button {
+  margin-left: -1px;
+}
+.joined .button:hover {
+  position: relative;
+}
+.joined .caption + .button {
+  border-radius: 8px 0 0 8px;
+}
+.joined .button:last-child {
+  border-radius: 0 8px 8px 0;
+}
+.page-bar .choice,
+.top-bar .choice {
+  flex-wrap: nowrap;
+}
+.page-bar .choice span {
+  padding-block: 0.5rem;
+}
+.content main {
+  padding-top: 1.5rem;
+}
+.content:has(.export-result) .export-result {
+  padding-top: 0.75rem;
+}
+/* With the Copilot open, or on a phone, the controls take a line of their own. */
+@container (max-width: 700px) {
+  .controls:has(.joined) {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
+}
+@media (max-width: 768px) {
+  .page-bar {
+    padding: 0.5rem 12px 0;
+  }
+  .first-line {
+    gap: 0.5rem;
+  }
+  .first-line h1 {
+    min-width: 0;
+    font-size: 1.25rem;
+  }
+  .copilot-button .label {
+    display: none;
+  }
+  .content main {
+    padding-top: 1rem;
+  }
+}

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C: page bar – StockAnalyst mockup</title>
+<link rel="stylesheet" href="../shared/app.css">
+<link rel="stylesheet" href="../shared/mockup.css">
+<link rel="stylesheet" href="style.css">
+<script src="../../../mockups/shared/data.js"></script>
+<script src="../shared/mockup.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const DESIGN = 'c';
+/** The bar is the head of the page: its title, its tabs and what can be done with it, always in view and without menus. */
+function frame() {
+  if (state.page === 'sign-in') return signInPage(languageSwitch());
+  const isPortfolio = state.page === 'portfolio';
+  const canExport = isPortfolio && !state.empty;
+  return `<div class="${appClasses()}">${sidebarOfToday()}
+    <div class="content">
+      <header class="page-bar">
+        <div class="first-line">${menuButton()}<h1>${pageTitle()}</h1><div class="controls">${canExport ? exportButtons() : ''}${languageSwitch()}</div>${copilotButton()}</div>
+        ${canExport ? `<div class="second-line">${valueLine()}<p class="caption" role="status">${state.exporting ? preparing() : unprotected()}</p></div>` : ''}
+        ${isPortfolio ? portfolioTabs() : ''}
+      </header>
+      ${exportResult()}
+      <main><div class="stack">${pageContent()}</div></main>
+    </div>${copilotPanel()}</div>`;
+}
+
+function exportButtons() {
+  const buttons = Object.entries(FORMATS).map(
+    ([format, name]) => `<button type="button" class="button" data-export="${format}" ${state.exporting ? 'disabled' : ''}>${name}</button>`,
+  );
+  return `<div class="joined" role="group" aria-label="${exportTitle()}"><span class="caption">${exportTitle()}</span>${buttons.join('')}</div>`;
+}
+
+function languageSwitch() {
+  const options = Object.entries(LANGUAGES).map(
+    ([code, name]) => `<label title="${name}"><input type="radio" name="language" data-language="${code}" aria-label="${name}" ${code === state.language ? 'checked' : ''}><span>${code.toUpperCase()}</span></label>`,
+  );
+  return `<div class="choice" role="radiogroup" aria-label="${languageTitle()}">${options.join('')}</div>`;
+}
+</script>
+</body>
+</html>
