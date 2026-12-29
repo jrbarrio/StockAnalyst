@@ -17,6 +17,7 @@ FORMATS = {
     'signedPercent': lambda v: f'{v:+.2%}',
     'general': lambda v: f'{v:,.8g}',
 }
+MARKS = str.maketrans(',.', '.,')
 AWKWARD = [
     0.0,
     -0.0,
@@ -51,12 +52,21 @@ AWKWARD = [
 ]
 
 
+def in_spanish(name, value):
+    """Rounded in the same way, with the other marks. A percentage has its thousands separated, and a space that doesn't
+    break a line."""
+    if name.lower().endswith('percent'):
+        sign = '+' if name.startswith('signed') else ''
+        return f'{100 * value:{sign},.2f}'.translate(MARKS) + '\u00a0%'
+    return FORMATS[name](value).translate(MARKS)
+
+
 def cases():
     values = random.Random(4)
     thirds = [round(values.uniform(-5000, 5000), 3) for _ in range(60)]  # where Intl.NumberFormat goes wrong
     shares = [round(values.uniform(0, 300), 8) for _ in range(30)]
     return [
-        {'format': name, 'value': repr(value), 'text': write(value)}
+        {'format': name, 'value': repr(value), 'text': write(value), 'spanish': in_spanish(name, value)}
         for name, write in FORMATS.items()
         for value in [*AWKWARD, *thirds, *shares]
     ]

@@ -1,6 +1,7 @@
 import {type ReactNode, useId, useRef, useState} from 'react';
 import {Icon} from './Icon';
 import {placeBy} from './placing';
+import {t} from '../texts';
 
 /** An icon that explains something while the pointer or the focus is on it. */
 export function Help({children}: {children: ReactNode}) {
@@ -20,7 +21,7 @@ export function Help({children}: {children: ReactNode}) {
         ref={button}
         type="button"
         className="help"
-        aria-label="Help"
+        aria-label={t().common.help}
         aria-describedby={open ? id : undefined}
         onMouseEnter={() => setOpen(true)}
         onMouseLeave={() => setOpen(false)}

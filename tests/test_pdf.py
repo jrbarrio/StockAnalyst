@@ -8,6 +8,7 @@ from datetime import date, timedelta
 import pytest
 from pypdf import PdfReader
 
+from stockanalyst.adapters.files.names import NAMES
 from stockanalyst.adapters.files.pdf_writer import axis_ticks, day_labels, map_color, price, shares, short
 from stockanalyst.domain.portfolio import BUY, CASH, SELL, Transaction
 from tests.portfolios import ANA, TRANSACTIONS, in_memory_services, record_sample_portfolio, stock, store_sample_stocks
@@ -160,7 +161,7 @@ def test_many_holdings(services, ana, pages):
     ],
 )
 def test_the_scale_of_the_chart(low, high, ticks):
-    assert [short(tick) for tick in axis_ticks(low, high)] == ticks
+    assert [short(tick, NAMES['en']) for tick in axis_ticks(low, high)] == ticks
 
 
 @pytest.mark.parametrize(
@@ -173,7 +174,7 @@ def test_the_scale_of_the_chart(low, high, ticks):
     ],
 )
 def test_the_dates_of_the_chart(first, last, labels):
-    assert [label for _, label in day_labels(first, last)] == labels
+    assert [label for _, label in day_labels(first, last, NAMES['en'])] == labels
 
 
 def test_figures_and_colours():

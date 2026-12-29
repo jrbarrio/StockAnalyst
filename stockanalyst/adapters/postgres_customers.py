@@ -8,11 +8,12 @@ from stockanalyst.domain.errors import ImportChanged, PortfolioChanged
 from stockanalyst.domain.portfolio import CASH, Recorded, Transaction
 
 SIGN_IN_SQL = """
-    INSERT INTO customers (auth_provider, subject, email, name)
-    VALUES (%s, %s, %s, %s)
+    INSERT INTO customers (auth_provider, subject, email, name, language)
+    VALUES (%s, %s, %s, %s, %s)
     ON CONFLICT (auth_provider, subject) DO UPDATE SET
-        email = EXCLUDED.email, name = EXCLUDED.name, last_login_at = now()
-    RETURNING id, email, name, created_at, last_login_at
+        email = EXCLUDED.email, name = EXCLUDED.name, last_login_at = now(),
+        language = COALESCE(EXCLUDED.language, customers.language)
+    RETURNING id, email, name, created_at, last_login_at, language
 """
 
 LOCK_CUSTOMER = 'SELECT id FROM customers WHERE id = %s FOR UPDATE'  # until the end of the database transaction
@@ -40,18 +41,24 @@ SELECT_SPLITS = 'SELECT ticker, split_date, counted FROM customer_splits WHERE c
 
 
 class PostgresCustomerRepository(PostgresAdapter):
-    def sign_in(self, identity):
-        rows = self._query(SIGN_IN_SQL, (identity.provider, identity.subject, identity.email, identity.name))
+    def sign_in(self, identity, language=None):
+        values = (identity.provider, identity.subject, identity.email, identity.name, language)
+        rows = self._query(SIGN_IN_SQL, values)
         return Customer(*rows[0])
 
     def find(self, provider, subject):
         rows = self._query(
             """
-            SELECT id, email, name, created_at, last_login_at FROM customers WHERE auth_provider = %s AND subject = %s
+            SELECT id, email, name, created_at, last_login_at, language
+            FROM customers WHERE auth_provider = %s AND subject = %s
         """,
             (provider, subject),
         )
         return Customer(*rows[0]) if rows else None
+
+    def set_language(self, customer_id, language):
+        with self._connect() as conn:
+            conn.execute('UPDATE customers SET language = %s WHERE id = %s', (language, customer_id))
 
     def watchlist(self, customer_id):
         rows = self._query(

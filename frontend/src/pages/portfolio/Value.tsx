@@ -9,32 +9,33 @@ import {Choice} from '../../components/Choice';
 import {HoldingsMap} from '../../components/HoldingsMap';
 import {Loaded} from '../../components/Loaded';
 import {Message} from '../../components/Message';
-import {PERIOD_LABELS, type PeriodLabel, periodLabel} from '../../components/periods';
+import {type Period, PERIODS} from '../../components/periods';
 import {day, money, percent, signedPercent} from '../../format';
 import {useRemembered} from '../../remembered';
 import {MAP_FALL, MAP_LIMITS, MAP_RISE, MAP_ZERO, returnColor} from '../../theme';
 import {HoldingsTable} from './HoldingsTable';
+import {t} from '../../texts';
 
 type Portfolio = Schemas['Portfolio'];
 
 interface Props {
   query: UseQueryResult<Portfolio | null>;
-  period: PeriodLabel;
-  onPeriodChange: (period: PeriodLabel) => void;
+  period: Period;
+  onPeriodChange: (period: Period) => void;
 }
 
 export function Value({query, period, onPeriodChange}: Props) {
   return (
     <>
-      <Choice label="Period" options={PERIOD_LABELS} value={period} onChange={onPeriodChange} />
+      <Choice
+        label={t().common.period}
+        options={PERIODS}
+        names={t().periods}
+        value={period}
+        onChange={onPeriodChange}
+      />
       <Loaded query={query}>
-        {portfolio =>
-          portfolio ? (
-            <CurrentValue portfolio={portfolio} />
-          ) : (
-            <Message>Your portfolio is empty. Record the stocks you have bought in the Transactions tab.</Message>
-          )
-        }
+        {portfolio => (portfolio ? <CurrentValue portfolio={portfolio} /> : <Message>{t().portfolio.empty}</Message>)}
       </Loaded>
     </>
   );
@@ -43,31 +44,26 @@ export function Value({query, period, onPeriodChange}: Props) {
 function CurrentValue({portfolio}: {portfolio: Portfolio}) {
   const navigate = useNavigate();
   const open = (symbol: string) => void navigate(tickerAddress(symbol));
-  const {holdings, base_currency: currency} = portfolio,
-    label = periodLabel(portfolio.period);
+  const {holdings, base_currency: currency, period} = portfolio;
   return (
     <>
       {holdings.some(holding => holding.value) && <Map portfolio={portfolio} onOpen={open} />}
       <ValueChart chart={portfolio.chart} currency={currency} />
       {holdings.length ? (
-        <HoldingsTable holdings={holdings} currency={currency} period={label} onOpen={open} />
+        <HoldingsTable holdings={holdings} currency={currency} period={t().periods[period]} onOpen={open} />
       ) : (
-        <Message>You hold no shares right now; the chart shows your earlier holdings.</Message>
+        <Message>{t().portfolio.noShares}</Message>
       )}
-      <p className="caption">
-        {`Values in ${currency}; holdings in other currencies are converted at each day's exchange rate. The value uses the ` +
-          'shares you held on each day, from your purchases and sales. "Net invested" is what you paid for purchases minus ' +
-          'what you received from sales. The gains include the cash dividends collected.'}
-      </p>
+      <p className="caption">{t().portfolio.about(currency)}</p>
     </>
   );
 }
 
-const COLOR_BY = {Day: 'day_return', Period: 'period_return', Gain: 'total_return'} as const;
+const COLOR_BY = {day: 'day_return', period: 'period_return', gain: 'total_return'} as const;
 type ColorBy = keyof typeof COLOR_BY;
 
 function Map({portfolio, onOpen}: {portfolio: Portfolio; onOpen: (symbol: string) => void}) {
-  const [colorBy, setColorBy] = useRemembered<ColorBy>('map colour', 'Day');
+  const [colorBy, setColorBy] = useRemembered<ColorBy>('map colour', 'day');
   const limit = MAP_LIMITS[colorBy];
   const tiles = portfolio.holdings.flatMap(({symbol, name, value, weight, ...returns}) => {
     if (!value) return [];
@@ -85,11 +81,12 @@ function Map({portfolio, onOpen}: {portfolio: Portfolio; onOpen: (symbol: string
     <>
       <div className="row">
         <Choice
-          label="Colour by"
+          label={t().map.colourBy}
           options={Object.keys(COLOR_BY) as ColorBy[]}
+          names={t().map.colours}
           value={colorBy}
           onChange={setColorBy}
-          help={`The Day, ${periodLabel(portfolio.period)} and Gain columns of the table below`}
+          help={t().map.help(t().periods[portfolio.period])}
         />
         <div className="map-scale">
           {percent(-limit, 0)}
@@ -102,32 +99,22 @@ function Map({portfolio, onOpen}: {portfolio: Portfolio; onOpen: (symbol: string
   );
 }
 
-const VIEWS: Record<View, string> = {
-  'Total value':
-    'the combined value of your stocks each day, that value plus the dividends collected so far, the money you ' +
-    'have put in, and the dividends collected',
-  'By stock': 'the same value split by stock',
-  Gain: 'value plus dividends collected minus net invested: what you have earned so far',
-};
+const VIEWS: View[] = ['total', 'stock', 'gain'];
 
 function ValueChart({chart, currency}: {chart: Schemas['ValueChart'] | null; currency: string}) {
-  const [view, setView] = useRemembered<View>('value chart', 'Total value');
+  const [view, setView] = useRemembered<View>('value chart', 'total');
   const figure = useMemo(() => chart && valueFigure(chart, view, currency), [chart, view, currency]);
-  const help = Object.entries(VIEWS).map(([name, text]) => (
+  const {views, about} = t().valueChart;
+  const help = VIEWS.map(name => (
     <p key={name}>
-      <strong>{name}</strong>: {text}
+      <strong>{views[name]}</strong>: {about[name]}
     </p>
   ));
   return (
     <>
-      <Choice label="Show" options={Object.keys(VIEWS) as View[]} value={view} onChange={setView} help={help} />
-      {!chart && <Message>No price history for this period.</Message>}
-      {chart && chart.days < 3 && (
-        <Message>
-          {`Your portfolio starts on ${day(chart.since)} (your first recorded purchase), so there is almost no history to plot ` +
-            'yet. If you bought earlier, record your real purchase dates and prices in the Transactions tab.'}
-        </Message>
-      )}
+      <Choice label={t().common.show} options={VIEWS} names={views} value={view} onChange={setView} help={help} />
+      {!chart && <Message>{t().valueChart.none}</Message>}
+      {chart && chart.days < 3 && <Message>{t().valueChart.short(day(chart.since))}</Message>}
       {figure && <Chart {...figure} />}
     </>
   );

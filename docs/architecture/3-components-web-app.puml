@@ -6,7 +6,7 @@ title StockAnalyst - Web app components (C4 level 3)
 Person(customer, "Customer")
 
 Container_Boundary(client, "React client, frontend/src/, in the browser") {
-  Component(pages, "Pages", "App.tsx, pages/, components/, format.ts", "Pages, forms, the portfolio map and the alerts grid. Formats the values, and calculates nothing. An import goes on while the customer is on other pages")
+  Component(pages, "Pages", "App.tsx, pages/, components/, language.ts, texts/, format.ts", "Pages, forms, the portfolio map and the alerts grid. Writes every text in the language of the page and formats the values, and calculates nothing. An import goes on, and a transaction half entered stays, while the customer is on other pages")
   Component(panel, "Copilot panel", "copilot/", "Keeps the conversation, uses the tools that the model asks for and asks the customer to confirm each change and each export")
   Component(charts, "Charts", "charts/, theme.ts, Plotly", "Draws the charts, loaded only by the pages that have them")
   Component(queries, "Queries", "api/, TanStack Query", "Asks the API, with types generated from its description, and says whose page it is. Keeps ticker details for 15 minutes")
@@ -15,19 +15,19 @@ Container_Boundary(client, "React client, frontend/src/, in the browser") {
 Container_Boundary(web, "HTTP API, stockanalyst/") {
   Boundary(driving, "Driving adapter", "adapters/api/, FastAPI") {
     Component(guard, "Guard", "guard.py", "Sees every request first. Rejects other addresses and changes from other sites, adds the security headers and hides unexpected errors")
-    Component(session, "Sign-in and session", "session.py, dependencies.py, Authlib", "Google sign-in and the signed cookie. Finds the customer of each request")
-    Component(routes, "Operations", "a module per area, schemas.py, errors.py", "Turn the results of the services into JSON, and their errors into a status, a code and a message")
+    Component(session, "Sign-in and session", "session.py, dependencies.py, Authlib", "Google sign-in and the signed cookie. Finds the customer of each request. Receives the language they choose, before or after signing in")
+    Component(routes, "Operations", "a module per area, schemas.py, errors.py", "Turn the results of the services into JSON, and their errors into a status, a code, and a reason with its values, for the client to write the sentence")
     Component(copilotapi, "Copilot operation", "copilot.py, copilot_tools.py", "Relays a step of the conversation. Describes the tools to the model and checks the arguments it writes")
-    Component(fileapi, "File operations", "files.py", "Give the portfolio as a file, and receive those to import, up to 5 MB, without storing them. Work with four at once at most")
+    Component(fileapi, "File operations", "files.py", "Give the portfolio as a file, in the language of the page, and receive those to import, up to 5 MB, without storing them. Work with four at once at most")
     Component(files, "Client files", "app.py", "Serves the built client, frontend/dist/")
   }
 
   Boundary(application, "Application", "use cases and ports") {
     Component(portfolio, "PortfolioService", "application/portfolio.py", "Portfolio value, growth, dividends received and projected, in the base currency")
-    Component(customers, "CustomerService", "application/customers.py, turns.py", "Sign-in, watchlist, transactions, alerts, dividend types and which splits count. Makes the changes of each customer one by one, and refuses more than four at once")
+    Component(customers, "CustomerService", "application/customers.py, turns.py", "Sign-in, language, watchlist, transactions, alerts, dividend types and which splits count. Makes the changes of each customer one by one, and refuses more than four at once")
     Component(transfer, "ExportService, ImportService", "application/exporting.py, importing.py", "The portfolio as a file, and what a file adds to it: all of it or nothing")
     Component(tickers, "TickerService", "application/service.py", "Read-only queries and analysis of stored tickers")
-    Component(copilot, "CopilotService", "application/copilot.py", "Gives the model its instructions and gets the next step")
+    Component(copilot, "CopilotService", "application/copilot.py", "Gives the model its instructions, with the names that the customer sees in their language, and gets the next step")
     Component(tickerloader, "TickerLoader", "application/loader.py", "Downloads a ticker, and its exchange rate, if not stored")
   }
 
@@ -38,7 +38,7 @@ Container_Boundary(web, "HTTP API, stockanalyst/") {
     Component(tickerrepo, "PostgresTickerRepository", "adapters/postgres_repository.py", "Implements TickerRepository")
     Component(provider, "YFinanceProvider", "adapters/yfinance_provider.py", "Implements MarketDataProvider. Tells a symbol that doesn't exist from one that can't be known now")
     Component(chatmodel, "OpenRouter", "adapters/openrouter.py, httpx2", "Implements ChatModel")
-    Component(fileadapters, "Files", "adapters/files/, XlsxWriter, fpdf2", "Implement PortfolioFileWriter for CSV, Excel and PDF, and PortfolioFileReader for CSV and Excel")
+    Component(fileadapters, "Files", "adapters/files/, XlsxWriter, fpdf2", "Implement PortfolioFileWriter for CSV, Excel and PDF, and PortfolioFileReader for CSV and Excel. Write the names in one language, and read those of both")
     Component(exceltables, "Excel process", "adapters/files/excel_tables.py, python-calamine", "Opens one Excel file and ends. Has limits of memory and time, as the file comes from outside")
   }
 
@@ -67,7 +67,7 @@ Rel(copilotapi, session, "Gets the customer from")
 Rel(copilotapi, copilot, "Uses")
 Rel(routes, session, "Gets the customer from")
 Rel(session, google, "Signs customers in", "OpenID Connect")
-Rel(session, customers, "Registers and finds customers")
+Rel(session, customers, "Registers and finds customers, and keeps their language")
 Rel(routes, portfolio, "Uses")
 Rel(routes, customers, "Uses")
 Rel(routes, tickers, "Uses")

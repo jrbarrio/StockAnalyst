@@ -2,8 +2,8 @@ import {type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore
 import type {Schemas} from '../../api/client';
 import {Message} from '../../components/Message';
 import {general, number} from '../../format';
-import {DIVIDEND_KINDS, TRANSACTION_TYPES} from '../../labels';
 import {importing, type Preview, type State} from './importing';
+import {reasonText, t} from '../../texts';
 
 const ROWS_SHOWN = 20;
 
@@ -28,7 +28,7 @@ export function ImportButton() {
       disabled={open}
       onClick={() => importing.open()}
     >
-      Import
+      {t().importing.button}
     </button>
   );
 }
@@ -45,7 +45,7 @@ export function ImportPanel() {
   if (state.step === 'closed') return null;
   return (
     <section ref={panel} className="card import" aria-labelledby={title} tabIndex={-1}>
-      <h5 id={title}>Import transactions</h5>
+      <h5 id={title}>{t().importing.title}</h5>
       <Step state={state} />
     </section>
   );
@@ -56,15 +56,11 @@ function Step({state}: {state: Exclude<State, {step: 'closed'}>}) {
     case 'choosing':
       return (
         <>
-          {state.notice && <Message kind={state.notice.kind}>{state.notice.text}</Message>}
-          <p>
-            Choose a CSV or Excel (.xlsx) file, such as those that Export gives. Its transactions and marked dividends
-            are added to yours: nothing is changed or deleted, and you see what will be added before anything is
-            recorded.
-          </p>
-          <p className="caption">Up to 5 MB, 5,000 rows and 50 tickers that aren't in the app yet.</p>
+          {state.notice && <Message kind={state.notice.kind}>{state.notice.text(t())}</Message>}
+          <p>{t().importing.introduction}</p>
+          <p className="caption">{t().importing.limits}</p>
           <Actions>
-            <FileChooser label="Choose a file" primary />
+            <FileChooser label={t().importing.choose} primary />
             <CancelButton />
           </Actions>
         </>
@@ -73,10 +69,10 @@ function Step({state}: {state: Exclude<State, {step: 'closed'}>}) {
       return (
         <>
           <FileName state={state} />
-          {state.notice && <Message kind={state.notice.kind}>{state.notice.text}</Message>}
+          {state.notice && <Message kind={state.notice.kind}>{state.notice.text(t())}</Message>}
           <Actions>
             <button type="button" className="button primary" onClick={() => void importing.checkAgain()}>
-              Check it again
+              {t().importing.checkAgain}
             </button>
             <FileChooser />
             <CancelButton />
@@ -90,12 +86,12 @@ function Step({state}: {state: Exclude<State, {step: 'closed'}>}) {
           <FileName state={state} />
           <p role="status">
             {state.step === 'checking'
-              ? 'Checking the file…'
-              : `Downloading ${state.number} of ${state.total}: ${state.symbol}…`}
+              ? t().importing.checking
+              : t().importing.downloading(state.number, state.total, state.symbol)}
           </p>
           <Actions>
             <button type="button" className="button" onClick={() => importing.stop()}>
-              Stop
+              {t().common.stop}
             </button>
             <FileChooser />
           </Actions>
@@ -105,10 +101,10 @@ function Step({state}: {state: Exclude<State, {step: 'closed'}>}) {
       return (
         <>
           <FileName state={state} />
-          <Message kind={state.notice.kind}>{state.notice.text}</Message>
+          <Message kind={state.notice.kind}>{state.notice.text(t())}</Message>
           <Actions>
             <button type="button" className="button primary" onClick={() => void importing.retry()}>
-              Try again
+              {t().common.tryAgain}
             </button>
             <FileChooser />
             <CancelButton />
@@ -121,10 +117,10 @@ function Step({state}: {state: Exclude<State, {step: 'closed'}>}) {
     case 'done':
       return (
         <>
-          <Message kind="success">{`Added ${described(state.imported)}.`}</Message>
+          <Message kind="success">{t().importing.added(described(state.imported))}</Message>
           <Actions>
             <button type="button" className="button" onClick={() => importing.close()}>
-              Close
+              {t().common.close}
             </button>
             <FileChooser />
           </Actions>
@@ -141,14 +137,14 @@ function PreviewStep({state}: {state: Extract<State, {step: 'preview' | 'saving'
   return (
     <>
       <FileName state={state} />
-      {state.step === 'preview' && state.notice && <Message kind={state.notice.kind}>{state.notice.text}</Message>}
+      {state.step === 'preview' && state.notice && <Message kind={state.notice.kind}>{state.notice.text(t())}</Message>}
       {state.step === 'preview' && <Verdict preview={preview} unknown={state.unknown} />}
       {!preview.problems.length && !blocked && <PreviewLists preview={preview} />}
-      {saving && <p role="status">Adding {described(counts)}…</p>}
+      {saving && <p role="status">{t().importing.adding(described(counts))}</p>}
       <Actions>
         {preview.agreed && (
           <button type="button" className="button primary" disabled={saving} onClick={() => void importing.confirm()}>
-            Add {described(counts)}
+            {t().importing.add(described(counts))}
           </button>
         )}
         {!saving && <FileChooser />}
@@ -160,14 +156,15 @@ function PreviewStep({state}: {state: Extract<State, {step: 'preview' | 'saving'
 
 /** What is wrong with the file, or what the customer should know before confirming. */
 function Verdict({preview, unknown}: {preview: Preview; unknown: Preview['missing']}) {
+  const texts = t().importing;
   const problems = [
     ...unknown.map(({symbol, rows}) => ({
-      where: `Row${rows.length > 1 ? 's' : ''} ${shortened(rows)}`,
-      message: `Yahoo Finance has no data for "${symbol}". Correct the ticker.`,
+      where: (rows.length > 1 ? texts.rowsAt : texts.rowAt)(shortened(rows)),
+      message: texts.unknownTicker(symbol),
     })),
-    ...preview.problems.map(({sheet, row, message}) => ({
-      where: row === null ? NO_ROW : `${sheet ? `${sheet}, row` : 'Row'} ${row}`,
-      message,
+    ...preview.problems.map(({sheet, row, reason, values}) => ({
+      where: row === null ? NO_ROW : sheet ? texts.rowInSheet(sheet, row) : texts.rowAt(String(row)),
+      message: reasonText(reason, values)(t()),
     })),
   ];
   const later = preview.missing.length - unknown.length;
@@ -175,10 +172,8 @@ function Verdict({preview, unknown}: {preview: Preview; unknown: Preview['missin
     <>
       {problems.length > 0 && (
         <>
-          <Message kind="error">
-            Nothing can be imported until this is corrected. Correct it in the file, save it and choose it again.
-          </Message>
-          <LongTable title="What is wrong" columns={['Where', 'Problem']}>
+          <Message kind="error">{texts.nothingUntilCorrected}</Message>
+          <LongTable title={texts.wrong} columns={[texts.where, texts.problem]}>
             {problems.map(({where, message}, index) => (
               <tr key={index}>
                 <td>{where}</td>
@@ -186,28 +181,18 @@ function Verdict({preview, unknown}: {preview: Preview; unknown: Preview['missin
               </tr>
             ))}
           </LongTable>
-          {later > 0 && (
-            <p className="caption">
-              The file also has {plural(later, 'ticker')} whose data will be downloaded once this is right.
-            </p>
-          )}
+          {later > 0 && <p className="caption">{texts.later(later)}</p>}
         </>
       )}
       {!problems.length && !preview.agreed && (
-        <Message>
-          {preview.dividends_kept.length
-            ? 'There is nothing to add: everything in the file is already recorded, or marked the other way.'
-            : 'Everything in the file is already recorded: there is nothing to add.'}
-        </Message>
+        <Message>{preview.dividends_kept.length ? texts.nothingToAddKept : texts.nothingToAdd}</Message>
       )}
       {!problems.length && <RowsToCheck added={preview.added} />}
       {preview.unused_columns.length > 0 && (
-        <Message kind="warning">{`These columns are not used: ${preview.unused_columns.join(', ')}.`}</Message>
+        <Message kind="warning">{texts.unusedColumns(preview.unused_columns.join(', '))}</Message>
       )}
       {!problems.length && preview.missing_rates.length > 0 && (
-        <Message kind="warning">
-          {`An exchange rate could not be downloaded. After importing, your portfolio can't be valued until it is loaded with \`make load TICKERS="${preview.missing_rates.join(' ')}"\`.`}
-        </Message>
+        <Message kind="warning">{texts.missingRates(preview.missing_rates.join(' '))}</Message>
       )}
     </>
   );
@@ -218,22 +203,13 @@ function RowsToCheck({added}: {added: Preview['added']}) {
   const far = added.filter(({far_close: close}) => close !== null).map(({row}) => row);
   const likeSplit = added.filter(({like_split: split}) => split !== null).map(({row}) => row);
   const retyped = added.filter(({recorded_as: recorded}) => recorded !== null).map(({row}) => row);
+  const texts = t().importing;
   return (
     <>
-      {far.length > 0 && (
-        <Message kind="warning">
-          {`Check the price in row${far.length > 1 ? 's' : ''} ${shortened(far)}: it is very far from that day's close. A spreadsheet may have taken a decimal comma for one of thousands.`}
-        </Message>
-      )}
-      {retyped.length > 0 && (
-        <Message kind="warning">
-          {`Check row${retyped.length > 1 ? 's' : ''} ${shortened(retyped)}: already recorded with another type, perhaps because you changed it after exporting the file. If you confirm, ${retyped.length > 1 ? 'they are' : 'it is'} added as well.`}
-        </Message>
-      )}
+      {far.length > 0 && <Message kind="warning">{texts.farPrices(shortened(far), far.length)}</Message>}
+      {retyped.length > 0 && <Message kind="warning">{texts.retyped(shortened(retyped), retyped.length)}</Message>}
       {likeSplit.length > 0 && (
-        <Message kind="warning">
-          {`Check row${likeSplit.length > 1 ? 's' : ''} ${shortened(likeSplit)}: ${likeSplit.length > 1 ? 'they look' : 'it looks'} like shares that a split already adds, and would count twice. After importing, the page asks whether they are the same.`}
-        </Message>
+        <Message kind="warning">{texts.likeSplit(shortened(likeSplit), likeSplit.length)}</Message>
       )}
     </>
   );
@@ -244,21 +220,19 @@ const NO_ROW = '–';
 function PreviewLists({preview}: {preview: Preview}) {
   return (
     <>
-      <TransactionList title="To add" transactions={preview.added} />
-      <DividendList title="Dividend choices to add" dividends={preview.dividends_added} />
-      <DividendList
-        title="Dividend choices recorded the other way, which stay as they are"
-        dividends={preview.dividends_kept}
-      />
-      <TransactionList title="Already recorded, and skipped" transactions={preview.skipped} />
-      <DividendList title="Dividend choices already recorded, and skipped" dividends={preview.dividends_skipped} />
+      <TransactionList title={t().importing.toAdd} transactions={preview.added} />
+      <DividendList title={t().importing.choicesToAdd} dividends={preview.dividends_added} />
+      <DividendList title={t().importing.choicesKept} dividends={preview.dividends_kept} />
+      <TransactionList title={t().importing.skipped} transactions={preview.skipped} />
+      <DividendList title={t().importing.choicesSkipped} dividends={preview.dividends_skipped} />
     </>
   );
 }
 
 function TransactionList({title, transactions}: {title: string; transactions: Schemas['FileTransaction'][]}) {
+  const {words, importing: texts, transactionTypes} = t();
   return (
-    <LongTable title={title} columns={['Row', 'Date', 'Ticker', 'Type', 'Shares', 'Price']}>
+    <LongTable title={title} columns={[texts.row, words.date, words.ticker, words.type, words.shares, words.price]}>
       {transactions.map(
         ({
           row,
@@ -280,17 +254,17 @@ function TransactionList({title, transactions}: {title: string; transactions: Sc
               <strong>{symbol}</strong>
             </td>
             <td>
-              {TRANSACTION_TYPES[type]}
-              {recorded && ` (already recorded as ${TRANSACTION_TYPES[recorded]})`}
+              {transactionTypes[type]}
+              {recorded && ` ${texts.recordedAs(transactionTypes[recorded])}`}
             </td>
             <td>
               {general(shares)}
-              {likeSplit && ` (like the split of ${likeSplit})`}
+              {likeSplit && ` ${texts.likeSplitOf(likeSplit)}`}
             </td>
             <td>
               {wholePrice(price)} {currency}
-              {atClose && " (day's close)"}
-              {farClose !== null && ` (that day it closed at ${wholePrice(farClose)})`}
+              {atClose && ` ${texts.daysClose}`}
+              {farClose !== null && ` ${texts.closedAt(wholePrice(farClose))}`}
             </td>
           </tr>
         ),
@@ -301,7 +275,10 @@ function TransactionList({title, transactions}: {title: string; transactions: Sc
 
 function DividendList({title, dividends}: {title: string; dividends: Schemas['FileDividend'][]}) {
   return (
-    <LongTable title={title} columns={['Row', 'Ex-dividend date', 'Ticker', 'Received as']}>
+    <LongTable
+      title={title}
+      columns={[t().importing.row, t().words.exDividendDate, t().words.ticker, t().words.receivedAs]}
+    >
       {dividends.map(({row, symbol, ex_date: exDate, kind, has_dividend: hasDividend}) => (
         <tr key={row}>
           <td>{row}</td>
@@ -310,8 +287,8 @@ function DividendList({title, dividends}: {title: string; dividends: Schemas['Fi
             <strong>{symbol}</strong>
           </td>
           <td>
-            {DIVIDEND_KINDS[kind]}
-            {!hasDividend && ' (there is no dividend on this date, so it changes nothing)'}
+            {t().dividendKinds[kind]}
+            {!hasDividend && ` ${t().importing.noDividend}`}
           </td>
         </tr>
       ))}
@@ -344,7 +321,7 @@ function LongTable({title, columns, children}: {title: string; columns: string[]
       </div>
       {!whole && children.length > ROWS_SHOWN && (
         <button type="button" className="button" onClick={() => setWhole(true)}>
-          Show the other {(children.length - ROWS_SHOWN).toLocaleString('en')}
+          {t().importing.showOthers(number(children.length - ROWS_SHOWN, 0))}
         </button>
       )}
     </div>
@@ -358,12 +335,12 @@ function Actions({children}: {children: ReactNode}) {
 function FileName({state}: {state: {file: {name: string}}}) {
   return (
     <p>
-      File: <strong>{state.file.name}</strong>
+      {t().importing.file} <strong>{state.file.name}</strong>
     </p>
   );
 }
 
-function FileChooser({label = 'Choose another file', primary = false}: {label?: string; primary?: boolean}) {
+function FileChooser({label = t().importing.chooseAnother, primary = false}: {label?: string; primary?: boolean}) {
   return (
     <label className={`button file-chooser${primary ? ' primary' : ''}`}>
       {label}
@@ -383,14 +360,13 @@ function FileChooser({label = 'Choose another file', primary = false}: {label?: 
 function CancelButton() {
   return (
     <button type="button" className="button" onClick={() => importing.close()}>
-      Cancel
+      {t().common.cancel}
     </button>
   );
 }
 
 function described({transactions, dividends}: Schemas['Imported']) {
-  const parts = [transactions && plural(transactions, 'transaction'), dividends && plural(dividends, 'choice')];
-  return parts.filter(Boolean).join(' and ');
+  return t().importing.things(transactions, dividends, count => number(count, 0));
 }
 
 /** With the 8 decimals that are recorded, and at least 4. */
@@ -398,10 +374,7 @@ function wholePrice(price: number) {
   return number(price, 8).replace(/0{1,4}$/, '');
 }
 
-function plural(count: number, noun: string) {
-  return `${count.toLocaleString('en')} ${noun}${count === 1 ? '' : 's'}`;
-}
-
+/** The numbers of the rows, or of the first ones if there are many. */
 function shortened(rows: number[]) {
-  return rows.length > 5 ? `${rows.slice(0, 5).join(', ')} and ${rows.length - 5} more` : rows.join(', ');
+  return rows.length > 5 ? t().importing.someRows(rows.slice(0, 5).join(', '), rows.length - 5) : rows.join(', ');
 }

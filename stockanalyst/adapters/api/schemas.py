@@ -6,42 +6,94 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
-from stockanalyst.domain.customers import LONGEST_SYMBOL, SYMBOL_CHARACTERS
+from stockanalyst.domain.customers import LONGEST_SYMBOL, SYMBOL_CHARACTERS, Language
+from stockanalyst.domain.errors import FileReason, InputReason, RowReason, Values
 from stockanalyst.domain.portfolio import LARGEST_QUANTITY, rounded_as_stored
+from stockanalyst.domain.screening import CriterionKey, CriterionValues, Verdict
+from stockanalyst.domain.technical import AdxStrength, BollingerPosition, Catalyst, KeyRisk, RsiZone, Trend
 
 
 class Model(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+ErrorCode = Literal[
+    'not_signed_in',
+    'customer_changed',
+    'forbidden_origin',
+    'not_found',
+    'ticker_not_found',
+    'transaction_not_found',
+    'split_not_found',
+    'question_changed',
+    'oversold',
+    'transactions_changed',
+    'exchange_rate_not_loaded',
+    'invalid_input',
+    'file_rejected',
+    'import_changed',
+    'files_busy',
+    'changes_busy',
+    'market_data_unavailable',
+    'copilot_not_configured',
+    'copilot_limit',
+    'copilot_spent',
+    'copilot_rejected',
+    'copilot_unavailable',
+    'storage_unavailable',
+    'internal',
+]
+Reason = Literal[
+    InputReason,
+    FileReason,
+    'not_signed_in',
+    'customer_changed',
+    'wrong_address',
+    'foreign_request',
+    'not_found',
+    'not_accepted',
+    'wrong_fields',
+    'ticker_not_found',
+    'ticker_not_loaded',
+    'transaction_not_found',
+    'transactions_changed',
+    'split_not_found',
+    'question_changed',
+    'oversold',
+    'cannot_delete',
+    'cannot_change_type',
+    'cannot_choose_split',
+    'exchange_rate_not_loaded',
+    'import_changed',
+    'files_busy',
+    'changes_busy',
+    'yahoo_limit',
+    'yahoo_refused',
+    'yahoo_no_answer',
+    'yahoo_incomplete',
+    'copilot_not_configured',
+    'copilot_limit',
+    'copilot_limit_until',
+    'copilot_spent',
+    'copilot_spent_until',
+    'copilot_too_long',
+    'copilot_too_expensive',
+    'copilot_model',
+    'copilot_not_allowed',
+    'copilot_refused',
+    'copilot_no_provider',
+    'copilot_unavailable',
+    'storage_unavailable',
+    'internal',
+]
+
+
 class Error(Model):
-    code: Literal[
-        'not_signed_in',
-        'customer_changed',
-        'forbidden_origin',
-        'not_found',
-        'ticker_not_found',
-        'transaction_not_found',
-        'split_not_found',
-        'question_changed',
-        'oversold',
-        'transactions_changed',
-        'exchange_rate_not_loaded',
-        'invalid_input',
-        'file_rejected',
-        'import_changed',
-        'files_busy',
-        'changes_busy',
-        'market_data_unavailable',
-        'copilot_not_configured',
-        'copilot_limit',
-        'copilot_spent',
-        'copilot_rejected',
-        'copilot_unavailable',
-        'storage_unavailable',
-        'internal',
-    ]
-    message: str
+    """`code` is what the page has to do, `reason` the sentence that the client writes, and `values` what goes in it."""
+
+    code: ErrorCode
+    reason: Reason
+    values: Values
 
 
 # ---------------------------------------------------------------------------
@@ -56,6 +108,11 @@ class Account(Model):
     email: str
     created_at: datetime | None
     last_login_at: datetime | None
+    language: Language | None  # None: not chosen, so the page follows the browser
+
+
+class ChosenLanguage(Model):
+    language: Language
 
 
 class SessionState(Model):
@@ -70,14 +127,14 @@ class SessionState(Model):
 
 
 class Criterion(Model):
-    name: str
+    key: CriterionKey
     group: Literal['fundamental', 'timing']
     met: bool | None  # None: not enough data to tell
-    detail: str
+    values: CriterionValues
 
 
 class Screen(Model):
-    verdict: Literal['all criteria met', 'fundamentals met, timing signals pending', 'fundamentals not met']
+    verdict: Verdict
     criteria: list[Criterion]
     fundamentals_met: int
     fundamentals: int  # how many there are
@@ -163,9 +220,9 @@ class AtAGlance(Model):
     """Each part is null if it couldn't be worked out."""
 
     screen: Screen | None
-    trend: str | None
+    trend: Trend | None
     rsi: float | None
-    rsi_zone: str | None
+    rsi_zone: RsiZone | None
     target: float | None
     target_change: float | None
     next_dividend: NextDividend | None
@@ -253,17 +310,18 @@ class Signals(Model):
     price: float
     sma50: float | None
     sma200: float | None
-    trend: str
+    trend: Trend
     rsi: float | None
-    rsi_zone: str
+    rsi_zone: RsiZone
     adx: float | None
-    adx_strength: str
+    adx_strength: AdxStrength
     bb_upper: float | None
     bb_middle: float | None
     bb_lower: float | None
-    bb_position: str
-    ema_signal: str
+    bb_position: BollingerPosition | None
+    ema_signal: Trend
     ema_cross_days: int | None
+    ma_cross_days: int | None  # trading days since the average of 50 days crossed that of 200
     year_low: float | None
     year_high: float | None
     target: float | None
@@ -282,9 +340,8 @@ class Risk(Model):
 class Technical(Model):
     signals: Signals
     risk: Risk | None
-    summary: str
-    key_risk: str | None
-    catalyst: str | None
+    key_risk: KeyRisk | None
+    catalyst: Catalyst | None
     screen: Screen | None
 
 
@@ -561,7 +618,8 @@ class ChosenSplit(Model):
 class FileProblem(Model):
     sheet: str | None  # None: the file has no sheets
     row: int | None  # None: it isn't of one row
-    message: str
+    reason: RowReason
+    values: Values
 
 
 class MissingTicker(Model):

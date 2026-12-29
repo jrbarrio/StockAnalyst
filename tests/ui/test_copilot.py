@@ -279,8 +279,8 @@ def test_the_card_of_an_export_is_in_view(sign_in, size):
         app.ask_copilot(EVOLUTION)
         expect(app.conversation.get_by_text('in the month.')).to_have_count(asked)
     assert app.conversation.evaluate('log => log.scrollHeight > log.clientHeight')
-    busy = {'code': 'files_busy', 'message': 'The app is busy with other files. Try again in a moment.'}
-    app.page.route('**/api/export/csv', lambda route: route.fulfill(status=503, json=busy), times=1)
+    busy = {'code': 'files_busy', 'reason': 'files_busy', 'values': {}}
+    app.page.route('**/api/export/csv?*', lambda route: route.fulfill(status=503, json=busy), times=1)
 
     app.ask_copilot('In CSV')
     download = app.proposal.get_by_role('button', name='Download')
@@ -317,8 +317,8 @@ def test_a_double_click_answers_only_what_was_read(sign_in, size, question):
     sent = []
     app.page.on('request', lambda request: sent.append(f'{request.method} {request.url.removeprefix(app.url)}'))
     if question == 'In CSV':
-        busy = {'code': 'files_busy', 'message': 'The app is busy with other files. Try again in a moment.'}
-        app.page.route('**/api/export/csv', lambda route: route.fulfill(status=503, json=busy))
+        busy = {'code': 'files_busy', 'reason': 'files_busy', 'values': {}}
+        app.page.route('**/api/export/csv?*', lambda route: route.fulfill(status=503, json=busy))
     app.ask_copilot(question)
     app.proposal.get_by_role('button', name='Download').click(click_count=2, delay=20)
     app.page.wait_for_timeout(150)
@@ -326,6 +326,6 @@ def test_a_double_click_answers_only_what_was_read(sign_in, size, question):
     app.page.mouse.click(box['x'] + 10, box['y'] + 10)
     app.page.wait_for_timeout(700)
     assert [request for request in sent if 'export' in request or 'transactions' in request and 'POST' in request] == [
-        'GET /api/export/csv'
+        'GET /api/export/csv?language=en'
     ]
     expect(app.proposal.get_by_role('button').first).to_be_enabled()

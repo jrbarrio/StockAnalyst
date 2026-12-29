@@ -1,6 +1,7 @@
-import {screen, waitFor, within} from '@testing-library/react';
+import {act, screen, waitFor, within} from '@testing-library/react';
 import {expect, test} from 'vitest';
 import type {Schemas} from '../../api/client';
+import {setLanguage} from '../../language';
 import {openApp} from '../../testing/app';
 import {technical, ticker, tickerDividends} from '../../testing/data';
 
@@ -71,17 +72,17 @@ test('a period without prices', async () => {
 
 test('the technical analysis', async () => {
   await openTab('Technical');
-  expect(await screen.findByText('The price is above both averages.')).toBeVisible();
+  expect(await screen.findByText(/^The trend is bullish: the price .* is above both moving averages/)).toBeVisible();
   expect(valueOf('EMA 12/26')).toHaveTextContent('Crossed 12 trading days ago');
   expect(valueOf('Max drawdown')).toHaveTextContent('-12.0%');
-  expect(screen.getByText(/A fall below 18.00/)).toBeVisible();
+  expect(screen.getByText(/RSI is overbought/)).toBeVisible();
 });
 
 test('the technical analysis of a recent ticker', async () => {
   const signals = {...technical.signals, ema_cross_days: null, target: null, target_change: null};
   const recent = {...technical, signals, risk: null, key_risk: null, catalyst: null, screen: null};
   await openTab('Technical', {[`${PATH}/technical`]: recent});
-  expect(await screen.findByText('The price is above both averages.')).toBeVisible();
+  expect(await screen.findByText(/^The trend is bullish: the price .* is above both moving averages/)).toBeVisible();
   expect(valueOf('Technical target (12M)')).toHaveTextContent('–');
   expect(screen.queryByText(/^Risk/)).toBeNull();
 });
@@ -142,6 +143,13 @@ test('the opinion of the analysts', async () => {
   await screen.findByText('Consensus');
   expect(valueOf('Consensus')).toHaveTextContent('Strong Buy');
   expect(valueOf('Target (mean)')).toHaveTextContent('+22.0% vs price');
+});
+
+test('the consensus stays as Yahoo gives it on a page in Spanish', async () => {
+  await openTab('Analysts');
+  await screen.findByText('Consensus');
+  act(() => setLanguage('es'));
+  expect(valueOf('Consenso')).toHaveTextContent('Strong Buy');
 });
 
 test('a ticker without analysts', async () => {

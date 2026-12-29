@@ -1,4 +1,5 @@
 import type {ReactNode} from 'react';
+import {t} from '../texts';
 
 interface Props {
   headers: ReactNode[];
@@ -11,7 +12,7 @@ interface Props {
 export function DataTable({headers, rows, height = 500, className = ''}: Props) {
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- so that the keyboard scrolls it in every browser (ARC-09)
-    <div className="table-area" style={{maxHeight: height}} tabIndex={0} role="group" aria-label="Table">
+    <div className="table-area" style={{maxHeight: height}} tabIndex={0} role="group" aria-label={t().common.table}>
       <table className={`grid ${className}`}>
         <thead>
           <tr>

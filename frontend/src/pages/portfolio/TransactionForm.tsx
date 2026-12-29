@@ -1,27 +1,25 @@
-import {type FormEvent, useState} from 'react';
-import {ApiError, request, type Schemas, stopsThePage} from '../../api/client';
+import {type FormEvent, useEffect, useRef, useState} from 'react';
+import {request, type Schemas, textOf} from '../../api/client';
 import {useChange} from '../../api/queries';
 import {Field} from '../../components/Field';
 import {Message} from '../../components/Message';
-import {general, localDate, number} from '../../format';
-import {TRANSACTION_TYPES} from '../../labels';
-
-type Type = Schemas['NewTransaction']['type'];
-
-function emptyForm() {
-  return {symbol: '', type: 'buy' as Type, date: localDate(new Date()), shares: '', price: ''};
-}
-
-/** What couldn't be sent, for when the page comes back: an outage replaces all of it. */
-let unsent: ReturnType<typeof emptyForm> | null = null;
+import {general, number} from '../../format';
+import {t} from '../../texts';
+import {readTyped, type Typed} from './typedNumber';
+import {emptyForm, unrecorded} from './unrecorded';
 
 export function TransactionForm() {
-  const [form, setForm] = useState(() => unsent ?? emptyForm());
+  const [form, setForm] = useState(() => unrecorded.form ?? emptyForm());
   const [problem, setProblem] = useState<string | null>(null);
+  const isShown = useShown();
   const record = useChange((body: Schemas['NewTransaction']) => request('post', '/api/transactions', {body}));
   const change = (name: keyof typeof form) => ({
     value: form[name],
-    onChange: (event: {target: {value: string}}) => setForm({...form, [name]: event.target.value}),
+    onChange: (event: {target: {value: string}}) => {
+      const changed = {...form, [name]: event.target.value};
+      unrecorded.form = changed;
+      setForm(changed);
+    },
   });
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -29,48 +27,44 @@ export function TransactionForm() {
     if (record.isPending) return;
     record.reset();
     const symbol = form.symbol.trim().toUpperCase();
-    const wrong = unreadable(event.currentTarget);
+    const {words, form: texts} = t();
+    const [shares, price] = [readTyped(form.shares), readTyped(form.price)];
+    const wrong = [
+      hasBadDate(event.currentTarget) && words.date,
+      shares === 'unreadable' && words.shares,
+      price === 'unreadable' && words.pricePerShare,
+    ].filter(name => name !== false);
     const rejected = wrong.length
-      ? `Check these values: ${wrong.join(', ')}.`
+      ? texts.checkValues(wrong.join(', ').toLowerCase())
       : !symbol
-        ? 'Enter a ticker.'
+        ? texts.enterTicker
         : !form.date
-          ? 'Enter the date.'
-          : null;
+          ? texts.enterDate
+          : (twoWays(words.shares, form.shares, shares) ?? twoWays(words.pricePerShare, form.price, price));
     setProblem(rejected);
     if (rejected) return;
-    unsent = null;
+    unrecorded.form = null; // while it is being recorded, another page that goes back to this one doesn't offer to record it again
     try {
-      await record.mutateAsync({...form, symbol, shares: amount(form.shares), price: amount(form.price)});
+      await record.mutateAsync({...form, symbol, shares: numberOf(shares), price: numberOf(price)});
       setForm(emptyForm());
-    } catch (error) {
-      // shown below; the form stays as it is, to correct it
-      if (error instanceof ApiError && stopsThePage(error)) unsent = form;
+      if (isShown.current) unrecorded.form = null; // what was typed meanwhile goes too
+    } catch {
+      unrecorded.form ??= form; // shown below, to correct it
     }
   }
 
-  const error = problem ?? record.error?.message;
+  const error = problem ?? (record.isError ? textOf(record.error)(t()) : null);
+  const {form: texts, words} = t();
   return (
     <>
       <form className="card transaction-form" onSubmit={submit} noValidate>
-        <Field
-          label="Ticker"
-          help={
-            'Any Yahoo Finance symbol. Madrid-listed stocks end in .MC, e.g. TEF.MC. Crypto looks like ' + 'BTC-EUR.'
-          }
-        >
-          {id => <input id={id} {...change('symbol')} placeholder="e.g. TEF.MC" autoComplete="off" />}
+        <Field label={words.ticker} help={texts.tickerHelp}>
+          {id => <input id={id} {...change('symbol')} placeholder={texts.tickerExample} autoComplete="off" />}
         </Field>
-        <Field
-          label="Type"
-          help={
-            'Company equity: shares bought through a company equity plan (e.g. an employee stock purchase ' +
-            'plan). Scrip dividend: new shares received instead of a cash dividend; they cost nothing.'
-          }
-        >
+        <Field label={words.type} help={texts.typeHelp}>
           {id => (
             <select id={id} {...change('type')}>
-              {Object.entries(TRANSACTION_TYPES).map(([type, label]) => (
+              {Object.entries(t().transactionTypes).map(([type, label]) => (
                 <option key={type} value={type}>
                   {label}
                 </option>
@@ -78,26 +72,20 @@ export function TransactionForm() {
             </select>
           )}
         </Field>
-        <Field label="Date">{id => <input id={id} type="date" {...change('date')} />}</Field>
-        <Field label="Shares">
-          {id => <input id={id} type="number" step="any" {...change('shares')} placeholder="e.g. 100" />}
+        <Field label={words.date}>{id => <input id={id} type="date" {...change('date')} />}</Field>
+        <Field label={words.shares}>
+          {id => <input id={id} {...change('shares')} {...NUMERIC} placeholder={texts.sharesExample} />}
         </Field>
-        <Field
-          label="Price per share"
-          help={
-            "In the ticker's currency. Leave empty to use that day's closing price. For a scrip " +
-            'dividend, what each share received was worth.'
-          }
-        >
-          {id => <input id={id} type="number" step="any" {...change('price')} placeholder="Day's close" />}
+        <Field label={words.pricePerShare} help={texts.priceHelp}>
+          {id => <input id={id} {...change('price')} {...NUMERIC} placeholder={texts.daysClose} />}
         </Field>
         <button type="submit" className="button primary" disabled={record.isPending}>
-          Record
+          {texts.record}
         </button>
       </form>
       {record.isPending && (
         <p className="caption" role="status">
-          Loading {record.variables.symbol}…
+          {t().common.loadingTicker(record.variables.symbol)}
         </p>
       )}
       {error && <Message kind="error">{error}</Message>}
@@ -106,21 +94,35 @@ export function TransactionForm() {
   );
 }
 
-/** The labels of the fields whose text isn't a number or a date. Their value is empty, as if nothing had been entered. */
-function unreadable(form: HTMLFormElement) {
-  return [...form.querySelectorAll('input')]
-    .filter(input => input.validity.badInput)
-    .map(input => input.labels?.[0]?.textContent?.toLowerCase());
+const NUMERIC = {inputMode: 'decimal', autoComplete: 'off'} as const; // the keyboard of a phone
+
+/** Whether part of the date is missing or impossible: its value is empty then, as if nothing had been entered. */
+function hasBadDate(form: HTMLFormElement) {
+  return form.querySelector<HTMLInputElement>('input[type="date"]')!.validity.badInput;
 }
 
-function amount(text: string) {
-  return text === '' ? null : Number(text);
+/** What to say of a number that can be two. */
+function twoWays(name: string, written: string, typed: Typed) {
+  if (typeof typed === 'string' || 'number' in typed) return null;
+  return t().form.twoWays(name, written.trim(), typed.withDecimals, typed.without);
+}
+
+function numberOf(typed: Typed) {
+  return typeof typed === 'object' && 'number' in typed ? typed.number : null;
+}
+
+/** Whether the component is still on the page. */
+function useShown() {
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
+  return shown;
 }
 
 function confirmation({type, shares, symbol, date, price}: Schemas['RecordedTransaction']) {
-  if (type === 'scrip') {
-    return `Received ${general(shares)} ${symbol} as a scrip dividend on ${date}, worth ${number(price, 4)} each.`;
-  }
-  const verb = {buy: 'Bought', company_equity: 'Bought (company equity)', sell: 'Sold'}[type];
-  return `${verb} ${general(shares)} ${symbol} on ${date} at ${number(price, 4)}.`;
+  return t().form.recorded[type](general(shares), symbol, date, number(price, 4));
 }

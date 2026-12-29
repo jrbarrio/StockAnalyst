@@ -1,0 +1,2 @@
+# Git keeps every file as it was tested. Converting line endings, as core.autocrlf asks, changes what a fresh copy gets.
+* -text

@@ -48,10 +48,7 @@ class ImportService:
             self.customers.repository.split_choices(customer.id),
         )
         if len(plan.missing) > MOST_NEW_TICKERS:
-            raise FileRejected(
-                f'The file has {len(plan.missing)} tickers whose data has to be downloaded, and at most '
-                f'{MOST_NEW_TICKERS} can be at once. Divide it into several files, and import the oldest rows first.'
-            )
+            raise FileRejected('file_with_too_many_tickers', count=len(plan.missing), most=MOST_NEW_TICKERS)
         return ImportPreview(plan, file.unused_columns, self._missing_rates(plan))
 
     def download(self, symbol) -> str:
@@ -60,7 +57,7 @@ class ImportService:
         the right one."""
         symbol = normalize_symbol(symbol)
         if not symbol:
-            raise InvalidInput('empty ticker symbol')
+            raise InvalidInput('symbol_missing')
         self.loader.load_new(symbol, needs_currency=True)
         return symbol
 

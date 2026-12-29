@@ -14,12 +14,21 @@ interface Request {
   body: unknown;
 }
 
-/** An answer with a status other than 200. */
+/** An answer with a status other than 200. With `message`, that is what the page shows of it: one of the reasons takes its
+ * sentence from the server, and serves for any. */
 export class Failure {
+  readonly content: unknown;
+
   constructor(
     readonly status: number,
-    readonly content: unknown,
-  ) {}
+    content: {code: string; message: string} | null,
+  ) {
+    this.content = content && problem(content.code, content.message);
+  }
+}
+
+export function problem(code: string, message: string) {
+  return {code, reason: 'not_accepted', values: {detail: message.replace(/\.$/, '')}};
 }
 
 /** An answer with a file to download. */
@@ -40,7 +49,7 @@ export function serve(changes: Answers = {}) {
   vi.stubGlobal('fetch', async (address: string, {method, body}: {method: string; body?: string | Blob}) => {
     requests.push({method, address, body: typeof body === 'string' ? JSON.parse(body) : body});
     const key = `${method} ${decodeURIComponent(address.split('?')[0]!)}`;
-    if (!(key in all)) return Response.json({code: 'not_found', message: `Unexpected request: ${key}`}, {status: 404});
+    if (!(key in all)) return Response.json(problem('not_found', `Unexpected request: ${key}`), {status: 404});
     const value = all[key];
     const answer = await (typeof value === 'function' ? value(requests.at(-1)) : value);
     if (answer instanceof Response) return answer;
@@ -55,12 +64,12 @@ export function serve(changes: Answers = {}) {
 
 export function openApp(address = '/', changes: Answers = {}) {
   const requests = serve(changes);
-  render(
+  const {unmount} = render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[address]}>
         <App />
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  return {requests, user: userEvent.setup()};
+  return {requests, unmount, user: userEvent.setup()};
 }

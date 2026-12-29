@@ -7,6 +7,10 @@ purchases and sales (see domain/portfolio.py).
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Literal, get_args
+
+Language = Literal['en', 'es']
+LANGUAGES = get_args(Language)
 
 
 @dataclass(frozen=True)
@@ -26,6 +30,7 @@ class Customer:
     name: str | None = None
     created_at: datetime | None = None  # first sign-in
     last_login_at: datetime | None = None
+    language: Language | None = None  # None: not chosen, so the page follows the browser
 
     @property
     def display_name(self):

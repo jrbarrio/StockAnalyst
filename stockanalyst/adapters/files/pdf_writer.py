@@ -12,8 +12,11 @@ from pathlib import Path
 from fontTools.ttLib import TTFont
 from fpdf import FPDF
 
+from stockanalyst.adapters.files.names import EX_DATE, NAMES
+from stockanalyst.adapters.files.sheets import TRANSACTIONS
+from stockanalyst.domain.file_reading import AMOUNT, CURRENCY, DATE, NAME, PRICE, RECEIVED_AS, SHARES, TICKER, TYPE
 from stockanalyst.domain.portfolio import chart_dates
-from stockanalyst.domain.portfolio_file import RECEIVED, type_of
+from stockanalyst.domain.portfolio_file import type_of
 from stockanalyst.domain.treemap import treemap
 
 FONTS = Path(__file__).with_name('fonts')
@@ -39,8 +42,8 @@ LETTERS = set(TTFont(FONTS / f'{FONT}-Regular.ttf').getBestCmap() or ())
 class PdfWriter:
     shows_value = True
 
-    def write(self, portfolio):
-        report = Report(portfolio)
+    def write(self, portfolio, language):
+        report = Report(portfolio, language)
         report.write_summary()
         report.write_tables()
         return bytes(report.output())
@@ -48,33 +51,38 @@ class PdfWriter:
 
 @dataclass(frozen=True)
 class Column:
-    title: str
+    title: str  # its key, if it is one of those that are imported
     width: float
     align: str = 'L'
     bold: bool = False
+    colored: bool = False  # by its sign
 
 
 class Report(FPDF):
-    def __init__(self, portfolio):
+    def __init__(self, portfolio, language):
         super().__init__(orientation='landscape', format='A4')
         self.portfolio = portfolio
+        self.names = names = NAMES[language]
         self.history = portfolio.history
         self.base = portfolio.history.base_currency
-        self.exported = f'{portfolio.exported_on:%d %b %Y}'
+        self.exported = names.day(portfolio.exported_on)
         for style, name in (('', 'Regular'), ('B', 'Bold')):
             self.add_font(FONT, style, FONTS / f'{FONT}-{name}.ttf')
         self.set_auto_page_break(False)
         self.c_margin = 0
-        self.set_title(f'StockAnalyst portfolio, {self.exported}')
+        self.set_title(f'{names.report}, {self.exported}')
         self.set_creator('StockAnalyst')
-        self.set_lang('en')
+        self.set_lang(language)
         self.set_creation_date(datetime.combine(portfolio.exported_on, time(), UTC))
 
     def footer(self):
-        self.put(f'StockAnalyst portfolio · exported {self.exported}', MARGIN, HEIGHT - 9, 7, MUTED)
+        footer = f'{self.names.report} · {self.names.exported.format(self.exported)}'
+        self.put(footer, MARGIN, HEIGHT - 9, 7, MUTED)
         self.set_text_color(MUTED)
         self.set_xy(RIGHT - 40, HEIGHT - 11.6)
-        self.cell(40, 4, f'Page {self.page_no()} of {{nb}}', align='R')  # only a cell can have the number of pages
+        self.cell(
+            40, 4, self.names.page.format(self.page_no(), '{nb}'), align='R'
+        )  # only a cell can have the number of pages
 
     # --- Text ----------------------------------------------------------------------
 
@@ -114,36 +122,36 @@ class Report(FPDF):
         self.add_page()
         self.write_banner()
         top, height = 57, 122
-        self.put('Holdings', MARGIN, top - 10, 11, bold=True)
-        note = 'Size: value. Colour: price gain since purchase, without dividends.'
-        self.put(note, MARGIN, top - 5, 7, MUTED)
+        self.put(self.names.holdings, MARGIN, top - 10, 11, bold=True)
+        self.put(self.names.map_note, MARGIN, top - 5, 7, MUTED)
         self.draw_map(MARGIN, top - 2, 127, height)
         left = 160
-        self.put('Value over time', left, top - 10, 11, bold=True)
+        self.put(self.names.value_over_time, left, top - 10, 11, bold=True)
         self.draw_value(left, top - 2, RIGHT - left, height)
 
     def write_banner(self):
-        history = self.history
+        names, history = self.names, self.history
         first_day = self.portfolio.transactions[0].trade_date
         self.set_fill_color(INK)
         self.rect(MARGIN, 12, RIGHT - MARGIN, 23, style='F', round_corners=True, corner_radius=2)
         self.draw_badge(MARGIN + 5, 17)
-        self.put(f'My portfolio on {history.as_of or self.portfolio.exported_on:%d %b %Y}', 29, 20.5, 8, BANNER_TEXT)
-        value = f'{history.current_value:,.2f} {self.base}'
+        day = names.day(history.as_of or self.portfolio.exported_on)
+        self.put(names.portfolio_on.format(day), 29, 20.5, 8, BANNER_TEXT)
+        value = f'{names.figure(f"{history.current_value:,.2f}")} {self.base}'
         size = min(19, 19 * 105 / self.width_of(value, 19, bold=True))  # a very large one is written smaller
         self.put(value, 29, 29, size, GOLD, bold=True)
         figures = [
-            ('Total gain', f'{history.total_gain:+,.2f}', change(history.total_return)),
-            ('Net invested', f'{history.net_invested:,.2f}', f'since {first_day:%d %b %Y}'),
+            (names.total_gain, f'{history.total_gain:+,.2f}', names.figure(change(history.total_return))),
+            (names.net_invested, f'{history.net_invested:,.2f}', names.since.format(names.day(first_day))),
             (
-                'Dividends collected',
+                names.dividends_collected,
                 f'{history.total_dividends:,.2f}',
-                f'{history.dividends_last_year:,.2f} in 12 months',
+                names.in_12_months.format(names.figure(f'{history.dividends_last_year:,.2f}')),
             ),
-            ('Dividend yield', part(history.dividend_yield, 2), 'on the current value'),
+            (names.dividend_yield, part(history.dividend_yield, 2), names.on_the_value),
         ]
         for number_, (label, figure, note) in enumerate(figures):
-            x = 142 + 36 * number_
+            x, figure = 142 + 36 * number_, names.figure(figure)
             self.put(label, x, 19, 7, BANNER_TEXT, width=34)
             self.put(figure, x, 25, min(11, 11 * 34 / self.width_of(figure, 11, bold=True)), WHITE, bold=True)
             self.put(note, x, 30.5, 7, BANNER_TEXT, width=34)
@@ -160,7 +168,7 @@ class Report(FPDF):
         gap = 0.7
         held = [h for h in self.history.holdings if h.base_value]
         if not held:
-            self.put('There are no holdings now.', left, top + 6, 8, MUTED)
+            self.put(self.names.no_holdings, left, top + 6, 8, MUTED)
             return
         for holding, place in zip(held, treemap([h.base_value for h in held], width + gap, height + gap), strict=True):
             tile = place.width - gap, place.height - gap
@@ -173,10 +181,11 @@ class Report(FPDF):
 
     def write_tile(self, holding, x, y, width, height):
         """Only the lines that fit whole: without its ticker, the figures of a tile mean nothing."""
-        value = f'{holding.base_value:,.0f} {self.base} · {part(self.history.weight(holding))}'
+        figure = self.names.figure
+        value = f'{figure(f"{holding.base_value:,.0f}")} {self.base} · {figure(part(self.history.weight(holding)))}'
         lines = [
             (holding.symbol, 8, True, 4.5),
-            (change(holding.unrealized_return), 11, True, 10),
+            (figure(change(holding.unrealized_return)), 11, True, 10),
             (value, 7, False, 15),
         ]
         for text, size, bold, baseline in lines:
@@ -187,7 +196,7 @@ class Report(FPDF):
     def draw_value(self, left, top, width, height):
         days = chart_dates(self.history.values.index, 'max')
         if len(days) < 2:
-            self.put('There are not enough days to draw it yet.', left, top - 3, 7, MUTED)
+            self.put(self.names.few_days, left, top - 3, 7, MUTED)
             return
         value, invested = self.history.total[days].tolist(), self.history.invested_over_time[days].tolist()
         ticks = axis_ticks(min(0, *value, *invested), max(*value, *invested))
@@ -209,8 +218,8 @@ class Report(FPDF):
         self.set_draw_color(GRID)
         for tick in ticks:
             self.line(left + labels, down(tick), left + width, down(tick))
-            self.put(short(tick), left + labels - 2, down(tick) + 1, 8, MUTED, align='R')
-        for day, label in day_labels(first.date(), last.date()):
+            self.put(short(tick, self.names), left + labels - 2, down(tick) + 1, 8, MUTED, align='R')
+        for day, label in day_labels(first.date(), last.date(), self.names):
             x = across(type(first)(day)) - self.width_of(label, 8) / 2
             self.put(label, min(x, left + width - self.width_of(label, 8)), top + height - 1, 8, MUTED)
         self.set_line_width(0.45)
@@ -226,9 +235,10 @@ class Report(FPDF):
 
     def write_legend(self, x, y):
         self.draw_line([(x, y - 0.9), (x + 4, y - 0.9)], VALUE_LINE)
-        self.put('Value', x + 5.5, y, 7, MUTED)
+        value = self.names.value.partition(' (')[0]
+        self.put(value, x + 5.5, y, 7, MUTED)
         self.draw_line([(x + 16, y - 0.9), (x + 20, y - 0.9)], INVESTED_LINE, dashed=True)
-        self.put(f'Net invested, in {self.base}', x + 21.5, y, 7, MUTED)
+        self.put(self.names.net_invested_in.format(self.base), x + 21.5, y, 7, MUTED)
 
     # --- Tables --------------------------------------------------------------------
 
@@ -247,40 +257,40 @@ class Report(FPDF):
                 self.add_page()
                 y = MARGIN + 6
             if left:
-                self.write_table('Transactions', TRANSACTION_COLUMNS, left, MARGIN, y)
-            below = self.write_table('Dividends marked by hand', DIVIDEND_COLUMNS, right, SPLIT, y) if right else y
+                self.write_table(self.names.sheets[TRANSACTIONS], TRANSACTION_COLUMNS, left, MARGIN, y)
+            below = self.write_table(self.names.marked_by_hand, DIVIDEND_COLUMNS, right, SPLIT, y) if right else y
             if page == len(dividend_pages) - 1:
                 for line, note in enumerate(notes):
                     self.put(note, SPLIT, below + 4 * line, 7, MUTED)
 
     def write_holdings(self, y):
-        base = self.base
+        base, names, figure = self.base, self.names, self.names.figure
         columns = [
-            Column('Ticker', 24, bold=True),
-            Column('Name', 58),
-            Column('Shares', 20, 'R'),
-            Column('Avg cost', 21, 'R'),
-            Column('Price', 21, 'R'),
-            Column('Currency', 18, 'R'),
-            Column(f'Cost ({base})', 24, 'R'),
-            Column(f'Value ({base})', 24, 'R'),
-            Column('Weight', 15, 'R'),
-            Column(f'Dividends ({base})', 26, 'R'),
-            Column('Price gain', 18, 'R'),
+            Column(TICKER, 24, bold=True),
+            Column(NAME, 58),
+            Column(SHARES, 20, 'R'),
+            Column(names.average_cost, 21, 'R'),
+            Column(PRICE, 21, 'R'),
+            Column(CURRENCY, 18, 'R'),
+            Column(names.cost.format(base), 24, 'R'),
+            Column(names.value.format(base), 24, 'R'),
+            Column(names.weight, 15, 'R'),
+            Column(names.dividends.format(base), 26, 'R'),
+            Column(names.price_gain, 18, 'R', colored=True),
         ]
         rows = [
             [
                 held.symbol,
                 self.portfolio.stocks[held.symbol].name,
-                shares(held.shares),
-                number(held.position.avg_cost),
-                number(held.price),
+                figure(shares(held.shares)),
+                figure(number(held.position.avg_cost)),
+                figure(number(held.price)),
                 self.portfolio.stocks[held.symbol].currency,
-                number(held.base_cost),
-                number(held.base_value),
-                part(self.history.weight(held)),
-                number(held.dividends),
-                change(held.unrealized_return),
+                figure(number(held.base_cost)),
+                figure(number(held.base_value)),
+                figure(part(self.history.weight(held))),
+                figure(number(held.dividends)),
+                figure(change(held.unrealized_return)),
             ]
             for held in self.history.holdings
         ]
@@ -288,7 +298,7 @@ class Report(FPDF):
             if page:
                 self.add_page()
                 y = MARGIN + 6
-            y = self.write_table('Holdings', columns, shown, MARGIN, y)
+            y = self.write_table(names.holdings, columns, shown, MARGIN, y)
         return y
 
     def write_table(self, title, columns, rows, x, y):
@@ -296,7 +306,8 @@ class Report(FPDF):
         self.put(title, x, y, 11, bold=True)
         width = sum(column.width for column in columns)
         y += TITLE - ROW + 1
-        self.write_row([column.title for column in columns], columns, x, y - 1.5, MUTED, heading=True)
+        titles = [self.names.columns.get(column.title, column.title) for column in columns]
+        self.write_row(titles, columns, x, y - 1.5, MUTED, heading=True)
         self.set_draw_color(INK)
         self.set_line_width(0.25)
         self.line(x, y, x + width, y)
@@ -312,7 +323,7 @@ class Report(FPDF):
         size = 7 if heading else 8
         for text, column in zip(values, columns, strict=True):
             shown = color
-            if column.title == 'Price gain' and text[0] in '+-':
+            if column.colored and not heading and text[0] in '+-':
                 shown = UP if text[0] == '+' else DOWN
             at = x + column.width if column.align == 'R' else x
             bold = column.bold and not heading
@@ -324,43 +335,44 @@ class Report(FPDF):
             x += column.width
 
     def transaction_rows(self):
+        names, figure = self.names, self.names.figure
         return [
             [
-                f'{t.trade_date:%d %b %Y}',
+                names.day(t.trade_date),
                 t.symbol,
-                type_of(t).value,
-                shares(t.shares),
-                price(t.price),
-                number(t.amount),
+                names.types[type_of(t)],
+                figure(shares(t.shares)),
+                figure(price(t.price)),
+                figure(number(t.amount)),
                 self.portfolio.stocks[t.symbol].currency,
             ]
             for t in self.portfolio.transactions
         ]
 
     def dividend_rows(self):
-        return [[f'{d.ex_date:%d %b %Y}', d.symbol, RECEIVED[d.kind]] for d in self.portfolio.dividends]
+        return [[self.names.day(d.ex_date), d.symbol, self.names.received[d.kind]] for d in self.portfolio.dividends]
 
     def notes(self):
         in_pence = any(stock.currency == 'GBp' for stock in self.portfolio.stocks.values())
+        names = self.names
         return [
-            f'Prices and amounts are in the currency of each stock{"; GBp is pence" if in_pence else ""}.',
-            'Shares added by splits are not listed.',
+            f'{names.currency_note}{names.pence_note if in_pence else ""}.',
+            names.splits_note,
             '',
-            'This PDF is for reading. To import the portfolio into StockAnalyst,',
-            'export it as CSV or Excel.',
+            *names.reading_notes,
         ]
 
 
 TRANSACTION_COLUMNS = [
-    Column('Date', 25),
-    Column('Ticker', 25, bold=True),
-    Column('Type', 28),
-    Column('Shares', 20, 'R'),
-    Column('Price', 23, 'R'),
-    Column('Amount', 25, 'R'),
-    Column('Currency', 15, 'R'),
+    Column(DATE, 25),
+    Column(TICKER, 25, bold=True),
+    Column(TYPE, 28),
+    Column(SHARES, 20, 'R'),
+    Column(PRICE, 23, 'R'),
+    Column(AMOUNT, 25, 'R'),
+    Column(CURRENCY, 15, 'R'),
 ]
-DIVIDEND_COLUMNS = [Column('Ex-dividend date', 40), Column('Ticker', 35, bold=True), Column('Received as', 28)]
+DIVIDEND_COLUMNS = [Column(EX_DATE, 40), Column(TICKER, 35, bold=True), Column(RECEIVED_AS, 28)]
 
 
 def in_pages(rows, y, space=0):
@@ -398,11 +410,18 @@ def change(value):
     return NOTHING if value is None else f'{value:+.1%}'
 
 
-def short(amount):
-    for size, suffix in ((1e12, 'T'), (1e9, 'B'), (1e6, 'M'), (1e3, 'k')):
+def short(amount, names):
+    """An amount of the axis. In Spanish the largest unit is the million, as a billion is another number."""
+    units = ((1e6, ' M'),) if names.decimal_comma else ((1e12, 'T'), (1e9, 'B'), (1e6, 'M'), (1e3, 'k'))
+    for size, suffix in units:
         if abs(amount) >= size:
-            return f'{amount / size:,.4g}{suffix}'
-    return f'{amount:.4g}'
+            return names.figure(f'{shortest(amount / size)}{suffix}')
+    return names.figure(shortest(amount))
+
+
+def shortest(amount):
+    """With up to four digits, or those of its whole part."""
+    return f'{amount:,.4g}' if abs(amount) < 1e4 else f'{amount:,.0f}'
 
 
 def axis_ticks(low, high):
@@ -413,7 +432,7 @@ def axis_ticks(low, high):
     return [step * n for n in range(math.floor(low / step), max(math.ceil(high / step), 1) + 1)]
 
 
-def day_labels(first: date, last: date):
+def day_labels(first: date, last: date, names):
     """(day, label) of the axis: the beginning of each year or, with less than two, of some months."""
     years = [date(year, 1, 1) for year in range(first.year + 1, last.year + 1)]
     if len(years) >= 2:
@@ -421,8 +440,8 @@ def day_labels(first: date, last: date):
     months = [date(first.year + n // 12, n % 12 + 1, 1) for n in range(first.month, first.month + 24)]
     months = [day for day in months if day <= last]
     if not months:
-        return [(first, f'{first:%d %b %Y}')]
-    return [(day, f'{day:%b %Y}') for day in months[:: math.ceil(len(months) / 6)]]
+        return [(first, names.day(first))]
+    return [(day, names.month(day)) for day in months[:: math.ceil(len(months) / 6)]]
 
 
 def map_color(gain):

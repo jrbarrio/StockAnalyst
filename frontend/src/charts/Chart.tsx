@@ -1,5 +1,7 @@
 import {useEffect, useRef} from 'react';
 import {BORDER, GRID, MUTED, TEXT, TOOLTIP} from '../theme';
+import {currentLanguage} from '../language';
+import {SPANISH} from './spanish';
 
 type Properties = Record<string, unknown>;
 
@@ -20,7 +22,15 @@ const AXIS = {
   tickfont: {color: MUTED, size: 12},
 };
 const X_AXIS = {...AXIS, showgrid: false};
-const CONFIG = {displaylogo: false, responsive: true, modeBarButtonsToRemove: ['lasso2d', 'select2d']};
+const CONFIG = {
+  displaylogo: false,
+  responsive: true,
+  modeBarButtonsToRemove: ['lasso2d', 'select2d'],
+  locales: {es: SPANISH},
+};
+// Without them, Plotly writes B for thousands of millions, which in Spanish is another number.
+const SPANISH_AXIS = {exponentformat: 'none', separatethousands: true};
+const SPANISH_DATES = {hoverformat: '%d %b %Y'}; // by itself, Plotly would write 24 dic, 2026
 
 /** A Plotly chart with its title above and its legend below, so that neither covers it on a phone. */
 export function Chart({title, height, traces, layout = {}}: Figure) {
@@ -28,7 +38,8 @@ export function Chart({title, height, traces, layout = {}}: Figure) {
   useEffect(() => {
     let replaced = false;
     void plotly().then(({default: Plotly}) => {
-      if (!replaced && element.current) void Plotly.react(element.current, traces, complete(layout, height), CONFIG);
+      if (!replaced && element.current)
+        void Plotly.react(element.current, traces, complete(layout, height), {...CONFIG, locale: currentLanguage()});
     });
     return () => {
       replaced = true;
@@ -50,13 +61,19 @@ export function Chart({title, height, traces, layout = {}}: Figure) {
 }
 
 function complete(layout: Properties, height: number) {
+  const inSpanish = currentLanguage() === 'es';
+  const y = inSpanish ? {...AXIS, ...SPANISH_AXIS} : AXIS;
   const axes = Object.fromEntries(
     Object.entries({xaxis: {}, yaxis: {}, ...layout}).map(([name, value]) => [
       name,
       name === 'xaxis'
-        ? {...X_AXIS, ...(value as Properties)}
+        ? {
+            ...X_AXIS,
+            ...(inSpanish && (value as Properties).type === 'date' && SPANISH_DATES),
+            ...(value as Properties),
+          }
         : name.startsWith('yaxis')
-          ? {...AXIS, ...(value as Properties)}
+          ? {...y, ...(value as Properties)}
           : value,
     ]),
   );
@@ -69,6 +86,7 @@ function complete(layout: Properties, height: number) {
     font: {family: 'Red Hat Text, sans-serif', color: TEXT, size: 12},
     legend: {orientation: 'h', yref: 'container', yanchor: 'bottom', y: 0, x: 0, font: {color: MUTED}},
     hoverlabel: {bgcolor: TOOLTIP, bordercolor: BORDER, font: {color: TEXT}},
+    ...(inSpanish && {separators: ',.'}),
     ...axes,
   };
 }

@@ -1,16 +1,17 @@
 import type {Schemas} from '../api/client';
-import {capitalize} from '../format';
+import {t} from '../texts';
+import type {CriterionValues} from '../texts/reasons';
 
 type ScreenData = Schemas['Screen'];
 
 const COLORS: Record<ScreenData['verdict'], string> = {
-  'all criteria met': 'green',
-  'fundamentals met, timing signals pending': 'orange',
-  'fundamentals not met': 'red',
+  all_met: 'green',
+  timing_pending: 'orange',
+  not_met: 'red',
 };
 
 export function Verdict({verdict}: {verdict: ScreenData['verdict']}) {
-  return <strong className={`verdict ${COLORS[verdict]}`}>{capitalize(verdict)}</strong>;
+  return <strong className={`verdict ${COLORS[verdict]}`}>{t().verdicts[verdict]}</strong>;
 }
 
 /** Which of the criteria for undervalued stocks with continuous dividends the stock meets. */
@@ -19,16 +20,14 @@ export function Screen({screen}: {screen: ScreenData}) {
   return (
     <div className="card stack">
       <p>
-        <strong>Dividend value criteria:</strong> <Verdict verdict={screen.verdict} />
-        {` (${screen.fundamentals_met}/${screen.fundamentals} fundamentals, ${screen.timing_met}/${screen.timing} timing signals)`}
+        <strong>{t().screen.title}</strong> <Verdict verdict={screen.verdict} />
+        {` ${t().screen.counts(`${screen.fundamentals_met}/${screen.fundamentals}`, `${screen.timing_met}/${screen.timing}`)}`}
       </p>
       <div className="halves">
-        <Criteria title="Fundamentals (all needed)" criteria={of('fundamental')} />
-        <Criteria title={`Timing (at least ${screen.min_timing})`} criteria={of('timing')} />
+        <Criteria title={t().screen.fundamentals} criteria={of('fundamental')} />
+        <Criteria title={t().screen.timing(screen.min_timing)} criteria={of('timing')} />
       </div>
-      <p className="caption">
-        A mechanical check of your criteria for undervalued stocks with continuous dividends, not investment advice.
-      </p>
+      <p className="caption">{t().screen.notAdvice}</p>
     </div>
   );
 }
@@ -37,13 +36,19 @@ function Criteria({title, criteria}: {title: string; criteria: Schemas['Criterio
   return (
     <div className="stack">
       <h4>{title}</h4>
-      {criteria.map(({name, met, detail}) => (
-        <p key={name}>
-          <span className={met ? 'green' : met === null ? 'muted' : 'red'}>{met ? '✓' : met === null ? '–' : '✗'}</span>
-          {` ${name} `}
-          <span className="muted">· {detail}</span>
-        </p>
-      ))}
+      {criteria.map(({key, met, values}) => {
+        const {name, detail, unknown} = t().criteria[key];
+        const compared = values as CriterionValues;
+        return (
+          <p key={key}>
+            <span className={met ? 'green' : met === null ? 'muted' : 'red'}>
+              {met ? '✓' : met === null ? '–' : '✗'}
+            </span>
+            {` ${name(compared)} `}
+            <span className="muted">· {met === null ? unknown : detail(compared)}</span>
+          </p>
+        );
+      })}
     </div>
   );
 }

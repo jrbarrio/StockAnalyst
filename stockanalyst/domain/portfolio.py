@@ -21,7 +21,7 @@ from enum import StrEnum
 import pandas as pd
 
 from stockanalyst.domain.dates import calendar_years, timestamp
-from stockanalyst.domain.errors import InvalidInput
+from stockanalyst.domain.errors import InvalidInput, Values
 from stockanalyst.domain.prices import WEEKLY_PERIODS
 
 BUY, SELL = 'buy', 'sell'
@@ -66,21 +66,21 @@ def check_transaction(side, shares, trade_date, price, today, company_equity=Fal
     """The rules that a purchase or sale has to follow, whatever its ticker is; `price` is None if it isn't known yet.
     Raises InvalidInput."""
     if side not in (BUY, SELL):
-        raise InvalidInput(f'unknown transaction type {side!r}')
+        raise InvalidInput('unknown_type', written=side)
     if company_equity and side != BUY:
-        raise InvalidInput('only purchases can be company equity')
+        raise InvalidInput('only_purchases_are_company_equity')
     if scrip_dividend and (side != BUY or company_equity):
-        raise InvalidInput('a scrip dividend is shares received, not a sale or a company equity purchase')
+        raise InvalidInput('scrip_is_received')
     if not shares > 0:
-        raise InvalidInput('enter how many shares (more than 0)')
+        raise InvalidInput('shares_missing')
     if trade_date > today:
-        raise InvalidInput("the date can't be in the future")
+        raise InvalidInput('date_in_the_future')
     if trade_date < EARLIEST_TRADE_DATE:
-        raise InvalidInput(f"the date can't be before {EARLIEST_TRADE_DATE:%d %b %Y}")
+        raise InvalidInput('date_too_early', date=EARLIEST_TRADE_DATE)
     if price is not None and not price >= 0:
-        raise InvalidInput("the price can't be negative")
+        raise InvalidInput('price_negative')
     if max(shares, price or 0) > LARGEST_QUANTITY:
-        raise InvalidInput(f"shares and prices can't be more than {LARGEST_QUANTITY:,.0f}")
+        raise InvalidInput('number_too_large', most=LARGEST_QUANTITY)
 
 
 @dataclass(frozen=True)
@@ -164,6 +164,12 @@ class OversoldError(ValueError):
         super().__init__(f'selling {sold:g} {symbol} on {trade_date} but only {held:g} held')
         self.symbol = symbol
         self.trade_date = trade_date
+        self.sold = sold
+        self.held = round(held, 8)  # adding fractions leaves others: 0.1 + 0.2 is 0.30000000000000004
+
+    @property
+    def values(self) -> Values:
+        return {'symbol': self.symbol, 'date': self.trade_date, 'sold': self.sold, 'held': self.held}
 
 
 def position(symbol, transactions):

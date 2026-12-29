@@ -1,7 +1,7 @@
 /** What each tool of the Copilot does: the same requests as the pages, and what the model gets of their answers. */
 import type {Schemas} from '../api/client';
 import * as queries from '../api/queries';
-import {periodLabel} from '../components/periods';
+import type {Text, Texts} from '../texts';
 
 type Use = NonNullable<Schemas['CheckedCall']['use']>;
 type Name = Use['tool'];
@@ -15,7 +15,7 @@ export function needsConfirmation(use: Use): use is ConfirmedUse {
 
 interface Tool<N extends Name> {
   /** What it looks up, for the customer. */
-  label: (use: UseOf<N>) => string;
+  label: (use: UseOf<N>, texts: Texts) => string;
   read: (use: UseOf<N>) => Promise<unknown>;
 }
 
@@ -23,42 +23,41 @@ const MOST_DATES = 60;
 const LONGEST_RESULT = 60_000; // characters; the API accepts no more
 
 const get = queries.lookUp;
-const of = (what: string, symbol?: string | null) => (symbol ? `${what} of ${symbol}` : what);
 
 const TOOLS: {[N in ReadingUse['tool']]: Tool<N>} = {
   get_portfolio: {
-    label: ({period}) => `Portfolio, ${periodLabel(period)}`,
+    label: ({period}, {copilot, periods}) => copilot.tools.portfolio(periods[period]),
     read: async ({period}) => {
       const portfolio = await get(queries.portfolioQuery(period));
       return portfolio && {...portfolio, chart: portfolio.chart && evolution(portfolio.chart)};
     },
   },
   list_transactions: {
-    label: ({symbol}) => of('Transactions', symbol),
+    label: ({symbol}, {copilot}) => copilot.tools.transactions(symbol ?? null),
     read: async ({symbol}) => (await get(queries.transactionsQuery)).filter(isOf(symbol)),
   },
   get_dividends: {
-    label: ({symbol}) => of('Dividends received', symbol),
+    label: ({symbol}, {copilot}) => copilot.tools.dividends(symbol ?? null),
     read: async ({symbol}) => {
       const dividends = await get(queries.dividendsQuery);
       return dividends && symbol ? dividendsOf(dividends, symbol) : dividends;
     },
   },
   get_expected_dividends: {
-    label: () => 'Dividends expected',
+    label: (_, {copilot}) => copilot.tools.expectedDividends,
     read: ({group_by}) => get(queries.projectionQuery(group_by)),
   },
   get_alerts: {
-    label: ({symbol}) => of('Alerts', symbol),
+    label: ({symbol}, {copilot}) => copilot.tools.alerts(symbol ?? null),
     read: async ({symbol}) => (await get(queries.alertsQuery)).alerts.filter(isOf(symbol)),
   },
-  list_followed_tickers: {label: () => 'Followed tickers', read: () => get(queries.watchlistQuery)},
+  list_followed_tickers: {label: (_, {copilot}) => copilot.tools.followed, read: () => get(queries.watchlistQuery)},
   get_ticker: {
-    label: ({symbol}) => `${symbol} at a glance`,
+    label: ({symbol}, {copilot}) => copilot.tools.glance(symbol),
     read: ({symbol}) => get(queries.tickerQuery(symbol)),
   },
   get_prices: {
-    label: ({symbol, period}) => `Prices of ${symbol}, ${periodLabel(period)}`,
+    label: ({symbol, period}, {copilot, periods}) => copilot.tools.prices(symbol, periods[period]),
     read: async ({symbol, period}) => {
       const prices = await get(queries.pricesQuery(symbol, period));
       if (!prices) return null;
@@ -67,19 +66,19 @@ const TOOLS: {[N in ReadingUse['tool']]: Tool<N>} = {
     },
   },
   get_technical_analysis: {
-    label: ({symbol}) => `Technical analysis of ${symbol}`,
+    label: ({symbol}, {copilot}) => copilot.tools.technical(symbol),
     read: ({symbol}) => get(queries.technicalQuery(symbol)),
   },
   get_indicators: {
-    label: ({symbol, period}) => `Indicators of ${symbol}, ${periodLabel(period)}`,
+    label: ({symbol, period}, {copilot, periods}) => copilot.tools.indicators(symbol, periods[period]),
     read: async ({symbol, period}) => thinned(await get(queries.indicatorsQuery(symbol, period))),
   },
   get_statement: {
-    label: ({symbol, statement}) => `${STATEMENTS[statement]} of ${symbol}`,
+    label: ({symbol, statement}, {copilot, statements}) => copilot.tools.statement(symbol, statements[statement]),
     read: ({symbol, statement, frequency}) => get(queries.statementQuery(symbol, statement, frequency)),
   },
   get_ticker_dividends: {
-    label: ({symbol}) => `Dividends of ${symbol}`,
+    label: ({symbol}, {copilot}) => copilot.tools.tickerDividends(symbol),
     read: async ({symbol}) => {
       const dividends = await get(queries.tickerDividendsQuery(symbol));
       const {payments, ...rest} = without(dividends, 'last_year', 'last_two_years');
@@ -87,10 +86,16 @@ const TOOLS: {[N in ReadingUse['tool']]: Tool<N>} = {
       return {...rest, payments: thinned(series)};
     },
   },
-  get_analysts: {label: ({symbol}) => `Analysts on ${symbol}`, read: ({symbol}) => get(queries.analystsQuery(symbol))},
-  get_holders: {label: ({symbol}) => `Holders of ${symbol}`, read: ({symbol}) => get(queries.holdersQuery(symbol))},
+  get_analysts: {
+    label: ({symbol}, {copilot}) => copilot.tools.analysts(symbol),
+    read: ({symbol}) => get(queries.analystsQuery(symbol)),
+  },
+  get_holders: {
+    label: ({symbol}, {copilot}) => copilot.tools.holders(symbol),
+    read: ({symbol}) => get(queries.holdersQuery(symbol)),
+  },
   get_news: {
-    label: ({symbol}) => `News of ${symbol}`,
+    label: ({symbol}, {copilot}) => copilot.tools.news(symbol),
     read: async ({symbol}) =>
       (await get(queries.newsQuery(symbol))).map(({title, provider, published_at}) => ({
         title,
@@ -99,18 +104,12 @@ const TOOLS: {[N in ReadingUse['tool']]: Tool<N>} = {
       })),
   },
 };
-const STATEMENTS: Record<Schemas['Statement'], string> = {
-  income_stmt: 'Income statement',
-  balance_sheet: 'Balance sheet',
-  cashflow: 'Cash flow',
-};
-
 function toolOf(use: ReadingUse) {
   return TOOLS[use.tool] as Tool<ReadingUse['tool']>;
 }
 
-export function labelOf(use: ReadingUse) {
-  return toolOf(use).label(use);
+export function labelOf(use: ReadingUse): Text {
+  return texts => toolOf(use).label(use, texts);
 }
 
 /** The result of a tool, as text for the model. */

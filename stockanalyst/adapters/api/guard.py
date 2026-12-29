@@ -55,7 +55,7 @@ class Guard:
     def rejection(self, scope):
         headers = Headers(scope=scope)
         if headers.get('host') != self.host:
-            return error_response(403, 'forbidden_origin', f'Open the app at {self.app_url}.')
+            return error_response(403, 'forbidden_origin', 'wrong_address', detail=self.app_url)
         if scope['method'] not in READING and headers.get('origin') != self.app_url:
-            return error_response(403, 'forbidden_origin', 'Changes are only accepted from the app itself.')
+            return error_response(403, 'forbidden_origin', 'foreign_request')
         return None

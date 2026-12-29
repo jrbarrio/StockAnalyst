@@ -16,9 +16,9 @@ from tests.ui.market import customer_data, downloadable_tickers, stored_tickers
 class ScenarioCustomerRepository(FakeCustomerRepository):
     """Gives new customers the data of the scenario their subject id starts with, e.g. 'investor:1f3a'."""
 
-    def sign_in(self, identity):
+    def sign_in(self, identity, language=None):
         is_new = (identity.provider, identity.subject) not in self.customers
-        customer = super().sign_in(identity)
+        customer = super().sign_in(identity, language)
         if is_new:
             symbols, transactions = customer_data(identity.subject.split(':')[0])
             for symbol in symbols:

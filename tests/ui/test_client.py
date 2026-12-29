@@ -59,7 +59,9 @@ def test_a_tab_that_fails_does_not_affect_the_others(sign_in):
     app = sign_in('watcher', path='/stock')
     app.page.route(
         '**/api/tickers/*/holders',
-        lambda route: route.fulfill(status=500, json={'code': 'internal', 'message': 'It failed.'}),
+        lambda route: route.fulfill(
+            status=500, json={'code': 'internal', 'reason': 'not_accepted', 'values': {'detail': 'It failed'}}
+        ),
     )
     app.open_tab('Holders')
     expect(app.alert).to_contain_text('It failed.')
@@ -73,7 +75,8 @@ def test_trying_again_after_an_outage(sign_in):
     app.page.route(
         '**/api/watchlist',
         lambda route: route.fulfill(
-            status=503, json={'code': 'storage_unavailable', 'message': 'Could not connect to the database.'}
+            status=503,
+            json={'code': 'storage_unavailable', 'reason': 'storage_unavailable', 'values': {'detail': 'refused'}},
         ),
     )
     app.go_to_link('My tickers')
@@ -135,9 +138,38 @@ def test_text_that_is_not_a_number_is_not_taken_as_an_empty_price(sign_in):
     expect(app.alert.first).to_contain_text('Check these values: price per share.')
     expect(app.panel).to_contain_text('No transactions yet')
 
-    price.press_sequentially('0')
+    price.fill('8')
     app.panel.get_by_role('button', name='Record', exact=True).click()
     expect(app.alert).to_contain_text('at 8.0000')
+
+
+@pytest.mark.spec('TX-26')
+def test_a_decimal_comma_is_not_dropped(sign_in):
+    """A number field of a browser in English gave 1035."""
+    app = sign_in('newcomer')
+    app.open_tab('Transactions')
+    app.record('FLAT.MC', 'Buy', '1,234', '10,35')
+    expect(app.alert.first).to_contain_text('Shares: "1,234" can be read in two ways: write 1.2340 or 1234.')
+    expect(app.panel).to_contain_text('No transactions yet')
+    app.record('FLAT.MC', 'Buy', '1.2340', '10,35')
+    expect(app.alert).to_contain_text('Bought 1.234 FLAT.MC')
+    expect(app.alert).to_contain_text('at 10.3500')
+
+
+@pytest.mark.spec('TX-27')
+def test_a_transaction_half_entered_stays_while_visiting_other_pages(sign_in):
+    app = sign_in('newcomer')
+    app.open_tab('Transactions')
+    app.panel.get_by_label('Ticker', exact=True).fill('FLAT.MC')
+    app.panel.get_by_label('Shares', exact=True).fill('5')
+    app.go_to_link('My profile')
+    app.go_to_link('My portfolio')
+    expect(app.panel.get_by_label('Ticker', exact=True)).to_have_value('FLAT.MC')
+    app.panel.get_by_role('button', name='Record', exact=True).click()
+    expect(app.panel).to_contain_text('Transaction history (1)')
+    app.go_to_link('My profile')
+    app.go_to_link('My portfolio')
+    expect(app.panel.get_by_label('Ticker', exact=True)).to_have_value('')
 
 
 @pytest.mark.spec('TX-12')

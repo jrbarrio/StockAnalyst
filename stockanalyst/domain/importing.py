@@ -22,7 +22,7 @@ from stockanalyst.domain.portfolio import (
     split_transactions,
 )
 from stockanalyst.domain.portfolio_file import transaction_of, type_of
-from stockanalyst.domain.written_values import quoted
+from stockanalyst.domain.written_values import shortened
 
 FAR = 100  # times: a decimal mark read as one of thousands makes a price 1,000 times larger
 
@@ -117,7 +117,7 @@ def plan_import(file: ReadFile, stocks: dict[str, StoredStock], recorded, kinds,
         try:
             read.append(as_new(written, stock))
         except InvalidInput as error:
-            plan.problems.append(Problem(str(error), written.place))
+            plan.problems.append(Problem(error.reason, error.values, written.place))
             troubled.add(written.symbol)
     already = already_recorded(read, recorded)
     for number, new in enumerate(read):
@@ -191,12 +191,14 @@ def as_new(written, stock):
 def as_transaction(written, stock):
     symbol, currency = written.symbol, SAME_CURRENCY.get(stock.currency, stock.currency)
     if written.currency != currency:
-        raise InvalidInput(f'{symbol} is quoted in {stock.currency}, not in {quoted(written.currency)}')
+        raise InvalidInput(
+            'wrong_currency', symbol=symbol, currency=stock.currency, written=shortened(written.currency)
+        )
     price = written.price
     if price is None:
         price, _ = close_on(stock.closes, written.date)
         if price is None:
-            raise InvalidInput(f'there is no {symbol} price on or before {written.date}; write the price you paid')
+            raise InvalidInput('price_missing_in_file', symbol=symbol, date=written.date)
         price = rounded_as_stored(price)
     return transaction_of(written.type, symbol, written.date, written.shares, price)
 
@@ -210,7 +212,7 @@ def check_sales(plan, stocks, recorded, split_choices, troubled):
             splits = split_transactions(own, {symbol: stocks[symbol].splits}, split_choices)
             position(symbol, [*own, *splits])
         except OversoldError as error:
-            plan.problems.append(Problem(str(error)))
+            plan.problems.append(Problem('oversold', error.values))
 
 
 def plan_choices(plan, file, stocks, traded, kinds):
@@ -218,11 +220,11 @@ def plan_choices(plan, file, stocks, traded, kinds):
     for written in file.choices:
         key = written.symbol, written.ex_date
         if written.symbol not in traded:
-            problem = f'there are no transactions of {written.symbol}, in the file or recorded'
-            plan.problems.append(Problem(problem, written.place))
+            plan.problems.append(Problem('without_transactions', {'symbol': written.symbol}, written.place))
             continue
         if seen.setdefault(key, written).kind != written.kind:
-            plan.problems.append(Problem(f'{seen[key].place} says the opposite of this dividend', written.place))
+            other = seen[key].place
+            plan.problems.append(Problem('opposite_dividend', {'row': other.row, 'sheet': other.sheet}, written.place))
             continue
         stock = stocks.get(written.symbol)
         new = NewChoice(written, stock is not None and pd.Timestamp(written.ex_date) in stock.dividends.index)

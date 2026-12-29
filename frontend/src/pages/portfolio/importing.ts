@@ -1,7 +1,8 @@
 /** The import of a file: checking it, downloading the tickers it needs and recording it. It goes on while the customer
  * is on other pages, and forgets the file when the page is reloaded. */
-import {ApiError, request, type Schemas, stopsThePage} from '../../api/client';
+import {ApiError, request, type Schemas, stopsThePage, textOf} from '../../api/client';
 import {makeChange, noticeError} from '../../api/queries';
+import type {Text} from '../../texts';
 
 export type Preview = Schemas['ImportPreview'];
 
@@ -14,7 +15,7 @@ interface ChosenFile {
 
 interface Notice {
   kind: 'warning' | 'error';
-  text: string;
+  text: Text;
 }
 
 export type State =
@@ -30,11 +31,11 @@ export type State =
 
 const CHANGED: Notice = {
   kind: 'warning',
-  text: 'Your portfolio has changed since the file was checked, so nothing was imported. This is what it would do now.',
+  text: texts => texts.importing.changed,
 };
 const UNCERTAIN: Notice = {
   kind: 'warning',
-  text: 'It is not known whether the file was imported. Check it again: what was recorded will appear as already recorded.',
+  text: texts => texts.importing.uncertain,
 };
 
 class Importing {
@@ -64,8 +65,7 @@ class Importing {
     if (this.state.step === 'saving') return;
     const signal = this.start();
     if (chosen.size > LARGEST_FILE) {
-      const text = 'The file is larger than 5 MB. Divide it into several files, and import the oldest rows first.';
-      return this.show({step: 'choosing', notice: {kind: 'error', text}});
+      return this.show({step: 'choosing', notice: {kind: 'error', text: texts => texts.importing.tooLarge}});
     }
     try {
       // Kept in memory: what is confirmed has to be what was checked, even if the file is saved again meanwhile.
@@ -73,7 +73,7 @@ class Importing {
       if (!signal.aborted) await this.check(file, signal);
     } catch {
       if (signal.aborted) return;
-      this.show({step: 'choosing', notice: {kind: 'error', text: "The file couldn't be read. Choose it again."}});
+      this.show({step: 'choosing', notice: {kind: 'error', text: texts => texts.importing.unreadable}});
     }
   }
 
@@ -187,5 +187,5 @@ function concernsThePage(error: unknown) {
 }
 
 function problem(error: unknown): Notice {
-  return {kind: 'error', text: error instanceof ApiError ? error.message : 'Something went wrong.'};
+  return {kind: 'error', text: textOf(error)};
 }

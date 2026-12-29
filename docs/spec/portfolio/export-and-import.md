@@ -13,6 +13,11 @@ them.
   shares of splits (SPL-01) nor the Scrip label of a purchase that was only recognized as such (TX-13).
 - **EXP-03** It also has the dividends that the customer marked as [cash or shares](../dividends/dividends-received.md),
   if they have transactions of that stock. A dividend that wasn't marked isn't in it.
+- **EXP-19** The files are in the language of the page, also those of the Copilot: the names of the sheets, columns and types,
+  the texts and the dates in words. The file name, the layout and the format of the CSV are the same in both. The names in
+  English and Spanish: Date, Fecha; Name, Nombre; Type, Tipo; Shares, Acciones; Price, Precio; Currency, Divisa; Amount,
+  Importe; Ex-dividend date, Fecha ex-dividendo; Received as, Recibido en. Ticker is the same. The sheets that are imported
+  are Transactions, Operaciones, and Dividends, Dividendos. The rules below give the names in English.
 - **EXP-04** The customer's name and email aren't in the file, nor the tickers without transactions.
 - **EXP-05** A stock without a known currency is exported in EUR (CUR-04).
 - **EXP-06** Without transactions there are no buttons. If they were deleted in another tab, exporting says so and the
@@ -24,7 +29,9 @@ them.
 
 - **EXP-07** One row for each transaction and each dividend marked, by date, with the columns Date, Ticker, Name, Type,
   Shares, Price, Currency and Amount. The types are `Buy`, `Company equity`, `Scrip dividend`, `Sell`, `Dividend in cash`
-  and `Dividend in shares`; the last two have only the date, the ticker and the name.
+  and `Dividend in shares`; the last two have only the date, the ticker and the name. In Spanish: `Compra`, `Plan de
+  acciones`, `Scrip dividend`, `Venta`, `Dividendo en efectivo` and `Dividendo en acciones`. "Scrip dividend" isn't
+  translated, so as not to be confused with the last one, which only marks a dividend.
 - **EXP-08** It is made for spreadsheets set to Spanish: `;` between columns, a decimal comma and no thousands separator,
   in UTF-8 with its mark. Dates are `2021-02-15`.
 - **EXP-09** A number has as many decimals as it needs, except that one of three gets a fourth: `1,7270`, because `1,727`
@@ -49,6 +56,7 @@ them.
 - **EXP-16** A report to read, on landscape A4 pages, which can't be imported and says so. The first page has the value, the
   total gain, the net invested, the dividends and their yield, the map of the holdings and the value over time, with a
   point a week. The next ones have the tables of holdings, transactions and marked dividends, whole.
+- **EXP-20** Its figures are written as on the page in that language (LAN-03, LAN-04).
 - **EXP-17** The map has the layout of [the page's](valuation-and-gains.md), with the gain of each holding as its colour,
   the strongest at 60%. A tile has only the lines that fit in it.
 - **EXP-18** A letter that the font lacks loses its accent or stroke, or becomes `?`: it has those of Western Europe. A name
@@ -64,9 +72,9 @@ them.
 
 - **IMP-03** It is known by its first bytes, not by its name. A PDF, an old Excel file (`.xls`) or one with a password, a
   damaged file and one without transactions are rejected, each with what to do.
-- **IMP-04** Limits: 5 MB, 5,000 rows, transactions and marked dividends together, and 50 tickers whose data has to be
+- **IMP-04** Limits: 5 MB, 1,000 columns up to the last one with a title, 5,000 rows, transactions and marked dividends together, and 50 tickers whose data has to be
   downloaded. An Excel file can't have more than 20 MB once uncompressed, nor a sheet more than a million cells up to the
-  last one, as a small file could otherwise take all the memory. Over them, the message says to divide the file and
+  last one, as a small file could otherwise take all the memory. Over them, the message says to delete the columns added, or to divide the file and
   import the oldest rows first. Excel files are opened in a process of their own, two at once at most, which is stopped
   if it needs more than 1 GB or 20 seconds.
 - **IMP-28** The app works with four files at once at most, exported or imported, of all the customers, so that the pages
@@ -75,10 +83,14 @@ them.
 - **IMP-05** The columns are found by their names, in any order and without regard to upper case. Name isn't needed. If
   another one is missing or repeated, the file is rejected; those that aren't of the format are named and not used. Amount
   is only needed in a CSV.
+- **IMP-31** The names of the columns, sheets and types can be those of any language, whatever that of the page, and also
+  mixed, as rows can be added to an older file. The same column in two languages is repeated, and a file with both
+  Transactions and Operaciones, or Dividends and Dividendos, is rejected. A message quotes a name as the file has it, and
+  gives one that is missing in the language of the page.
 - **IMP-06** A CSV can be in UTF-8 or Windows-1252, with `;`, `,` or tabs between columns. Empty rows are ignored.
 
-- **IMP-25** Of an Excel file (`.xlsx`, also of the kind Strict Open XML), only the sheets Transactions and Dividends are read. Both are needed, although one can be
-  empty. In Dividends, Received as is `Cash` or `Shares`. A row with nothing but its amount is empty.
+- **IMP-25** Of an Excel file (`.xlsx`, also of the kind Strict Open XML), only the sheets Transactions and Dividends are read, in either language (IMP-31). Both are needed, although one can be
+  empty. In Dividends, Received as is `Cash` or `Shares`, in Spanish `Efectivo` or `Acciones`. A row with nothing but its amount is empty.
 - **IMP-26** A cell with an error, or with a formula that nobody has calculated, is wrong: an empty price would be taken as
   the close of the day. A cell of text is read as in a CSV, and a time beside a date is ignored.
 
@@ -158,6 +170,6 @@ All the rows are checked, and each one tells its first problem:
 Code: `application/exporting.py`, `application/importing.py`, `domain/portfolio_file.py`, `domain/file_reading.py`,
 `domain/written_values.py`, `domain/importing.py`, `domain/treemap.py`, `adapters/files/`, `adapters/api/files.py`,
 `frontend/src/pages/portfolio/` (`ExportButtons.tsx`, `ImportPanel.tsx`, `importing.ts`). Tests: `tests/test_export.py`, `tests/test_excel.py`, `tests/test_pdf.py`, `tests/test_treemap.py`,
-`tests/test_import.py`,
+`tests/test_import.py`, `tests/test_file_languages.py`,
 `tests/test_written_values.py`, `tests/test_yfinance_provider.py`, `tests/test_api.py`,
 `frontend/src/pages/portfolio/Import.test.tsx`, `tests/ui/test_export_and_import.py`.

@@ -8,7 +8,7 @@ from stockanalyst.application.ports import CustomerRepository
 from stockanalyst.application.service import TickerService
 from stockanalyst.application.turns import CustomerTurns
 from stockanalyst.domain import portfolio, screening
-from stockanalyst.domain.customers import Customer, VerifiedIdentity, WatchlistItem, normalize_symbol
+from stockanalyst.domain.customers import Customer, Language, VerifiedIdentity, WatchlistItem, normalize_symbol
 from stockanalyst.domain.errors import (
     ChangesBusy,
     InvalidInput,
@@ -31,11 +31,14 @@ class CustomerService:
         self.turns = CustomerTurns()
         self.loader = loader  # downloads a ticker the first time it is added; without one, only stored tickers can be
 
-    def sign_in(self, identity: VerifiedIdentity) -> Customer:
-        """Registers the customer the first time they sign in."""
+    def sign_in(self, identity: VerifiedIdentity, language: Language | None = None) -> Customer:
+        """Registers the customer the first time they sign in. `language` is the one chosen before signing in, if any."""
         if not identity.subject or not identity.email:
-            raise InvalidInput('identity provider did not return a subject and email')
-        return self.repository.sign_in(identity)
+            raise InvalidInput('identity_incomplete')
+        return self.repository.sign_in(identity, language)
+
+    def choose_language(self, customer: Customer, language: Language):
+        self.repository.set_language(customer.id, language)
 
     def find(self, provider, subject) -> Customer | None:
         """A customer who has signed in before; None if there is none."""
@@ -96,7 +99,7 @@ class CustomerService:
         """
         symbol = normalize_symbol(symbol)
         if not symbol:
-            raise InvalidInput('empty ticker symbol')
+            raise InvalidInput('symbol_missing')
         if self.loader is not None:
             self.loader.load_new(symbol)
         elif self.tickers.last_updated(symbol) is None:
@@ -170,7 +173,7 @@ class CustomerService:
         if price is None:
             price = self.tickers.close_on(symbol, trade_date)
             if price is None:
-                raise InvalidInput(f'there is no {symbol} price on or before {trade_date}; enter the price you paid')
+                raise InvalidInput('price_missing', symbol=symbol, date=trade_date)
         transaction = Transaction(
             symbol,
             trade_date,
@@ -246,7 +249,7 @@ class CustomerService:
             if split is None:
                 raise SplitNotFound
             if not split.adds:
-                raise InvalidInput('a split that removes shares always counts')
+                raise InvalidInput('split_always_counts')
             if purchase_id is not None:
                 asked = portfolio.split_questions(own, splits).get(key)
                 if asked is None or asked.id != purchase_id:
@@ -287,10 +290,10 @@ class CustomerService:
     def set_dividend_kind(self, customer: Customer, symbol, ex_date, kind) -> None:
         """Record how a dividend payment was received: in cash or as shares (scrip)."""
         if kind not in portfolio.DIVIDEND_KINDS:
-            raise InvalidInput(f'unknown dividend type {kind!r}')
+            raise InvalidInput('unknown_dividend_kind', written=str(kind))
         symbol = normalize_symbol(symbol)
         if symbol not in self.watchlist(customer):
-            raise InvalidInput(f'{symbol} is not one of your tickers')
+            raise InvalidInput('not_followed', symbol=symbol)
         with self.turns.turn(customer.id):  # it makes a change being prepared start again
             self.repository.set_dividend_kind(customer.id, symbol, ex_date, kind)
 

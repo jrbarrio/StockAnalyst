@@ -8,16 +8,17 @@ export const customer: Schemas['Account'] = {
   email: 'ana@example.com',
   created_at: '2026-01-05T10:00:00Z',
   last_login_at: '2026-12-24T09:05:00Z',
+  language: null,
 };
 
 export const session: Schemas['SessionState'] = {sign_in_configured: true, copilot_configured: true, customer};
 
 export const screen: Schemas['Screen'] = {
-  verdict: 'fundamentals met, timing signals pending',
+  verdict: 'timing_pending',
   criteria: [
-    {name: 'P/E under 20', group: 'fundamental', met: true, detail: '12.00'},
-    {name: 'RSI under 30', group: 'timing', met: false, detail: '55.0'},
-    {name: 'Near support', group: 'timing', met: null, detail: 'Not known'},
+    {key: 'pe', group: 'fundamental', met: true, values: {most: 20, trailing_pe: 12}},
+    {key: 'rsi', group: 'timing', met: false, values: {rsi: 55, lowest_rsi: 41, days: 10}},
+    {key: 'bollinger', group: 'timing', met: null, values: {}},
   ],
   fundamentals_met: 1,
   fundamentals: 1,
@@ -33,7 +34,7 @@ export const alerts: Schemas['Alerts'] = {
       name: 'Value Iberia',
       owned: true,
       entry_signal: true,
-      screen: {...screen, verdict: 'all criteria met', timing_met: 1},
+      screen: {...screen, verdict: 'all_met', timing_met: 1},
     },
     {symbol: 'PEND.MC', name: null, owned: false, entry_signal: false, screen},
   ],
@@ -343,18 +344,18 @@ export const technical: Schemas['Technical'] = {
     bb_upper: 22,
     bb_middle: 20,
     bb_lower: 18,
-    bb_position: 'upper half',
+    bb_position: 'upper_region',
     ema_signal: 'bullish',
     ema_cross_days: 12,
+    ma_cross_days: 40,
     year_low: 15.25,
     year_high: 22.75,
     target: 22.75,
     target_change: 0.11,
   },
   risk: {annual_return: 0.15, volatility: 0.2, sharpe: 0.75, sortino: 1.1, max_drawdown: -0.12, avg_drawdown_days: 14},
-  summary: 'The price is above both averages.',
-  key_risk: 'A fall below 18.00',
-  catalyst: 'The next dividend',
+  key_risk: 'overbought',
+  catalyst: 'golden_cross',
   screen,
 };
 

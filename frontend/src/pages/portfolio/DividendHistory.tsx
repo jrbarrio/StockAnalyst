@@ -1,12 +1,12 @@
 import {useState} from 'react';
-import {request, type Schemas} from '../../api/client';
+import {request, type Schemas, textOf} from '../../api/client';
 import {useChange} from '../../api/queries';
 import {DataTable} from '../../components/DataTable';
 import {Field} from '../../components/Field';
 import {Help} from '../../components/Help';
 import {Message} from '../../components/Message';
-import {general, number} from '../../format';
-import {DIVIDEND_KINDS} from '../../labels';
+import {general, money, number} from '../../format';
+import {t} from '../../texts';
 
 type Payment = Schemas['DividendPayment'];
 
@@ -22,28 +22,29 @@ export function DividendHistory({dividends}: {dividends: Schemas['Dividends']}) 
   const names = new Map(payments.map(({symbol, name}) => [symbol, name]));
   return (
     <>
-      <h2>Dividend history</h2>
-      <Field label="Ticker">
+      <h2>{t().dividends.history}</h2>
+      <Field label={t().words.ticker}>
         {id => (
           <select id={id} value={received.symbol ?? ''} onChange={event => setChosen(event.target.value)}>
-            <option value="">All tickers</option>
+            <option value="">{t().dividends.allTickers}</option>
             {totals.map(
               ({symbol}) => symbol && <option key={symbol} value={symbol}>{`${symbol} · ${names.get(symbol)}`}</option>,
             )}
           </select>
         )}
       </Field>
-      {change.isError && <Message kind="error">{change.error.message}</Message>}
+      {change.isError && <Message kind="error">{textOf(change.error)(t())}</Message>}
       <DataTable
         className="payments"
         headers={[
-          'Ex-dividend date',
-          'Ticker',
-          'Shares',
+          t().words.exDividendDate,
+          t().words.ticker,
+          t().words.shares,
           <PerShare />,
-          `Amount (${currency})`,
+          t().words.amountIn(currency),
           <span className="with-help">
-            Received as<Help>In cash, or as new shares instead of cash (scrip dividend)</Help>
+            {t().words.receivedAs}
+            <Help>{t().dividends.receivedAsHelp}</Help>
           </span>,
         ]}
         rows={shown.map(payment => [
@@ -60,11 +61,12 @@ export function DividendHistory({dividends}: {dividends: Schemas['Dividends']}) 
         ])}
       />
       <p className="caption">
-        {`${received.payments} payments: ${number(received.cash)} ${currency} collected in cash; ${number(received.scrip)} ` +
-          `${currency} taken as scrip shares. Cash dividends count as dividends collected; scrip dividends count as the shares ` +
-          `you received. ${received.suggested} of the scrip ones are suggested because a small purchase of the same stock ` +
-          '(worth about the dividend) was recorded around the ex-dividend date; check them. You can change how any payment was ' +
-          'received, except those recorded as a Scrip dividend transaction.'}
+        {t().dividends.totals(
+          received.payments,
+          money(received.cash, currency),
+          money(received.scrip, currency),
+          received.suggested,
+        )}
       </p>
     </>
   );
@@ -73,7 +75,8 @@ export function DividendHistory({dividends}: {dividends: Schemas['Dividends']}) 
 export function PerShare() {
   return (
     <span className="with-help">
-      Per share<Help>In the ticker's currency</Help>
+      {t().words.perShare}
+      <Help>{t().dividends.perShareHelp}</Help>
     </span>
   );
 }
@@ -88,23 +91,18 @@ function ReceivedAs({payment: {symbol, ex_date: date, kind, recorded}, disabled,
   return (
     <span className="with-help">
       <select
-        aria-label={`${symbol} dividend of ${date} received as`}
+        aria-label={t().dividends.receivedAs(symbol, date)}
         value={kind}
         disabled={disabled || recorded}
         onChange={event => onChange(event.target.value as Payment['kind'])}
       >
-        {Object.entries(DIVIDEND_KINDS).map(([value, label]) => (
+        {Object.entries(t().dividendKinds).map(([value, label]) => (
           <option key={value} value={value}>
             {label}
           </option>
         ))}
       </select>
-      {recorded && (
-        <Help>
-          Scrip dividends recorded as transactions stay scrip: to receive them in cash, delete the Scrip dividend
-          transaction in Transactions, or change its type.
-        </Help>
-      )}
+      {recorded && <Help>{t().dividends.recorded}</Help>}
     </span>
   );
 }

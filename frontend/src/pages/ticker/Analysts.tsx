@@ -8,6 +8,7 @@ import {Loaded} from '../../components/Loaded';
 import {Message} from '../../components/Message';
 import {Metric, Metrics} from '../../components/Metric';
 import {NOTHING, number, signedPercent, title} from '../../format';
+import {t} from '../../texts';
 
 export function Analysts({symbol}: {symbol: string}) {
   return (
@@ -15,21 +16,24 @@ export function Analysts({symbol}: {symbol: string}) {
       {({consensus, opinions, targets, trends}) => (
         <>
           <Metrics columns={5}>
-            <Metric label="Consensus" value={consensus ? title(consensus) : NOTHING} />
-            <Metric label="Analysts" value={opinions || NOTHING} />
+            <Metric
+              label={t().analysts.consensus}
+              value={consensus ? <span lang="en">{title(consensus)}</span> : NOTHING}
+            />
+            <Metric label={t().analysts.count} value={opinions || NOTHING} />
             {targets && (
               <>
                 <Metric
-                  label="Target (mean)"
+                  label={t().analysts.mean}
                   value={number(targets.mean)}
-                  delta={targets.upside === null ? null : `${signedPercent(targets.upside, 1)} vs price`}
+                  delta={targets.upside === null ? null : t().analysts.againstPrice(signedPercent(targets.upside, 1))}
                 />
-                <Metric label="Target (low)" value={number(targets.low)} />
-                <Metric label="Target (high)" value={number(targets.high)} />
+                <Metric label={t().analysts.low} value={number(targets.low)} />
+                <Metric label={t().analysts.high} value={number(targets.high)} />
               </>
             )}
           </Metrics>
-          {trends.length ? <Ratings trends={trends} /> : <Message>No analyst recommendations returned.</Message>}
+          {trends.length ? <Ratings trends={trends} /> : <Message>{t().analysts.none}</Message>}
         </>
       )}
     </Loaded>

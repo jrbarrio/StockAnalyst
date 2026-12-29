@@ -11,7 +11,7 @@ the spec states what it does and links to [known gaps](known-gaps.md).
 
 | Area | Document | Covers |
 |---|---|---|
-| Accounts | [Sign-in and profile](accounts/sign-in-and-profile.md) | Google sign-in, registration, profile page, data isolation |
+| Accounts | [Sign-in and profile](accounts/sign-in-and-profile.md) | Google sign-in, registration, profile page, language of the account, data isolation |
 | Tickers | [Followed tickers](tickers/followed-tickers.md) | My tickers and Observation lists, adding and removing |
 | | [Ticker details](tickers/ticker-details.md) | Header, At a glance, chart, profile, financials, dividends, analysts, holders, news |
 | | [Technical analysis](tickers/technical-analysis.md) | Indicators, signals, 12-month target, risk metrics |
@@ -28,6 +28,7 @@ the spec states what it does and links to [known gaps](known-gaps.md).
 
 | Document | Covers |
 |---|---|
+| [Languages](system/languages.md) | English and Spanish: texts, figures and dates |
 | [Architecture](system/architecture.md) | Layers, components, dependency rule, caching, errors |
 | [Data model](system/data-model.md) | Tables, relations, constraints |
 | [Market data loading](system/market-data-loading.md) | What is downloaded from Yahoo Finance, when, and how it is stored |
@@ -41,7 +42,7 @@ the spec states what it does and links to [known gaps](known-gaps.md).
 | My portfolio (default) | `/` | Tabs: Value, Transactions, Dividends |
 | My tickers | `/stock` | Followed tickers in the sidebar, details of the selected one |
 | Alerts | `/alerts` | Followed tickers in a grid and ranked by the dividend value criteria, and the criteria of the selected one |
-| My profile | `/profile` | Account data |
+| My profile | `/profile` | Account data and the language of the app |
 
 ## Conventions
 

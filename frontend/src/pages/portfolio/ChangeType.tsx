@@ -1,7 +1,7 @@
 import {useEffect, useId, useRef, useState} from 'react';
 import type {Schemas} from '../../api/client';
 import {placeBy} from '../../components/placing';
-import {TRANSACTION_TYPES} from '../../labels';
+import {t} from '../../texts';
 
 type Type = Schemas['NewTransaction']['type'];
 
@@ -74,7 +74,7 @@ export function ChangeType({transaction, recorded, disabled, onChange}: Props) {
         onMouseDown={event => open && event.preventDefault()} // the list would lose the focus, and the click open it again
         onClick={() => (open ? close() : setOpen(true))}
       >
-        Change type
+        {t().history.changeType}
       </button>
       {open && !disabled && (
         <div
@@ -83,15 +83,15 @@ export function ChangeType({transaction, recorded, disabled, onChange}: Props) {
           className="type-list"
           popover="manual"
           role="group"
-          aria-label={`Type of ${transaction}`}
+          aria-label={t().history.typeOf(transaction)}
           tabIndex={-1} // where buttons don't take the focus when clicked, it stays in the list
         >
-          <p className="caption">Recorded as {TRANSACTION_TYPES[recorded]}. Change to:</p>
-          {(Object.keys(TRANSACTION_TYPES) as Type[])
+          <p className="caption">{t().history.changeTo(t().transactionTypes[recorded])}</p>
+          {(Object.keys(t().transactionTypes) as Type[])
             .filter(type => type !== recorded)
             .map(type => (
               <button key={type} type="button" className="button" onClick={() => choose(type)}>
-                {TRANSACTION_TYPES[type]}
+                {t().transactionTypes[type]}
               </button>
             ))}
         </div>

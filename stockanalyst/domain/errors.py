@@ -1,13 +1,125 @@
-from typing import Literal
+from datetime import date, datetime
+from typing import Literal, TypedDict, Unpack
+
+InputReason = Literal[
+    'unknown_type',
+    'only_purchases_are_company_equity',
+    'scrip_is_received',
+    'shares_missing',
+    'date_in_the_future',
+    'date_too_early',
+    'price_negative',
+    'number_too_large',
+    'identity_incomplete',
+    'symbol_missing',
+    'price_missing',
+    'price_missing_in_file',
+    'split_always_counts',
+    'unknown_dividend_kind',
+    'not_followed',
+    'nothing_to_export',
+    'wrong_currency',
+]
+UnreadableReason = Literal[
+    'digits_lost',
+    'not_a_number',
+    'number_in_two_ways',
+    'number_out_of_range',
+    'not_a_date',
+    'date_in_two_ways',
+    'date_is_a_number',
+    'date_missing',
+    'type_missing',
+    'not_a_type',
+    'received_as_missing',
+    'not_received_as',
+    'ticker_missing',
+    'not_a_ticker',
+    'currency_missing',
+    'amount_without_price',
+    'amount_missing',
+    'amount_wrong',
+    'dividend_with_figures',
+]
+FileReason = Literal[
+    'file_too_large',
+    'file_damaged',
+    'file_without_rows',
+    'file_with_too_many_rows',
+    'file_with_too_many_columns',
+    'file_with_too_many_tickers',
+    'excel_too_large',
+    'excel_too_old',
+    'pdf_not_imported',
+    'columns_missing',
+    'columns_repeated',
+    'sheet_missing',
+    'sheets_repeated',
+    'numbers_mixed',
+    'dates_mixed',
+]
+RowReason = Literal[InputReason, UnreadableReason, 'oversold', 'without_transactions', 'opposite_dividend']
 
 
-class InvalidInput(ValueError):
-    """What the customer entered can't be accepted. The message is written for them."""
+class Written(TypedDict):
+    """A value of a file, and where it is."""
+
+    text: str
+    row: int
+    sheet: str | None
 
 
-class FileRejected(Exception):
-    """A file that can't be imported as a whole: the same one would be rejected again. The message is written for the
-    customer."""
+class Values(TypedDict, total=False):
+    """What goes in the sentence of a reason. Each one has only those that it needs."""
+
+    symbol: str
+    date: date
+    until: datetime
+    sold: float
+    held: float
+    count: int
+    most: float
+    fields: list[str]
+    detail: str
+    currency: str
+    written: str  # by the customer, perhaps shortened
+    column: str  # where it is written, as the file calls it
+    with_decimals: str  # how to write it if it has them, and if it doesn't
+    without_decimals: str
+    dates: list[date]  # the two that it can be
+    amount: float
+    shares: float
+    price: float
+    columns: list[str]  # by their keys those that are missing, and as the file calls them those repeated
+    sheet: str | None  # by its key the one that is missing, and else as the file calls it
+    sheets: list[str]  # as the file calls them
+    row: int
+    found: list[Written]
+
+
+class WithReason[R: str](Exception):
+    """An error that the customer is told about: the client writes the sentence of its reason, in their language."""
+
+    def __init__(self, reason: R, **values: Unpack[Values]):
+        super().__init__(reason)
+        self.reason = reason
+        self.values = values
+
+    def __str__(self):
+        """For the log."""
+        return ' '.join([self.reason, *(f'{name}={value}' for name, value in self.values.items())])
+
+
+class InvalidInput(WithReason[InputReason], ValueError):
+    """What the customer entered can't be accepted."""
+
+
+class Unreadable(WithReason[UnreadableReason], ValueError):
+    """A value of a file that can't be read, or that can be read in two ways."""
+
+
+class FileRejected(WithReason[FileReason]):
+    """A file that can't be imported as a whole: the same one would be rejected again."""
 
 
 class ImportChanged(Exception):
@@ -31,6 +143,8 @@ class TransactionsChanged(Exception):
 
     def __init__(self, symbol, count):
         super().__init__(f'{symbol} now has {count} recorded transaction{"" if count == 1 else "s"}')
+        self.symbol = symbol
+        self.count = count
 
 
 class TransactionNotFound(Exception):

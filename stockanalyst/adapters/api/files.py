@@ -8,8 +8,8 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from stockanalyst.adapters.api import schemas
 from stockanalyst.adapters.api.dependencies import Services, SignedInCustomer
-from stockanalyst.adapters.api.errors import sentence
 from stockanalyst.adapters.api.transactions import type_of
+from stockanalyst.domain.customers import Language
 from stockanalyst.domain.errors import FileRejected, FilesBusy
 
 MEDIA_TYPES = {
@@ -40,9 +40,9 @@ def turn():
     response_class=Response,
     responses={200: {'content': {media_type: {} for media_type in MEDIA_TYPES.values()}}},
 )
-def export(extension: schemas.ExportFormat, customer: SignedInCustomer, services: Services):
+def export(extension: schemas.ExportFormat, customer: SignedInCustomer, services: Services, language: Language = 'en'):
     with turn():
-        file = services.exporting.export(customer, extension)
+        file = services.exporting.export(customer, extension, language)
     return Response(
         file.content,
         media_type=MEDIA_TYPES[extension],
@@ -56,10 +56,7 @@ async def uploaded_file(request: Request, customer: SignedInCustomer):
     async for part in request.stream():
         content += part
         if len(content) > LARGEST_FILE:
-            raise FileRejected(
-                f'The file is larger than {LARGEST_FILE // 1024**2} MB. Divide it into several files, and import the '
-                'oldest rows first.'
-            )
+            raise FileRejected('file_too_large', most=LARGEST_FILE // 1024**2)
     return bytes(content)
 
 
@@ -101,7 +98,8 @@ def described(preview):
             schemas.FileProblem(
                 sheet=problem.place and problem.place.sheet,
                 row=problem.place and problem.place.row,
-                message=sentence(problem.message),
+                reason=problem.reason,
+                values=problem.values,
             )
             for problem in plan.problems
         ],

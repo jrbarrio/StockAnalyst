@@ -37,7 +37,7 @@ def info(dividend_yield=5.0, avg=4.0, payout=0.6, pe=12.0):
 
 
 def met(criteria):
-    return {c.name: c.met for c in criteria}
+    return {c.key: c.met for c in criteria}
 
 
 def test_fundamentals_of_a_cheap_steady_payer_are_all_met():
@@ -47,27 +47,27 @@ def test_fundamentals_of_a_cheap_steady_payer_are_all_met():
 def test_each_fundamental_can_fail():
     failing = met(fundamental_criteria(info(dividend_yield=3.0, payout=1.1, pe=30), STEADY, TODAY))
     assert failing == {
-        'Yield above its 5-year average': False,
-        'Payout ratio under 80%': False,
-        'Dividends every year for 5 years, no cuts': True,
-        'P/E under 20': False,
+        'yield': False,
+        'payout': False,
+        'dividends': True,
+        'pe': False,
     }
 
 
 def test_missing_years_and_cuts_break_continuity():
     gap = STEADY[calendar_years(STEADY) != 2023]
-    [c] = [c for c in fundamental_criteria(info(), gap, TODAY) if c.name.startswith('Dividends')]
-    assert not c.met and c.detail == 'No dividends in 2023'
+    [c] = [c for c in fundamental_criteria(info(), gap, TODAY) if c.key == 'dividends']
+    assert not c.met and c.values['years_without'] == [2023]
     cut = STEADY.copy()
     cut[calendar_years(cut) == 2024] = 0.2
-    [c] = [c for c in fundamental_criteria(info(), cut, TODAY) if c.name.startswith('Dividends')]
-    assert not c.met and c.detail == 'Dividend cut in 2024'
+    [c] = [c for c in fundamental_criteria(info(), cut, TODAY) if c.key == 'dividends']
+    assert not c.met and c.values['years_with_a_cut'] == [2024]
     assert annual_dividends(STEADY, TODAY).to_dict() == {y: 1.0 for y in range(2021, 2026)}
 
 
 def test_missing_data_is_not_met():
     unknown = met(fundamental_criteria(CompanyInfo(), STEADY, TODAY))
-    assert unknown['P/E under 20'] is None and unknown['Payout ratio under 80%'] is None
+    assert unknown['pe'] is None and unknown['payout'] is None
 
 
 def test_verdict_needs_the_fundamentals_and_two_timing_signals():
@@ -76,7 +76,7 @@ def test_verdict_needs_the_fundamentals_and_two_timing_signals():
     prices = prices_from(closes, start='2025-01-01')
     result = screen(info(), STEADY, prices, TODAY)
     timing = met(result.group(TIMING))
-    assert timing['RSI recovering from oversold'] and timing['Pullback toward a rising SMA 200']
+    assert timing['rsi'] and timing['sma200']
     assert result.verdict == ALL_MET
     assert len(result.group(FUNDAMENTAL)) == 4
 
@@ -87,8 +87,8 @@ def test_verdict_needs_the_fundamentals_and_two_timing_signals():
 
 
 def made_up(symbol, verdict, fundamentals, timing):
-    criteria = [Criterion(f'f{i}', FUNDAMENTAL, i < fundamentals, '') for i in range(4)] + [
-        Criterion(f't{i}', TIMING, i < timing, '') for i in range(4)
+    criteria = [Criterion('yield', FUNDAMENTAL, i < fundamentals, {}) for i in range(4)] + [
+        Criterion('rsi', TIMING, i < timing, {}) for i in range(4)
     ]
     return Alert(symbol, Screen(criteria, verdict))
 

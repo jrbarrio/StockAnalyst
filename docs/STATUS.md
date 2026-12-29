@@ -1,6 +1,6 @@
 # Status
 
-Where each change stands, as of 2026-12-26. Update it when a change is started, finished or merged. The details are in
+Where each change stands, as of 2026-12-29. Update it when a change is started, finished or merged. The details are in
 the intent and plan of each one.
 
 ## Changes
@@ -15,11 +15,12 @@ the intent and plan of each one.
 | 06 Export and import the portfolio | Implemented | Merged into `main` | [intent](changes/06-export-import/intent.md), [plan](changes/06-export-import/plan.md) |
 | 07 Change the type of a transaction | Implemented | Merged into `main` | [intent](changes/07-transaction-type/intent.md), [plan](changes/07-transaction-type/plan.md) |
 | 08 Splits already recorded | Implemented | Merged into `main` | [intent](changes/08-splits-already-recorded/intent.md), [plan](changes/08-splits-already-recorded/plan.md) |
-| 09 Export through the Copilot | Built and reviewed, to be merged | `copilot-export` | [intent](changes/09-copilot-export/intent.md), [plan](changes/09-copilot-export/plan.md) |
+| 09 Export through the Copilot | Implemented | Merged into `main` | [intent](changes/09-copilot-export/intent.md), [plan](changes/09-copilot-export/plan.md) |
+| 10 The app in several languages | Implemented | In `multi-language`, not merged yet | [intent](changes/10-multi-language/intent.md), [plan](changes/10-multi-language/plan.md) |
 
 ## Pending
 
-Change 09, to be merged. The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
+The merge of change 10. The owner's database already has its column; any other needs `make db-schema` first. The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
 
 Known defects are in [known gaps](spec/known-gaps.md).
 
@@ -38,3 +39,4 @@ What each change altered in the [diagrams](architecture/README.md):
 | 07 | Web app components | The turns that the changes of each customer take |
 | 08 | Containers, web app components | The choices about splits, among what is stored and what CustomerService does |
 | 09 | Web app components | The Copilot panel also asks to confirm an export |
+| 10 | Containers, web app components | The texts of the client in each language, the language of each customer, the API that sends reasons instead of sentences, and the names in the files |

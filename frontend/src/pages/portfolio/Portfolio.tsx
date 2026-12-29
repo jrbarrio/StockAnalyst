@@ -2,7 +2,7 @@ import {keepPreviousData, useQuery} from '@tanstack/react-query';
 import type {Schemas} from '../../api/client';
 import {portfolioQuery} from '../../api/queries';
 import {Loaded} from '../../components/Loaded';
-import {type PeriodLabel, PERIODS} from '../../components/periods';
+import type {Period} from '../../components/periods';
 import {Tabs} from '../../components/Tabs';
 import {day, money} from '../../format';
 import {useRemembered} from '../../remembered';
@@ -10,24 +10,26 @@ import {Dividends} from './Dividends';
 import {SideFigures} from './SideFigures';
 import {Transactions} from './Transactions';
 import {Value} from './Value';
+import {t, type Texts} from '../../texts';
 
 export function Portfolio() {
-  const [tab, setTab] = useRemembered('portfolio tab', 'Value');
-  const [period, setPeriod] = useRemembered<PeriodLabel>('portfolio period', '1Y');
-  const query = useQuery({...portfolioQuery(PERIODS[period]), placeholderData: keepPreviousData});
+  const [tab, setTab] = useRemembered<keyof Texts['portfolio']['tabs']>('portfolio tab', 'value');
+  const [period, setPeriod] = useRemembered<Period>('portfolio period', '1y');
+  const query = useQuery({...portfolioQuery(period), placeholderData: keepPreviousData});
   const portfolio = query.isSuccess ? query.data : null;
   return (
     <div className="stack">
-      <h1>My portfolio</h1>
+      <h1>{t().pages.portfolio}</h1>
       {portfolio && <ValueLine portfolio={portfolio} />}
       {portfolio && <SideFigures portfolio={portfolio} />}
       <Tabs
         active={tab}
         onChange={setTab}
+        titles={t().portfolio.tabs}
         tabs={{
-          Value: () => <Value query={query} period={period} onPeriodChange={setPeriod} />,
-          Transactions: () => <Transactions />,
-          Dividends: () => <Loaded query={query}>{valued => <Dividends hasTransactions={valued !== null} />}</Loaded>,
+          value: () => <Value query={query} period={period} onPeriodChange={setPeriod} />,
+          transactions: () => <Transactions />,
+          dividends: () => <Loaded query={query}>{valued => <Dividends hasTransactions={valued !== null} />}</Loaded>,
         }}
       />
     </div>
@@ -40,8 +42,8 @@ function ValueLine({portfolio}: {portfolio: Schemas['Portfolio']}) {
   return (
     <p className="caption">
       <strong>{money(figures.value, currency)}</strong>
-      {asOf && ` · Values as of ${day(asOf)}, the latest date with prices for all your stocks`}
-      {waiting.length > 0 && ` (newer prices are waiting for ${waiting.join(', ')})`}
+      {asOf && ` · ${t().portfolio.asOf(day(asOf))}`}
+      {waiting.length > 0 && ` ${t().portfolio.waitingFor(waiting.join(', '))}`}
     </p>
   );
 }

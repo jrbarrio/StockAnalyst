@@ -7,10 +7,10 @@ Person(customer, "Customer")
 Person(operator, "Operator")
 
 System_Boundary(stockanalyst, "StockAnalyst") {
-  Container(client, "React client", "TypeScript, React, Plotly", "Portfolio, tickers, alerts and profile pages, and the Copilot, in the browser")
+  Container(client, "React client", "TypeScript, React, Plotly", "Portfolio, tickers, alerts and profile pages, and the Copilot, in the browser. Writes every text, in English or Spanish")
   Container(api, "HTTP API", "Python, FastAPI, app.py", "Serves the client and its data, and signs customers in. Downloads data only when a customer adds or imports a ticker that is not stored yet. Opens each imported Excel file in a process of its own")
   Container(loader, "Loader", "Python CLI, update_db.py", "Refreshes every followed ticker and the exchange rates they need, or just the tickers given")
-  ContainerDb(db, "Database", "PostgreSQL 17", "Ticker data, customers, watchlists, transactions, how dividends were received and which splits count")
+  ContainerDb(db, "Database", "PostgreSQL 17", "Ticker data, customers and their language, watchlists, transactions, how dividends were received and which splits count")
   Container(backup, "Backup scripts", "Bash, scripts/", "Back up the whole database, check that each backup can be read, and restore a chosen one")
   ContainerDb(backups, "Backups", "pg_dump files", "The latest 14 daily backups, and all those made by hand or before a reset or restore")
 }

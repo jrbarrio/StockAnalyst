@@ -3,15 +3,19 @@
 import asyncio
 import json
 import logging
+import re
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import get_args
 
 import httpx2
 import pytest
 
 from stockanalyst.adapters.openrouter import LARGEST_ANSWER, OpenRouter
-from stockanalyst.application.copilot import CopilotService
+from stockanalyst.application.copilot import IN_SPANISH, INSTRUCTIONS, PAGES, CopilotService
 from stockanalyst.domain.chat import Message, Reply, Tool, ToolCall
 from stockanalyst.domain.errors import CopilotLimitReached, CopilotNotConfigured, CopilotRejected, CopilotUnavailable
+from stockanalyst.domain.screening import Verdict
 from tests.fakes import FakeChatModel
 
 KEY = 'the-secret-key'
@@ -29,23 +33,49 @@ def service(*replies):
 
 def test_the_model_gets_the_instructions_the_conversation_and_the_tools():
     copilot = service(Reply('Fine.'))
-    assert copilot.reply([QUESTION], [TOOL], 'My tickers', 'ACME.MC') == Reply('Fine.')
+    assert copilot.reply([QUESTION], [TOOL], 'tickers', 'ACME.MC') == Reply('Fine.')
     [([instructions, question], tools)] = copilot.model.asked
     assert (instructions.role, question, tools) == ('system', QUESTION, [TOOL])
     for known in ('Thursday, 24 December 2026', 'My tickers', 'ACME.MC'):
         assert known in instructions.text
 
 
+def test_the_model_knows_the_names_that_a_customer_in_spanish_sees():
+    copilot = service(Reply('Vale.'), Reply('Fine.'))
+    copilot.reply([QUESTION], [TOOL], 'tickers', 'ACME.MC', 'es')
+    copilot.reply([QUESTION], [TOOL], 'tickers', 'ACME.MC')
+    spanish, english = [conversation[0].text for conversation, _ in copilot.model.asked]
+    assert 'looking at the page Mis tickers, which' in spanish
+    assert 'Mi cartera' not in english
+    assert spanish.startswith(english.replace('My tickers', 'Mis tickers')[:200])
+
+
+def test_the_names_given_to_the_model_are_those_of_the_page():
+    texts = (Path(__file__).parent.parent / 'frontend' / 'src' / 'texts' / 'es.ts').read_text()
+    names = [*PAGES['es'].values(), *re.findall(r'(?:Valor|Operaciones|Dividendos|En observación)', IN_SPANISH)]
+    names += re.findall(
+        r'([A-Z][a-z ]+?) \((?:Record|Export|Import|Change type|Delete|Confirm|Download|Cancel)\)', IN_SPANISH
+    )
+    names += re.findall(r'([A-Z][a-z ]+?) \((?:Buy|Company equity|Sell)\)', IN_SPANISH)
+    assert len(names) == 4 + 4 + 8 + 3
+    assert [name for name in names if f"'{name}'" not in texts and f'`{name} (' not in texts] == []
+
+
+def test_the_model_is_told_what_the_verdicts_mean():
+    for verdict in get_args(Verdict):
+        assert verdict in INSTRUCTIONS
+
+
 def test_without_a_model_it_is_not_configured():
     copilot = CopilotService(None)
     assert not copilot.configured
     with pytest.raises(CopilotNotConfigured):
-        copilot.reply([QUESTION], [], 'Alerts')
+        copilot.reply([QUESTION], [], 'alerts')
 
 
 def test_an_empty_answer_is_an_error():
     with pytest.raises(CopilotUnavailable):
-        service(Reply(' \n')).reply([QUESTION], [], 'Alerts')
+        service(Reply(' \n')).reply([QUESTION], [], 'alerts')
 
 
 # --- OpenRouter --------------------------------------------------------------------

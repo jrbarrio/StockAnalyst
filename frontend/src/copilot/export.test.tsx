@@ -46,7 +46,7 @@ test('the file is downloaded only with the button, once, and the model does not 
 
   await user.dblClick(await button('Download'));
   await within(log).findByText('There it is.');
-  expect(exportsIn(used())).toEqual(['GET /api/export/xlsx']);
+  expect(exportsIn(used())).toEqual(['GET /api/export/xlsx?language=en']);
   expect(saved.map(({name}) => name)).toEqual([FILE.name]);
   expect(await saved[0]!.content.text()).toBe(FILE.content);
   expect(shown).toHaveTextContent('✓ Downloaded. Your browser has the file.');
@@ -318,7 +318,7 @@ test('a file that arrives after another account has signed in is not saved', asy
   const {ask, user} = await openCopilot([step(EXCEL)], {'GET /api/export/xlsx': file});
   await ask('My portfolio in Excel');
   await user.click(await button('Download'));
-  act(() => setOutage(new ApiError('customer_changed', 'Another account has signed in.'))); // noticed by the page
+  act(() => setOutage(new ApiError('customer_changed', () => 'Another account has signed in.'))); // noticed by the page
   arrive();
   expect(await within(await card()).findByRole('alert')).toHaveTextContent('Another account has signed in.');
   expect(saved).toEqual([]);

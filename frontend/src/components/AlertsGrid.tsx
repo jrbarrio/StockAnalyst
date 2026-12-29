@@ -1,4 +1,5 @@
 import type {Schemas} from '../api/client';
+import {t} from '../texts';
 
 type Alert = Schemas['Alert'];
 interface Props {
@@ -20,7 +21,7 @@ export function AlertsGrid({alerts, selected, onSelect}: Props) {
 
   return (
     <div className="alerts-grid">
-      <p>Fundamentals met</p>
+      <p>{t().alerts.fundamentalsMet}</p>
       <div
         className="cells"
         style={{
@@ -54,15 +55,15 @@ export function AlertsGrid({alerts, selected, onSelect}: Props) {
           </span>
         ))}
       </div>
-      <p className="across">Timing signals met</p>
+      <p className="across">{t().alerts.timingMet}</p>
       <p className="legend">
         <span>
           <i className="all" />
-          All criteria met
+          {t().alerts.allMet}
         </span>
         <span>
           <i className="entry" />
-          Entry signal
+          {t().alerts.entrySignal}
         </span>
       </p>
     </div>
@@ -82,10 +83,7 @@ function Ticker({alert, selected, onSelect}: {alert: Alert; selected: boolean; o
       className={entry ? 'ticker entry' : 'ticker'}
       title={name}
       aria-pressed={selected}
-      aria-label={
-        `${symbol}: ${name}, ${screen.timing_met} timing signals and ${screen.fundamentals_met} fundamentals met` +
-        (entry ? ', entry signal' : '')
-      }
+      aria-label={t().alerts.tickerInGrid(symbol, name, screen.timing_met, screen.fundamentals_met, entry)}
       onClick={() => onSelect(symbol)}
     >
       {symbol}

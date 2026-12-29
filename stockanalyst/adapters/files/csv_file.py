@@ -5,7 +5,8 @@ import csv
 import io
 from decimal import Context, Decimal
 
-from stockanalyst.adapters.files.tables import UNREADABLE, WITHOUT_ROWS, Header, check_number_of_rows
+from stockanalyst.adapters.files.names import NAMES
+from stockanalyst.adapters.files.tables import Header, check_number_of_rows
 from stockanalyst.domain.errors import FileRejected
 from stockanalyst.domain.file_reading import (
     AMOUNT,
@@ -32,35 +33,36 @@ EXACT = Context(prec=60)  # more digits than any amount has
 class CsvWriter:
     shows_value = False
 
-    def write(self, portfolio):
+    def write(self, portfolio, language):
+        names = NAMES[language]
         rows = [
-            *((t.trade_date, self.transaction_row(t, portfolio.stocks[t.symbol])) for t in portfolio.transactions),
-            *((d.ex_date, self.dividend_row(d, portfolio.stocks[d.symbol])) for d in portfolio.dividends),
+            *((t.trade_date, transaction_row(t, portfolio.stocks[t.symbol], names)) for t in portfolio.transactions),
+            *((d.ex_date, dividend_row(d, portfolio.stocks[d.symbol], names)) for d in portfolio.dividends),
         ]
         text = io.StringIO()
         writer = csv.writer(text, delimiter=';')
-        writer.writerow(COLUMNS)
+        writer.writerow([names.columns[column] for column in COLUMNS])
         writer.writerows(row for _, row in sorted(rows, key=lambda dated: dated[0]))
         return text.getvalue().encode('utf-8-sig')  # without the mark, Excel doesn't read it as UTF-8
 
-    @staticmethod
-    def transaction_row(transaction, stock):
-        shares, price = Decimal(str(transaction.shares)), Decimal(str(transaction.price))
-        return [
-            transaction.trade_date.isoformat(),
-            as_text(stock.symbol),
-            as_text(stock.name),
-            type_of(transaction).value,
-            number(shares),
-            number(price),
-            as_text(stock.currency),
-            number(amount(shares, price)),
-        ]
 
-    @staticmethod
-    def dividend_row(dividend, stock):
-        type_ = CHOICE_TYPES[dividend.kind].value
-        return [dividend.ex_date.isoformat(), as_text(stock.symbol), as_text(stock.name), type_, '', '', '', '']
+def transaction_row(transaction, stock, names):
+    shares, price = Decimal(str(transaction.shares)), Decimal(str(transaction.price))
+    return [
+        transaction.trade_date.isoformat(),
+        as_text(stock.symbol),
+        as_text(stock.name),
+        names.types[type_of(transaction)],
+        number(shares),
+        number(price),
+        as_text(stock.currency),
+        number(amount(shares, price)),
+    ]
+
+
+def dividend_row(dividend, stock, names):
+    type_ = names.types[CHOICE_TYPES[dividend.kind]]
+    return [dividend.ex_date.isoformat(), as_text(stock.symbol), as_text(stock.name), type_, '', '', '', '']
 
 
 def amount(shares, price):
@@ -98,11 +100,11 @@ def read_csv(content):
                 header = Header(cells, needed=[column for column in COLUMNS if column != NAME], optional=[NAME])
                 continue
             check_number_of_rows(len(rows) + 1)
-            rows.append(WrittenRow(Place(row), header.cells([without_mark(cell) for cell in cells])))
+            rows.append(WrittenRow(Place(row), header.cells([without_mark(cell) for cell in cells]), header.titles))
     except csv.Error as error:
-        raise FileRejected(UNREADABLE) from error
+        raise FileRejected('file_damaged') from error
     if header is None or not rows:
-        raise FileRejected(WITHOUT_ROWS)
+        raise FileRejected('file_without_rows')
     return WrittenFile(rows, header.unused, has_amounts=True)
 
 
@@ -114,7 +116,7 @@ def decoded(content):
             continue
         if not any(character < ' ' and character not in '\t\r\n' for character in set(text)):
             return text
-    raise FileRejected(UNREADABLE)
+    raise FileRejected('file_damaged')
 
 
 def delimiter_of(text):

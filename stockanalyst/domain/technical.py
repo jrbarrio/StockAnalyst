@@ -1,5 +1,5 @@
 """Technical analysis of one stock from its daily prices: indicators, the signals they give, risk metrics over the
-last year and a plain-language reading of the trend.
+last year, and what stands out in the trend. The client puts them into words.
 
 The indicators are the usual TA-Lib ones: EMA 12/26 (short-term momentum), SMA 50/200 (medium and long-term trend),
 ADX 14 (trend strength), RSI 14 (overbought/oversold) and Bollinger Bands (20 days, 2 standard deviations).
@@ -7,6 +7,7 @@ Prices are the domain's daily price DataFrame (see models.PRICE_COLUMNS).
 """
 
 from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
 import pandas as pd
@@ -14,7 +15,16 @@ import talib
 
 TRADING_DAYS = 252
 
-BULLISH, BEARISH, MIXED = 'bullish', 'bearish', 'mixed'
+Trend = Literal['bullish', 'bearish', 'mixed']
+RsiZone = Literal['overbought', 'oversold', 'neutral']
+AdxStrength = Literal['strong', 'developing', 'weak']
+BollingerPosition = Literal['above', 'upper_region', 'middle_region', 'lower_region', 'below']  # of the bands
+KeyRisk = Literal['death_cross', 'below_averages', 'overbought', 'without_direction']
+Catalyst = Literal['golden_cross_ahead', 'above_sma50', 'golden_cross']
+
+BULLISH: Trend = 'bullish'
+BEARISH: Trend = 'bearish'
+MIXED: Trend = 'mixed'
 RSI_OVERBOUGHT, RSI_OVERSOLD = 70, 30
 ADX_STRONG, ADX_WEAK = 25, 20
 FIBONACCI_RETRACEMENT = 0.5
@@ -69,16 +79,16 @@ class TechnicalSignals:
     price: float
     sma50: float | None
     sma200: float | None
-    trend: str  # BULLISH (price above both averages), BEARISH (below both) or MIXED
+    trend: Trend  # BULLISH (price above both averages), BEARISH (below both) or MIXED
     rsi: float | None
-    rsi_zone: str  # 'overbought', 'oversold' or 'neutral'
+    rsi_zone: RsiZone
     adx: float | None
-    adx_strength: str  # 'strong trend', 'developing trend' or 'weak trend'
+    adx_strength: AdxStrength
     bb_upper: float | None
     bb_middle: float | None
     bb_lower: float | None
-    bb_position: str  # where the price is within the Bollinger Bands
-    ema_signal: str  # BULLISH if EMA 12 is above EMA 26, else BEARISH
+    bb_position: BollingerPosition | None  # where the price is; None without enough history
+    ema_signal: Trend  # BULLISH if EMA 12 is above EMA 26, else BEARISH
     ema_cross_days: int | None  # trading days since the last EMA 12/26 crossover
     ma_cross_days: int | None  # trading days since the last SMA 50/200 cross
     golden_cross: bool | None  # True: that cross was a golden cross (SMA 50 above SMA 200); False: death cross
@@ -98,19 +108,19 @@ def technical_target(trend, low, high):
     return high if trend == BULLISH else low + (high - low) * FIBONACCI_RETRACEMENT
 
 
-def bollinger_position(price, upper, middle, lower):
+def bollinger_position(price, upper, lower) -> BollingerPosition | None:
     if upper is None or lower is None:
-        return 'not available'
+        return None
     if price > upper:
-        return 'above the upper band'
+        return 'above'
     if price < lower:
-        return 'below the lower band'
+        return 'below'
     width = upper - lower
     if width and price >= upper - width * 0.2:
-        return 'upper band region'
+        return 'upper_region'
     if width and price <= lower + width * 0.2:
-        return 'lower band region'
-    return 'middle band region'
+        return 'lower_region'
+    return 'middle_region'
 
 
 def value(x):
@@ -129,19 +139,19 @@ def signals(prices):
     else:
         trend = MIXED
     rsi, adx = value(last['rsi']), value(last['adx'])
-    rsi_zone = (
+    rsi_zone: RsiZone = (
         'overbought'
         if rsi is not None and rsi > RSI_OVERBOUGHT
         else 'oversold'
         if rsi is not None and rsi < RSI_OVERSOLD
         else 'neutral'
     )
-    adx_strength = (
-        'strong trend'
+    adx_strength: AdxStrength = (
+        'strong'
         if adx is not None and adx >= ADX_STRONG
-        else 'developing trend'
+        else 'developing'
         if adx is not None and adx >= ADX_WEAK
-        else 'weak trend'
+        else 'weak'
     )
     upper, middle, lower = value(last['bb_upper']), value(last['bb_middle']), value(last['bb_lower'])
     ema_cross_days, _ = days_since_cross(ind['ema12'], ind['ema26'])
@@ -161,7 +171,7 @@ def signals(prices):
         bb_upper=upper,
         bb_middle=middle,
         bb_lower=lower,
-        bb_position=bollinger_position(price, upper, middle, lower),
+        bb_position=bollinger_position(price, upper, lower),
         ema_signal=BULLISH if value(last['ema12']) is not None and last['ema12'] > last['ema26'] else BEARISH,
         ema_cross_days=ema_cross_days,
         ma_cross_days=ma_cross_days,
@@ -217,9 +227,8 @@ def risk_metrics(closes, years=1):
 class TrendAnalysis:
     signals: TechnicalSignals
     risk: RiskMetrics | None
-    summary: str  # the trend in a few sentences
-    key_risk: str | None
-    catalyst: str | None
+    key_risk: KeyRisk | None
+    catalyst: Catalyst | None
 
 
 def analyze(prices):
@@ -228,77 +237,26 @@ def analyze(prices):
         return None
     s = signals(prices)
     risk = risk_metrics(prices['close'].astype(float))
-    return TrendAnalysis(s, risk, summary(s, risk), key_risk(s), catalyst(s))
+    return TrendAnalysis(s, risk, key_risk(s), catalyst(s))
 
 
-def summary(s, risk):
-    averages = (
-        f'{s.price:,.2f} against SMA 50 {s.sma50:,.2f} and SMA 200 {s.sma200:,.2f}'
-        if s.sma50 is not None and s.sma200 is not None
-        else f'{s.price:,.2f}'
-    )
-    trend = {
-        BULLISH: f'The trend is bullish: the price ({averages}) is above both moving averages.',
-        BEARISH: f'The trend is bearish: the price ({averages}) is below its moving averages.',
-        MIXED: f'The trend is mixed: the price ({averages}) is between its moving averages.',
-    }[s.trend]
-    parts = [trend]
-    if s.adx is not None:
-        parts.append(
-            f'ADX {s.adx:.1f} points to a {s.adx_strength}'
-            + (', so the current direction is well established.' if s.adx >= ADX_STRONG else '.')
-        )
-    if s.rsi is not None:
-        parts.append(
-            {
-                'overbought': f'RSI {s.rsi:.1f} is overbought: the rise may be stretched and a pause is common.',
-                'oversold': f'RSI {s.rsi:.1f} is oversold: selling may be exhausted and a rebound is common.',
-                'neutral': f'RSI {s.rsi:.1f} is neutral.',
-            }[s.rsi_zone]
-        )
-    momentum = 'positive' if s.ema_signal == BULLISH else 'negative'
-    side = 'above' if s.ema_signal == BULLISH else 'below'
-    parts.append(
-        f'Short-term momentum is {momentum}: EMA 12 has been {side} EMA 26 since they crossed '
-        f'{s.ema_cross_days} trading days ago.'
-        if s.ema_cross_days is not None
-        else f'Short-term momentum is {momentum}: EMA 12 is {side} EMA 26.'
-    )
-    parts.append(
-        f'The price is in the {s.bb_position} of the Bollinger Bands.'
-        if 'region' in s.bb_position
-        else f'The price is {s.bb_position} of the Bollinger Bands.'
-    )
-    if risk is not None:
-        parts.append(
-            f'Over the last year it returned {risk.annual_return:+.1%} with {risk.volatility:.1%} '
-            f'annualized volatility and a maximum drawdown of {risk.max_drawdown:.1%}.'
-        )
-    return ' '.join(parts)
-
-
-def key_risk(s):
+def key_risk(s) -> KeyRisk | None:
     if s.golden_cross is False and s.ma_cross_days is not None:
-        return (
-            f'Death cross {s.ma_cross_days} trading days ago (SMA 50 below SMA 200): the long-term trend has '
-            'turned down.'
-        )
+        return 'death_cross'
     if s.trend == BEARISH:
-        return 'The price is below its moving averages; the downtrend has not reversed yet.'
+        return 'below_averages'
     if s.rsi_zone == 'overbought':
-        return 'RSI is overbought: a pullback toward the moving averages is possible.'
+        return 'overbought'
     if s.adx is not None and s.adx < ADX_WEAK:
-        return 'ADX is weak: the price lacks a clear direction and signals are less reliable.'
+        return 'without_direction'
     return None
 
 
-def catalyst(s):
+def catalyst(s) -> Catalyst | None:
     if s.golden_cross is False:
-        return 'SMA 50 climbing back above SMA 200 (a golden cross) would signal the long-term trend turning up.'
+        return 'golden_cross_ahead'
     if s.trend != BULLISH and s.sma50 is not None:
-        return f'A close above SMA 50 ({s.sma50:,.2f}) would be the first sign of the trend improving.'
+        return 'above_sma50'
     if s.golden_cross and s.ma_cross_days is not None:
-        return (
-            f'Golden cross {s.ma_cross_days} trading days ago supports the uptrend while the price holds above SMA 50.'
-        )
+        return 'golden_cross'
     return None

@@ -12,10 +12,11 @@ import {money, percent} from '../../format';
 import {useRemembered} from '../../remembered';
 import {DividendHistory} from './DividendHistory';
 import {FutureDividends} from './FutureDividends';
+import {t} from '../../texts';
 
 export function Dividends({hasTransactions}: {hasTransactions: boolean}) {
   if (!hasTransactions) {
-    return <Message>No dividends yet. Record the stocks you have bought in the Transactions tab.</Message>;
+    return <Message>{t().dividends.none}</Message>;
   }
   return <Received />;
 }
@@ -34,11 +35,7 @@ function Received() {
               </>
             )}
             <FutureDividends />
-            <p className="caption">
-              Dividends are gross (before withholding tax), earned on the shares held the day before each ex-dividend
-              date. Only cash dividends count as dividends collected. Scrip dividends count as the shares you received:
-              those shares cost nothing, so they are not money invested and lower your average cost.
-            </p>
+            <p className="caption">{t().dividends.about}</p>
           </>
         )
       }
@@ -50,48 +47,42 @@ function Figures({figures, currency}: {figures: Schemas['DividendFigures']; curr
   return (
     <Metrics columns={4}>
       <Metric
-        label="Dividends collected"
+        label={t().words.dividendsCollected}
         value={money(figures.collected, currency)}
-        help="Cash dividends earned since your first purchase, gross (before withholding tax)"
+        help={t().dividends.collectedHelp}
       />
       <Metric
-        label="Last 12 months"
+        label={t().dividends.lastYear}
         value={money(figures.last_year, currency)}
-        help="Cash dividends collected in the last 12 months"
+        help={t().dividends.lastYearHelp}
       />
+      <Metric label={t().words.dividendYield} value={percent(figures.dividend_yield)} help={t().dividends.yieldHelp} />
       <Metric
-        label="Dividend yield"
-        value={percent(figures.dividend_yield)}
-        help="Cash dividends of the last 12 months relative to the current value"
-      />
-      <Metric
-        label="Received as shares"
+        label={t().dividends.asShares}
         value={money(figures.as_shares, currency)}
-        help="Worth of the scrip dividends, received as new shares. Not counted as dividends collected."
+        help={t().dividends.asSharesHelp}
       />
     </Metrics>
   );
 }
 
-const VIEWS = {
-  'By stock': {
-    figure: dividendsByStockFigure,
-    caption: 'All dividends received: cash (plain bars) and scrip shares (hatched /).',
-  },
-  Total: {figure: dividendTotalsFigure, caption: 'Yearly totals of all dividends received: cash and scrip shares.'},
-};
+const VIEWS = {stock: dividendsByStockFigure, total: dividendTotalsFigure};
 type View = keyof typeof VIEWS;
 
 function YearlyChart({byYear, currency}: {byYear: Schemas['YearlyDividends']; currency: string}) {
-  const [view, setView] = useRemembered<View>('dividends chart', 'By stock');
-  const figure = useMemo(() => VIEWS[view].figure(byYear, currency), [byYear, currency, view]);
+  const [view, setView] = useRemembered<View>('dividends chart', 'stock');
+  const figure = useMemo(() => VIEWS[view](byYear, currency), [byYear, currency, view]);
   return (
     <>
-      <Choice label="Show" options={Object.keys(VIEWS) as View[]} value={view} onChange={setView} />
+      <Choice
+        label={t().common.show}
+        options={Object.keys(VIEWS) as View[]}
+        names={t().dividends.views}
+        value={view}
+        onChange={setView}
+      />
       <Chart {...figure} />
-      <p className="caption">
-        {VIEWS[view].caption} Only the cash ones count as dividends collected in the figures and the value chart.
-      </p>
+      <p className="caption">{t().dividends.captions[view]}</p>
     </>
   );
 }

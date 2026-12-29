@@ -1,4 +1,4 @@
-import {screen, waitFor, within} from '@testing-library/react';
+import {act, screen, waitFor, within} from '@testing-library/react';
 import {expect, test} from 'vitest';
 import {Failure, openApp} from '../../testing/app';
 import {chart, dividends, portfolio} from '../../testing/data';
@@ -143,6 +143,23 @@ test('a rejected transaction stays in the form', async () => {
   await user.click(screen.getByRole('button', {name: 'Record'}));
   expect(await screen.findByRole('alert')).toHaveTextContent('only 5 held');
   expect(screen.getByLabelText('Ticker')).toHaveValue('TEF.MC');
+});
+
+test('what is being recorded is not offered again on coming back, but is there if it fails', async () => {
+  let fail: (failure: Failure) => void = () => {};
+  const waiting = new Promise<Failure>(resolve => (fail = resolve));
+  const {user} = await openTab('Transactions', {'POST /api/transactions': () => waiting});
+  await user.type(await screen.findByLabelText('Ticker'), 'TEF.MC');
+  await user.click(screen.getByRole('button', {name: 'Record'}));
+  const visitAnotherPage = async () => {
+    await user.click(screen.getByRole('link', {name: 'My profile'}));
+    await user.click(screen.getByRole('link', {name: 'My portfolio'}));
+  };
+  await visitAnotherPage();
+  expect(await screen.findByLabelText('Ticker')).toHaveValue('');
+  await act(async () => fail(new Failure(409, {code: 'oversold', message: 'Only 5 held.'})));
+  await visitAnotherPage();
+  expect(await screen.findByLabelText('Ticker')).toHaveValue('TEF.MC');
 });
 
 test('the dividends of one ticker', async () => {

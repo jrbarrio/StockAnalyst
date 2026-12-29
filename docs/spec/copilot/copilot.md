@@ -11,6 +11,11 @@ it, and gives them their portfolio as a file, with the same requests as the page
   The operation of the Copilot itself reads and changes no data.
 - **COP-03** The instructions and the list of tools are the server's: the client can't send others. The instructions
   include today's date, in UTC, the page being shown and its ticker.
+- **COP-24** The client also sends the language of the page. In Spanish, the instructions add the names of the pages, tabs and
+  buttons as the customer sees them. The answer is in the language of the question, whatever that of the page. The model
+  always gets errors and results in English, and facts, such as which criterion isn't met, instead of the page's sentences.
+  It is told what the codes of the verdicts mean, so that it doesn't repeat them, and where on the pages the customer can do
+  two things that it can't: delete a transaction and choose the language.
 - **COP-04** The language model comes from OpenRouter: see `OPENROUTER_MODEL` in
   [Configuration](../system/configuration-and-operations.md). By default, each step can be answered by a different model.
 

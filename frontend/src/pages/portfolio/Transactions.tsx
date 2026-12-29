@@ -1,17 +1,18 @@
 import {useQuery} from '@tanstack/react-query';
 import {useEffect, useRef} from 'react';
-import {request, type Schemas} from '../../api/client';
+import {request, type Schemas, textOf} from '../../api/client';
 import {transactionsQuery, useChange} from '../../api/queries';
 import {Help} from '../../components/Help';
 import {Loaded} from '../../components/Loaded';
 import {Message} from '../../components/Message';
 import {general, NOTHING, number, signedGeneral, splitRatio} from '../../format';
-import {TRANSACTION_TYPES} from '../../labels';
 import {ChangeType} from './ChangeType';
 import {ExportButtons} from './ExportButtons';
 import {ImportButton, ImportPanel} from './ImportPanel';
 import {chosen, type SplitChoice, SplitQuestions} from './SplitQuestions';
 import {TransactionForm} from './TransactionForm';
+import {Rich} from '../../components/Rich';
+import {t} from '../../texts';
 
 type Transaction = Schemas['Transaction'];
 type RecordedType = Schemas['NewTransaction']['type'];
@@ -20,9 +21,7 @@ type RecordedType = Schemas['NewTransaction']['type'];
 export function Transactions() {
   return (
     <>
-      <p className="caption">
-        Record your purchases and sales; your holdings, average cost, gains and dividends are calculated from them.
-      </p>
+      <p className="caption">{t().form.introduction}</p>
       <TransactionForm />
       <Loaded query={useQuery(transactionsQuery)}>{transactions => <History transactions={transactions} />}</Loaded>
     </>
@@ -79,14 +78,14 @@ function History({transactions}: {transactions: Transaction[]}) {
     <>
       <SplitQuestions transactions={transactions} disabled={disabled} onChoose={actions.chooseSplit} />
       <div className="history-title">
-        <h4>Transaction history ({transactions.length})</h4>
+        <h4>{t().history.title(transactions.length)}</h4>
         <ExportButtons empty={!transactions.length} />
         <ImportButton />
       </div>
       <ImportPanel />
       {failed && (
         <div ref={result} tabIndex={-1}>
-          <Message kind="error">{failed.message}</Message>
+          <Message kind="error">{textOf(failed)(t())}</Message>
         </div>
       )}
       {changeType.isSuccess && <Message kind="success">{changed(changeType.data)}</Message>}
@@ -95,11 +94,7 @@ function History({transactions}: {transactions: Transaction[]}) {
           <Message kind="success">{chosen(chooseSplit.data, chooseSplit.variables)}</Message>
         </div>
       )}
-      {transactions.length ? (
-        <HistoryTable transactions={transactions} actions={actions} />
-      ) : (
-        <p>No transactions yet.</p>
-      )}
+      {transactions.length ? <HistoryTable transactions={transactions} actions={actions} /> : <p>{t().history.none}</p>}
     </>
   );
 }
@@ -114,12 +109,11 @@ function changed({
   marked_as_cash: cash,
   recognized_for: scrip,
 }: Schemas['ChangedTransaction']) {
+  const texts = t().history;
   return [
-    `Changed ${general(shares)} ${symbol} of ${date} to ${TRANSACTION_TYPES[type]}.`,
-    cash && `Its dividend of ${cash} is now marked as Cash.`,
-    scrip &&
-      `It is shown as Scrip because it counts as the shares of the dividend of ${scrip}. If you received that one in ` +
-        'cash, choose Cash for it in the Dividend history.',
+    texts.changed(general(shares), symbol, date, t().transactionTypes[type]),
+    cash && texts.markedAsCash(cash),
+    scrip && texts.recognized(scrip),
   ]
     .filter(Boolean)
     .join(' ');
@@ -136,13 +130,14 @@ interface TableProps {
 }
 
 function HistoryTable({transactions, actions}: TableProps) {
+  const {words, history: texts} = t();
   return (
     <>
       <div className="wide-table">
         <table className="list">
           <thead>
             <tr>
-              {['Date', 'Ticker', 'Type', 'Shares', 'Price', 'Amount', ''].map(name => (
+              {[words.date, words.ticker, words.type, words.shares, words.price, words.amount, ''].map(name => (
                 <th key={name} scope="col">
                   {name}
                 </th>
@@ -179,7 +174,7 @@ function HistoryTable({transactions, actions}: TableProps) {
                           disabled={actions.disabled}
                           onClick={() => actions.remove(id)}
                         >
-                          Delete
+                          {texts.delete}
                         </button>
                       </div>
                     )}
@@ -188,11 +183,11 @@ function HistoryTable({transactions, actions}: TableProps) {
                         id={splitButton(transaction)}
                         type="button"
                         className="button"
-                        aria-label={`${transaction.counted ? "Don't count" : 'Count'} the split of ${symbol}, ${date}`}
+                        aria-label={(transaction.counted ? texts.dontCountSplit : texts.countSplit)(symbol, date)}
                         disabled={actions.disabled}
                         onClick={() => actions.chooseSplit({split: transaction, counted: !transaction.counted})}
                       >
-                        {transaction.counted ? "Don't count" : 'Count'}
+                        {transaction.counted ? texts.dontCount : texts.count}
                       </button>
                     )}
                   </td>
@@ -203,49 +198,37 @@ function HistoryTable({transactions, actions}: TableProps) {
         </table>
       </div>
       <p className="caption">
-        Prices and amounts are in each ticker's currency, as recorded. <strong>Scrip</strong>: shares received as a
-        scrip dividend, recorded with the Scrip dividend type, or the purchase of the same stock worth closest to a
-        dividend, around its ex-dividend date, if that dividend is marked as scrip in the Dividend history of My
-        portfolio (change it there to Cash to make it a normal purchase). They count as free shares: their amount is not
-        money invested and adds no cost. Change type corrects how a transaction was recorded, with the price it has; to
-        correct anything else, delete it and record it again. <strong>Company equity</strong>: shares bought through a
-        company equity plan; they count as a normal purchase at the price recorded. <strong>Split</strong>: shares a
-        stock split added to (or a reverse split removed from) the shares you held the day before, rounded down to whole
-        shares; they come from the split itself, cost nothing and can't be deleted. Don't count leaves out those of a
-        split, if you recorded the same shares yourself or didn't receive them.
+        <Rich>{texts.about}</Rich>
       </p>
     </>
   );
 }
 
-const TYPES = {
-  buy: {label: 'Buy', color: 'green'},
-  sell: {label: 'Sell', color: 'red'},
-  company_equity: {label: 'Company equity', color: 'blue', help: 'Shares bought through a company equity plan'},
-  scrip: {label: 'Scrip', color: 'violet', help: 'Shares received as a scrip dividend'},
-  split: {label: 'Split', color: 'orange'},
-} satisfies Record<Transaction['type'], {label: string; color: string; help?: string}>;
-
-const RECOGNIZED =
-  'Recorded as Buy, but it counts as the shares of a scrip dividend: it is the purchase worth closest to a dividend ' +
-  'that is marked as scrip in the Dividend history. If you received that dividend in cash, choose Cash for it there.';
+const COLORS: Record<Transaction['type'], string> = {
+  buy: 'green',
+  sell: 'red',
+  company_equity: 'blue',
+  scrip: 'violet',
+  split: 'orange',
+};
 
 function Type({transaction}: {transaction: Transaction}) {
-  const {type, recorded_type: recorded, shares, split_ratio: ratio, shares_left_out: leftOut} = transaction;
-  const {label, color, help}: {label: string; color: string; help?: string} = TYPES[type];
-  const explanation =
-    type === 'scrip' && recorded === 'buy'
-      ? RECOGNIZED
-      : ratio === null
-        ? help
-        : leftOut !== null
-          ? `Stock split ${splitRatio(ratio)}. You chose not to count it: it would add ${general(leftOut)} shares`
-          : `Stock split ${splitRatio(ratio)}: shares ${shares > 0 ? 'added' : 'removed'} at no cost`;
+  const {type, shares_left_out: leftOut} = transaction;
+  const explanation = explained(transaction);
   return (
-    <span className={`with-help ${color}`}>
-      {label}
-      {leftOut !== null && ', not counted'}
+    <span className={`with-help ${COLORS[type]}`}>
+      {t().history.types[type]}
+      {leftOut !== null && t().history.notCounted}
       {explanation && <Help>{explanation}</Help>}
     </span>
   );
+}
+
+function explained({type, recorded_type: recorded, shares, split_ratio: ratio, shares_left_out: leftOut}: Transaction) {
+  const texts = t().history;
+  if (type === 'scrip') return recorded === 'buy' ? texts.recognizedHelp : texts.scripHelp;
+  if (type === 'company_equity') return texts.companyEquityHelp;
+  if (ratio === null) return undefined;
+  if (leftOut !== null) return texts.leftOutHelp(splitRatio(ratio), general(leftOut));
+  return (shares > 0 ? texts.addedHelp : texts.removedHelp)(splitRatio(ratio));
 }

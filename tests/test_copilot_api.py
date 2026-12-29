@@ -107,33 +107,38 @@ def test_the_longest_texts_are_accepted(sign_in):
     assert sign_in().post('/api/copilot', json=longest).status_code == 200
 
 
+UNTIL = {'until': '2026-12-25T00:01:00Z'}
+
+
 @pytest.mark.parametrize(
-    'error, expected, message',
+    'error, expected, reason, values',
     [
-        (CopilotNotConfigured('SECRET'), (503, 'copilot_not_configured'), 'OPENROUTER_API_KEY'),
-        (CopilotLimitReached(), (429, 'copilot_limit'), 'Try again later'),
-        (CopilotLimitReached(datetime(2026, 12, 25, tzinfo=UTC)), (429, 'copilot_limit'), '00:01 UTC on 25 Dec 2026'),
-        (CopilotLimitReached(spent=True), (503, 'copilot_spent'), 'Add credit or raise the limit'),
+        (CopilotNotConfigured('SECRET'), (503, 'copilot_not_configured'), 'copilot_not_configured', {}),
+        (CopilotLimitReached(), (429, 'copilot_limit'), 'copilot_limit', {}),
+        (CopilotLimitReached(datetime(2026, 12, 25, tzinfo=UTC)), (429, 'copilot_limit'), 'copilot_limit_until', UNTIL),
+        (CopilotLimitReached(spent=True), (503, 'copilot_spent'), 'copilot_spent', {}),
         (
             CopilotLimitReached(datetime(2026, 12, 25, tzinfo=UTC), spent=True),
             (429, 'copilot_limit'),
-            '00:01 UTC on 25 Dec 2026',
+            'copilot_spent_until',
+            UNTIL,
         ),
-        (CopilotRejected('too_long'), (422, 'copilot_rejected'), 'simpler'),
-        (CopilotRejected('too_expensive'), (422, 'copilot_rejected'), 'or add credit'),
-        (CopilotRejected('model'), (422, 'copilot_rejected'), 'OPENROUTER_MODEL'),
-        (CopilotRejected('not_allowed'), (422, 'copilot_rejected'), 'Check the key'),
-        (CopilotRejected('refused'), (422, 'copilot_rejected'), 'another way'),
-        (CopilotUnavailable('SECRET'), (502, 'copilot_unavailable'), 'busy'),
-        (CopilotUnavailable('SECRET', no_provider=True), (502, 'copilot_unavailable'), 'OPENROUTER_MODEL'),
-        (RuntimeError('SECRET'), (500, 'internal'), 'Something went wrong'),
+        (CopilotRejected('too_long'), (422, 'copilot_rejected'), 'copilot_too_long', {}),
+        (CopilotRejected('too_expensive'), (422, 'copilot_rejected'), 'copilot_too_expensive', {}),
+        (CopilotRejected('model'), (422, 'copilot_rejected'), 'copilot_model', {}),
+        (CopilotRejected('not_allowed'), (422, 'copilot_rejected'), 'copilot_not_allowed', {}),
+        (CopilotRejected('refused'), (422, 'copilot_rejected'), 'copilot_refused', {}),
+        (CopilotUnavailable('SECRET'), (502, 'copilot_unavailable'), 'copilot_unavailable', {}),
+        (CopilotUnavailable('SECRET', no_provider=True), (502, 'copilot_unavailable'), 'copilot_no_provider', {}),
+        (RuntimeError('SECRET'), (500, 'internal'), 'internal', {}),
     ],
 )
-def test_errors(services, sign_in, error, expected, message):
+def test_errors(services, sign_in, error, expected, reason, values):
     services.copilot.model.replies = [error]
     response = sign_in().post('/api/copilot', json=asked())
     assert code(response) == expected
-    assert message in response.json()['message'] and 'SECRET' not in response.text
+    assert (response.json()['reason'], response.json()['values']) == (reason, values)
+    assert 'SECRET' not in response.text
 
 
 @pytest.mark.parametrize('has_key', [True, False])

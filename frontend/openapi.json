@@ -51,6 +51,55 @@
         }
       }
     },
+    "/api/session/language": {
+      "put": {
+        "summary": "Choose Language",
+        "operationId": "choose_language",
+        "parameters": [
+          {
+            "name": "x-customer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Customer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChosenLanguage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/portfolio": {
       "get": {
         "summary": "Portfolio",
@@ -432,6 +481,17 @@
               "enum": ["csv", "xlsx", "pdf"],
               "type": "string",
               "title": "Extension"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["en", "es"],
+              "type": "string",
+              "default": "en",
+              "title": "Language"
             }
           },
           {
@@ -1722,10 +1782,22 @@
               }
             ],
             "title": "Last Login At"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["en", "es"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
           }
         },
         "type": "object",
-        "required": ["id", "display_name", "name", "email", "created_at", "last_login_at"],
+        "required": ["id", "display_name", "name", "email", "created_at", "last_login_at", "language"],
         "title": "Account"
       },
       "AddedTicker": {
@@ -1912,7 +1984,8 @@
           "trend": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": ["bullish", "bearish", "mixed"]
               },
               {
                 "type": "null"
@@ -1934,7 +2007,8 @@
           "rsi_zone": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": ["overbought", "oversold", "neutral"]
               },
               {
                 "type": "null"
@@ -2178,6 +2252,18 @@
         "title": "CheckedCall",
         "description": "A tool that the language model wants to use: with `use`, or with the `problem` it has."
       },
+      "ChosenLanguage": {
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": ["en", "es"],
+            "title": "Language"
+          }
+        },
+        "type": "object",
+        "required": ["language"],
+        "title": "ChosenLanguage"
+      },
       "ChosenSplit": {
         "properties": {
           "symbol": {
@@ -2248,6 +2334,12 @@
               }
             ],
             "title": "Symbol"
+          },
+          "language": {
+            "type": "string",
+            "enum": ["en", "es"],
+            "title": "Language",
+            "default": "en"
           }
         },
         "type": "object",
@@ -2256,9 +2348,10 @@
       },
       "Criterion": {
         "properties": {
-          "name": {
+          "key": {
             "type": "string",
-            "title": "Name"
+            "enum": ["yield", "payout", "dividends", "pe", "rsi", "bollinger", "sma200", "ema"],
+            "title": "Key"
           },
           "group": {
             "type": "string",
@@ -2276,14 +2369,127 @@
             ],
             "title": "Met"
           },
-          "detail": {
-            "type": "string",
-            "title": "Detail"
+          "values": {
+            "$ref": "#/components/schemas/CriterionValues"
           }
         },
         "type": "object",
-        "required": ["name", "group", "met", "detail"],
+        "required": ["key", "group", "met", "values"],
         "title": "Criterion"
+      },
+      "CriterionValues": {
+        "properties": {
+          "most": {
+            "type": "number",
+            "title": "Most"
+          },
+          "yield_pct": {
+            "type": "number",
+            "title": "Yield Pct"
+          },
+          "average_yield_pct": {
+            "type": "number",
+            "title": "Average Yield Pct"
+          },
+          "payout_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payout Ratio"
+          },
+          "trailing_pe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trailing Pe"
+          },
+          "first_year": {
+            "type": "integer",
+            "title": "First Year"
+          },
+          "last_year": {
+            "type": "integer",
+            "title": "Last Year"
+          },
+          "years_without": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Years Without"
+          },
+          "years_with_a_cut": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Years With A Cut"
+          },
+          "rsi": {
+            "type": "number",
+            "title": "Rsi"
+          },
+          "lowest_rsi": {
+            "type": "number",
+            "title": "Lowest Rsi"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "price": {
+            "type": "number",
+            "title": "Price"
+          },
+          "lower_band": {
+            "type": "number",
+            "title": "Lower Band"
+          },
+          "upper_band": {
+            "type": "number",
+            "title": "Upper Band"
+          },
+          "sma200": {
+            "type": "number",
+            "title": "Sma200"
+          },
+          "rising": {
+            "type": "boolean",
+            "title": "Rising"
+          },
+          "from_sma200": {
+            "type": "number",
+            "title": "From Sma200"
+          },
+          "above": {
+            "type": "boolean",
+            "title": "Above"
+          },
+          "crossed_days_ago": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crossed Days Ago"
+          }
+        },
+        "type": "object",
+        "title": "CriterionValues",
+        "description": "What a criterion compares. Each one has only its own, and none of them if they aren't known."
       },
       "DatedValue": {
         "properties": {
@@ -2435,14 +2641,91 @@
             ],
             "title": "Code"
           },
-          "message": {
+          "reason": {
             "type": "string",
-            "title": "Message"
+            "enum": [
+              "unknown_type",
+              "only_purchases_are_company_equity",
+              "scrip_is_received",
+              "shares_missing",
+              "date_in_the_future",
+              "date_too_early",
+              "price_negative",
+              "number_too_large",
+              "identity_incomplete",
+              "symbol_missing",
+              "price_missing",
+              "price_missing_in_file",
+              "split_always_counts",
+              "unknown_dividend_kind",
+              "not_followed",
+              "nothing_to_export",
+              "wrong_currency",
+              "file_too_large",
+              "file_damaged",
+              "file_without_rows",
+              "file_with_too_many_rows",
+              "file_with_too_many_columns",
+              "file_with_too_many_tickers",
+              "excel_too_large",
+              "excel_too_old",
+              "pdf_not_imported",
+              "columns_missing",
+              "columns_repeated",
+              "sheet_missing",
+              "sheets_repeated",
+              "numbers_mixed",
+              "dates_mixed",
+              "not_signed_in",
+              "customer_changed",
+              "wrong_address",
+              "foreign_request",
+              "not_found",
+              "not_accepted",
+              "wrong_fields",
+              "ticker_not_found",
+              "ticker_not_loaded",
+              "transaction_not_found",
+              "transactions_changed",
+              "split_not_found",
+              "question_changed",
+              "oversold",
+              "cannot_delete",
+              "cannot_change_type",
+              "cannot_choose_split",
+              "exchange_rate_not_loaded",
+              "import_changed",
+              "files_busy",
+              "changes_busy",
+              "yahoo_limit",
+              "yahoo_refused",
+              "yahoo_no_answer",
+              "yahoo_incomplete",
+              "copilot_not_configured",
+              "copilot_limit",
+              "copilot_limit_until",
+              "copilot_spent",
+              "copilot_spent_until",
+              "copilot_too_long",
+              "copilot_too_expensive",
+              "copilot_model",
+              "copilot_not_allowed",
+              "copilot_refused",
+              "copilot_no_provider",
+              "copilot_unavailable",
+              "storage_unavailable",
+              "internal"
+            ],
+            "title": "Reason"
+          },
+          "values": {
+            "$ref": "#/components/schemas/Values"
           }
         },
         "type": "object",
-        "required": ["code", "message"],
-        "title": "Error"
+        "required": ["code", "reason", "values"],
+        "title": "Error",
+        "description": "`code` is what the page has to do, `reason` the sentence that the client writes, and `values` what goes in it."
       },
       "ExpectedPayment": {
         "properties": {
@@ -2546,13 +2829,57 @@
             ],
             "title": "Row"
           },
-          "message": {
+          "reason": {
             "type": "string",
-            "title": "Message"
+            "enum": [
+              "unknown_type",
+              "only_purchases_are_company_equity",
+              "scrip_is_received",
+              "shares_missing",
+              "date_in_the_future",
+              "date_too_early",
+              "price_negative",
+              "number_too_large",
+              "identity_incomplete",
+              "symbol_missing",
+              "price_missing",
+              "price_missing_in_file",
+              "split_always_counts",
+              "unknown_dividend_kind",
+              "not_followed",
+              "nothing_to_export",
+              "wrong_currency",
+              "digits_lost",
+              "not_a_number",
+              "number_in_two_ways",
+              "number_out_of_range",
+              "not_a_date",
+              "date_in_two_ways",
+              "date_is_a_number",
+              "date_missing",
+              "type_missing",
+              "not_a_type",
+              "received_as_missing",
+              "not_received_as",
+              "ticker_missing",
+              "not_a_ticker",
+              "currency_missing",
+              "amount_without_price",
+              "amount_missing",
+              "amount_wrong",
+              "dividend_with_figures",
+              "oversold",
+              "without_transactions",
+              "opposite_dividend"
+            ],
+            "title": "Reason"
+          },
+          "values": {
+            "$ref": "#/components/schemas/Values"
           }
         },
         "type": "object",
-        "required": ["sheet", "row", "message"],
+        "required": ["sheet", "row", "reason", "values"],
         "title": "FileProblem"
       },
       "FileTransaction": {
@@ -2760,7 +3087,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "GetAlerts",
-        "description": "How well the followed tickers meet the criteria for undervalued stocks with continuous dividends, best first."
+        "description": "How well the followed tickers meet the criteria for undervalued stocks with continuous dividends, best first.\n`verdict` is all_met, timing_pending (the fundamentals are met, but not enough timing signals) or not_met. Each\ncriterion has a `key`: yield (above its 5-year average), payout (its ratio under `most`), dividends (paid from\n`first_year` to `last_year` without a gap or a cut), pe (trailing P/E under `most`), rsi (rising from a low under 30),\nbollinger (price near or below the lower band), sma200 (price near a rising 200-day average) and ema (the 12-day\naverage above the 26-day one). `met` is null if there isn't enough data, and `values` has what was compared."
       },
       "GetAnalysts": {
         "properties": {
@@ -3002,7 +3329,7 @@
         "type": "object",
         "required": ["symbol"],
         "title": "GetTechnicalAnalysis",
-        "description": "Technical analysis of a followed ticker: trend, signals, 12-month target, and risk figures such as volatility."
+        "description": "Technical analysis of a followed ticker: trend, signals, 12-month target, and risk figures such as volatility.\n`ema_signal` compares the averages of 12 and 26 days, and `ema_cross_days` and `ma_cross_days` are the trading days\nsince the averages of 12 and 26 days, and of 50 and 200, last crossed. `bb_position` is where the price is in the\nBollinger bands. `key_risk` is death_cross (the average of 50 days fell below that of 200), below_averages, overbought\nor without_direction (a weak ADX). `catalyst` is what would improve the trend, golden_cross_ahead (the average of 50\ndays rising above that of 200) or above_sma50 (a close above it), or golden_cross, one that supports it already.\n`screen` has the criteria that get_alerts explains."
       },
       "GetTicker": {
         "properties": {
@@ -4920,7 +5247,7 @@
         "properties": {
           "verdict": {
             "type": "string",
-            "enum": ["all criteria met", "fundamentals met, timing signals pending", "fundamentals not met"],
+            "enum": ["all_met", "timing_pending", "not_met"],
             "title": "Verdict"
           },
           "criteria": {
@@ -5048,6 +5375,7 @@
           },
           "trend": {
             "type": "string",
+            "enum": ["bullish", "bearish", "mixed"],
             "title": "Trend"
           },
           "rsi": {
@@ -5063,6 +5391,7 @@
           },
           "rsi_zone": {
             "type": "string",
+            "enum": ["overbought", "oversold", "neutral"],
             "title": "Rsi Zone"
           },
           "adx": {
@@ -5078,6 +5407,7 @@
           },
           "adx_strength": {
             "type": "string",
+            "enum": ["strong", "developing", "weak"],
             "title": "Adx Strength"
           },
           "bb_upper": {
@@ -5114,11 +5444,20 @@
             "title": "Bb Lower"
           },
           "bb_position": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["above", "upper_region", "middle_region", "lower_region", "below"]
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Bb Position"
           },
           "ema_signal": {
             "type": "string",
+            "enum": ["bullish", "bearish", "mixed"],
             "title": "Ema Signal"
           },
           "ema_cross_days": {
@@ -5131,6 +5470,17 @@
               }
             ],
             "title": "Ema Cross Days"
+          },
+          "ma_cross_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ma Cross Days"
           },
           "year_low": {
             "anyOf": [
@@ -5194,6 +5544,7 @@
           "bb_position",
           "ema_signal",
           "ema_cross_days",
+          "ma_cross_days",
           "year_low",
           "year_high",
           "target",
@@ -5596,14 +5947,11 @@
               }
             ]
           },
-          "summary": {
-            "type": "string",
-            "title": "Summary"
-          },
           "key_risk": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": ["death_cross", "below_averages", "overbought", "without_direction"]
               },
               {
                 "type": "null"
@@ -5614,7 +5962,8 @@
           "catalyst": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": ["golden_cross_ahead", "above_sma50", "golden_cross"]
               },
               {
                 "type": "null"
@@ -5634,7 +5983,7 @@
           }
         },
         "type": "object",
-        "required": ["signals", "risk", "summary", "key_risk", "catalyst", "screen"],
+        "required": ["signals", "risk", "key_risk", "catalyst", "screen"],
         "title": "Technical"
       },
       "Ticker": {
@@ -6055,6 +6404,157 @@
           "days"
         ],
         "title": "ValueChart"
+      },
+      "Values": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Until"
+          },
+          "sold": {
+            "type": "number",
+            "title": "Sold"
+          },
+          "held": {
+            "type": "number",
+            "title": "Held"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "most": {
+            "type": "number",
+            "title": "Most"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fields"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "written": {
+            "type": "string",
+            "title": "Written"
+          },
+          "column": {
+            "type": "string",
+            "title": "Column"
+          },
+          "with_decimals": {
+            "type": "string",
+            "title": "With Decimals"
+          },
+          "without_decimals": {
+            "type": "string",
+            "title": "Without Decimals"
+          },
+          "dates": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Dates"
+          },
+          "amount": {
+            "type": "number",
+            "title": "Amount"
+          },
+          "shares": {
+            "type": "number",
+            "title": "Shares"
+          },
+          "price": {
+            "type": "number",
+            "title": "Price"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "sheet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet"
+          },
+          "sheets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sheets"
+          },
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          },
+          "found": {
+            "items": {
+              "$ref": "#/components/schemas/Written"
+            },
+            "type": "array",
+            "title": "Found"
+          }
+        },
+        "type": "object",
+        "title": "Values",
+        "description": "What goes in the sentence of a reason. Each one has only those that it needs."
+      },
+      "Written": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          },
+          "sheet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet"
+          }
+        },
+        "type": "object",
+        "required": ["text", "row", "sheet"],
+        "title": "Written",
+        "description": "A value of a file, and where it is."
       },
       "YearlyDividend": {
         "properties": {

@@ -12,7 +12,8 @@ from python_calamine import CalamineWorkbook
 
 from stockanalyst.adapters.files import excel_tables
 from stockanalyst.adapters.files.reader import FileReader
-from stockanalyst.domain.errors import ExchangeRateNotLoaded, FileRejected
+from stockanalyst.domain.errors import ExchangeRateNotLoaded, FileRejected, WithReason
+from stockanalyst.domain.file_reading import Place
 from stockanalyst.domain.portfolio import BUY, SELL
 from tests.portfolios import ANA, LUIS, in_memory_services, record_sample_portfolio, stock, store_sample_stocks
 
@@ -73,8 +74,11 @@ SHEET = 'xl/worksheets/sheet1.xml'
 TEXTS = 'xl/sharedStrings.xml'
 
 
+NO_VALUE = 'not_a_number written=an error, or a formula without a value column=Price'
+
+
 def problems(plan):
-    return [(str(problem.place), problem.message) for problem in plan.problems]
+    return [((p.place.sheet, p.place.row), str(WithReason(p.reason, **p.values))) for p in plan.problems]
 
 
 # --- Writing ---------------------------------------------------------------------
@@ -174,9 +178,9 @@ def test_both_sheets_are_read(check):
     assert plan.ready
     [new] = plan.added
     assert (new.transaction.trade_date, new.transaction.shares, new.transaction.price) == (DAY, 10, 4.5)
-    assert [(c.written.kind, str(c.written.place)) for c in plan.choices_added] == [
-        ('cash', 'row 2 of Dividends'),
-        ('scrip', 'row 3 of Dividends'),
+    assert [(c.written.kind, c.written.place) for c in plan.choices_added] == [
+        ('cash', Place(2, 'Dividends')),
+        ('scrip', Place(3, 'Dividends')),
     ]
 
 
@@ -220,19 +224,19 @@ def test_rows_left_empty_are_ignored(check):
 @pytest.mark.parametrize(
     'row, message',
     [
-        ([45000, *PURCHASE[1:]], 'the date is the number 45000.0: give the cell the format of a date'),
-        ([DAY, 'TEF.MC', '', 'Buy', DAY, 4.5, 'EUR'], 'Shares: "2025-03-03" is not a number'),
-        ([DAY, 'TEF.MC', '', 'Buy', 10, True, 'EUR'], 'Price: "TRUE" is not a number'),
+        ([45000, *PURCHASE[1:]], 'date_is_a_number written=45000.0'),
+        ([DAY, 'TEF.MC', '', 'Buy', DAY, 4.5, 'EUR'], 'not_a_number written=2025-03-03 column=Shares'),
+        ([DAY, 'TEF.MC', '', 'Buy', 10, True, 'EUR'], 'not_a_number written=TRUE column=Price'),
         (
             [DAY, 'TEF.MC', '', 'Buy', 10, '=1/0', 'EUR'],
-            'Price: "an error, or a formula without a value" is not a number',
+            NO_VALUE,
         ),
-        ([DAY, 'TEF.MC', '', 'Buy', 10, 4.5, ''], 'the currency is missing'),
+        ([DAY, 'TEF.MC', '', 'Buy', 10, 4.5, ''], 'currency_missing'),
     ],
 )
 def test_cells_that_are_wrong(check, row, message):
     content = changed(workbook([row]), SHEET, lambda xml: xml.replace(b'</f><v>0</v>', b'</f>'))
-    assert problems(check(content)) == [('row 2 of Transactions', message)]
+    assert problems(check(content)) == [(('Transactions', 2), message)]
 
 
 def test_an_error_is_not_an_empty_price(check):
@@ -242,7 +246,7 @@ def test_an_error_is_not_an_empty_price(check):
         return xml.replace(b'<c r="F2"><v>4.5</v></c>', b'<c r="F2" t="e"><f>1/0</f><v>#DIV/0!</v></c>')
 
     [(_, message)] = problems(check(changed(workbook([PURCHASE]), SHEET, as_error)))
-    assert message == 'Price: "an error, or a formula without a value" is not a number'
+    assert message == NO_VALUE
     assert check(workbook([[*PURCHASE[:5], '', 'EUR']])).added[0].at_close
 
 
@@ -251,15 +255,13 @@ def test_a_last_row_without_values_is_not_left_out(check):
     content = workbook([PURCHASE, formulas])
     uncalculated = changed(content, SHEET, lambda xml: xml.replace(b'</f><v>0</v>', b'</f>'))
     [(place, _)] = problems(check(uncalculated))
-    assert place == 'row 3 of Transactions'
+    assert place == ('Transactions', 3)
 
 
-@pytest.mark.parametrize(
-    'received, message', [('', 'how the dividend was received is missing'), ('Gold', 'use Cash or Shares')]
-)
+@pytest.mark.parametrize('received, message', [('', 'received_as_missing'), ('Gold', 'not_received_as written=Gold')])
 def test_dividends_that_are_wrong(check, received, message):
     [(place, reason)] = problems(check(workbook([PURCHASE], [[DAY, 'TEF.MC', '', received]])))
-    assert place == 'row 2 of Dividends' and message in reason
+    assert (place, reason) == (('Dividends', 2), message)
 
 
 def test_a_time_beside_the_date_is_ignored(check):
@@ -307,40 +309,40 @@ def sheet_hidden_from_the_scan():
 
 ENTITIES = b'<!DOCTYPE x [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;">]>'
 HARMFUL = {
-    'sheets missing': (workbook(Transactions=None), 'no sheet called Transactions'),
-    'dividends missing': (workbook([PURCHASE], Dividends=None), 'no sheet called Dividends'),
+    'sheets missing': (workbook(Transactions=None), 'sheet_missing sheet=transactions'),
+    'dividends missing': (workbook([PURCHASE], Dividends=None), 'sheet_missing sheet=dividends'),
     'columns missing': (
         workbook([PURCHASE], titles=['Date', 'Ticker']),
-        'The sheet Transactions lacks these columns: Type',
+        r"columns_missing columns=\['type', .*sheet=Transactions",
     ),
-    'nothing': (workbook(), 'has no transactions'),
-    'empty sheets': (workbook(Transactions=[], Dividends=[]), 'The sheet Transactions lacks these columns'),
-    'too many rows': (workbook([['x']] * 4000, [['x']] * 1001), 'more than 5,000 transactions'),
-    'cut off': (workbook([PURCHASE])[:3000], 'damaged or of another kind'),
-    'another zip': (zip_of(a='b'), 'damaged or of another kind'),
-    'no contents': (b'PK\x03\x04', 'damaged or of another kind'),
-    'large inside': (with_entry('xl/media/a.png', bytes(21 * 1024 * 1024)), 'too large inside'),
-    'the same entry twice': (with_entry('XL/workbook.xml'), 'damaged or of another kind'),
-    'the last cell': (far_cell('XFD1048576'), 'too large inside'),
-    'a far cell': (far_cell('AX1048576'), 'too large inside'),
+    'nothing': (workbook(), 'file_without_rows'),
+    'empty sheets': (workbook(Transactions=[], Dividends=[]), 'columns_missing .*sheet=Transactions'),
+    'too many rows': (workbook([['x']] * 4000, [['x']] * 1001), 'file_with_too_many_rows'),
+    'cut off': (workbook([PURCHASE])[:3000], 'file_damaged'),
+    'another zip': (zip_of(a='b'), 'file_damaged'),
+    'no contents': (b'PK\x03\x04', 'file_damaged'),
+    'large inside': (with_entry('xl/media/a.png', bytes(21 * 1024 * 1024)), 'excel_too_large'),
+    'the same entry twice': (with_entry('XL/workbook.xml'), 'file_damaged'),
+    'the last cell': (far_cell('XFD1048576'), 'excel_too_large'),
+    'a far cell': (far_cell('AX1048576'), 'excel_too_large'),
     'a long text in many cells': (
         changed(workbook([['x']] * 4000), TEXTS, lambda xml: xml.replace(b'<t>x<', b'<t>' + b'x' * 200_000 + b'<')),
-        'too large inside',
+        'excel_too_large',
     ),
-    'a far cell with another reference': (cell_with('r="CP1048576" z:r="A3"'), 'too large inside'),
-    'a sheet hidden from the scan': (sheet_hidden_from_the_scan(), 'too large inside'),
-    'a reference of many letters': (cell_with(f'r="{"A" * 1_000_000}3"'), 'damaged or of another kind'),
+    'a far cell with another reference': (cell_with('r="CP1048576" z:r="A3"'), 'excel_too_large'),
+    'a sheet hidden from the scan': (sheet_hidden_from_the_scan(), 'excel_too_large'),
+    'a reference of many letters': (cell_with(f'r="{"A" * 1_000_000}3"'), 'file_damaged'),
     'two sheets with a name': (
         changed(
             workbook([PURCHASE], Other=[]), 'xl/workbook.xml', lambda xml: xml.replace(b'"Other"', b'"Transactions"')
         ),
-        'damaged or of another kind',
+        'file_damaged',
     ),
     'entities': (
         changed(workbook([PURCHASE]), TEXTS, lambda xml: xml.replace(b'<sst', ENTITIES + b'<sst', 1)),
-        'damaged or of another kind',
+        'file_damaged',
     ),
-    'not XML': (changed(workbook([PURCHASE]), SHEET, lambda xml: xml[:500]), 'damaged or of another kind'),
+    'not XML': (changed(workbook([PURCHASE]), SHEET, lambda xml: xml[:500]), 'file_damaged'),
 }
 
 
@@ -352,7 +354,7 @@ def test_files_that_are_rejected(check, content, reason):
 
 def test_a_file_that_takes_too_long_is_stopped(check, monkeypatch):
     monkeypatch.setattr(excel_tables, 'MOST_SECONDS', 0.01)
-    with pytest.raises(FileRejected, match='too large inside'):
+    with pytest.raises(FileRejected, match='excel_too_large'):
         check(workbook([PURCHASE]))
 
 

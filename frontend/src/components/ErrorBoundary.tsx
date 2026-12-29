@@ -1,5 +1,6 @@
 import {Component, type ReactNode} from 'react';
 import {Message} from './Message';
+import {t} from '../texts';
 
 /** Shows a message instead of an empty page if drawing a part of it fails. */
 export class ErrorBoundary extends Component<{children: ReactNode}, {failed: boolean}> {
@@ -10,10 +11,6 @@ export class ErrorBoundary extends Component<{children: ReactNode}, {failed: boo
   }
 
   override render() {
-    return this.state.failed ? (
-      <Message kind="error">Something went wrong. Reload the page to try again.</Message>
-    ) : (
-      this.props.children
-    );
+    return this.state.failed ? <Message kind="error">{t().errors.drawing}</Message> : this.props.children;
   }
 }

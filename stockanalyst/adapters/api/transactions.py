@@ -112,7 +112,7 @@ def change_type(
     try:
         change = services.customers.change_type(customer, transaction_id, TransactionType(new.type))
     except OversoldError as error:
-        raise CannotChangeType(str(error)) from error
+        raise CannotChangeType(error) from error
     changed = change.transaction
     return schemas.ChangedTransaction(
         symbol=changed.symbol,
@@ -136,7 +136,7 @@ def count_split(
     try:
         split = services.customers.count_split(customer, symbol, split_date, choice.counted, choice.purchase_id)
     except OversoldError as error:
-        raise CannotChooseSplit(str(error)) from error
+        raise CannotChooseSplit(error) from error
     shares = split.transaction
     return schemas.ChosenSplit(symbol=shares.symbol, date=shares.trade_date, counted=split.counts, shares=shares.shares)
 
@@ -147,4 +147,4 @@ def delete(transaction_id: schemas.TransactionId, customer: SignedInCustomer, se
     try:
         services.customers.delete_transaction(customer, transaction_id)
     except OversoldError as error:
-        raise CannotDelete(str(error)) from error
+        raise CannotDelete(error) from error

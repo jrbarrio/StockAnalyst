@@ -3,39 +3,36 @@ import {useMemo} from 'react';
 import type {Schemas} from '../../api/client';
 import {pricesQuery} from '../../api/queries';
 import {Chart} from '../../charts/Chart';
-import {priceFigure} from '../../charts/ticker';
+import {priceFigure, type PriceStyle} from '../../charts/ticker';
 import {Choice} from '../../components/Choice';
 import {DataTable} from '../../components/DataTable';
 import {Loaded} from '../../components/Loaded';
 import {Message} from '../../components/Message';
 import {Metric, Metrics} from '../../components/Metric';
-import {PERIOD_LABELS, type PeriodLabel, PERIODS} from '../../components/periods';
+import {type Period, PERIODS} from '../../components/periods';
 import {Section} from '../../components/Section';
 import {number, signedPercent} from '../../format';
 import {useRemembered} from '../../remembered';
+import {t} from '../../texts';
 
 const WINDOWS = [20, 50, 200];
-const STYLES = ['Candles', 'Line'] as const;
+const STYLES = ['candles', 'line'] as const;
 
 export function PriceChart({symbol}: {symbol: string}) {
-  const [period, setPeriod] = useRemembered<PeriodLabel>('price period', '1Y');
-  const [style, setStyle] = useRemembered<(typeof STYLES)[number]>('price style', 'Candles');
+  const [period, setPeriod] = useRemembered<Period>('price period', '1y');
+  const [style, setStyle] = useRemembered<PriceStyle>('price style', 'candles');
   const [windows, setWindows] = useRemembered('moving averages', [50, 200]);
-  const query = useQuery({...pricesQuery(symbol, PERIODS[period]), placeholderData: keepPreviousData});
+  const query = useQuery({...pricesQuery(symbol, period), placeholderData: keepPreviousData});
   return (
     <>
-      <Choice label="Period" options={PERIOD_LABELS} value={period} onChange={setPeriod} />
+      <Choice label={t().common.period} options={PERIODS} names={t().periods} value={period} onChange={setPeriod} />
       <div className="row">
-        <Choice label="Chart" options={STYLES} value={style} onChange={setStyle} />
+        <Choice label={t().prices.chart} options={STYLES} names={t().prices.styles} value={style} onChange={setStyle} />
         <Averages chosen={windows} onChange={setWindows} />
       </div>
       <Loaded query={query}>
         {prices =>
-          prices ? (
-            <Prices prices={prices} style={style} windows={windows} />
-          ) : (
-            <Message>No price history returned for this period.</Message>
-          )
+          prices ? <Prices prices={prices} style={style} windows={windows} /> : <Message>{t().prices.none}</Message>
         }
       </Loaded>
     </>
@@ -45,7 +42,7 @@ export function PriceChart({symbol}: {symbol: string}) {
 function Averages({chosen, onChange}: {chosen: number[]; onChange: (windows: number[]) => void}) {
   return (
     <fieldset className="field">
-      <legend className="field-label">Moving averages</legend>
+      <legend className="field-label">{t().prices.averages}</legend>
       <div className="tags">
         {WINDOWS.map(window => (
           <label key={window}>
@@ -62,19 +59,19 @@ function Averages({chosen, onChange}: {chosen: number[]; onChange: (windows: num
   );
 }
 
-function Prices({prices, style, windows}: {prices: Schemas['Prices']; style: string; windows: number[]}) {
+function Prices({prices, style, windows}: {prices: Schemas['Prices']; style: PriceStyle; windows: number[]}) {
   const figure = useMemo(() => priceFigure(prices, style, windows), [prices, style, windows]);
   const {summary} = prices;
   return (
     <>
       <Chart {...figure} />
       <Metrics columns={4}>
-        <Metric label="Return over period" value={signedPercent(summary.change)} />
-        <Metric label="High" value={number(summary.high)} />
-        <Metric label="Low" value={number(summary.low)} />
-        <Metric label="Last close" value={number(summary.last)} help={summary.last_date} />
+        <Metric label={t().prices.return} value={signedPercent(summary.change)} />
+        <Metric label={t().prices.high} value={number(summary.high)} />
+        <Metric label={t().prices.low} value={number(summary.low)} />
+        <Metric label={t().prices.lastClose} value={number(summary.last)} help={summary.last_date} />
       </Metrics>
-      <Section title="Price table">
+      <Section title={t().prices.table}>
         <PriceTable prices={prices} />
       </Section>
     </>
@@ -90,5 +87,15 @@ function PriceTable({prices}: {prices: Schemas['Prices']}) {
       number(volume[i], 0),
     ])
     .reverse();
-  return <DataTable headers={['Date', 'Open', 'High', 'Low', 'Close', 'Adj Close', 'Volume']} rows={rows} />;
+  const texts = t().prices;
+  const headers = [
+    t().words.date,
+    texts.open,
+    texts.high,
+    texts.low,
+    texts.close,
+    texts.adjustedClose,
+    t().words.volume,
+  ];
+  return <DataTable headers={headers} rows={rows} />;
 }

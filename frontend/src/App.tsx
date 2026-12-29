@@ -1,7 +1,7 @@
 import {useIsFetching, useIsMutating, useQuery} from '@tanstack/react-query';
 import {useEffect} from 'react';
 import {Navigate, Route, Routes, useLocation} from 'react-router';
-import {ApiError, type Schemas} from './api/client';
+import {ApiError, type Schemas, textOf} from './api/client';
 import {setOutage, useOutage} from './api/outage';
 import {queryClient, sessionQuery} from './api/queries';
 import {ErrorBoundary} from './components/ErrorBoundary';
@@ -13,8 +13,11 @@ import {Portfolio} from './pages/portfolio/Portfolio';
 import {Profile} from './pages/Profile';
 import {SignIn} from './pages/SignIn';
 import {Tickers} from './pages/Tickers';
+import {useLanguage} from './language';
+import {t} from './texts';
 
 export function App() {
+  useLanguage(); // everything is drawn again when it changes
   const busy = useIsFetching() + useIsMutating() > 0;
   return (
     <div id="page" aria-busy={busy}>
@@ -73,10 +76,10 @@ function Outage({error}: {error: Error}) {
   }
   return (
     <div className="stack">
-      <Message kind="error">{error.message}</Message>
+      <Message kind="error">{textOf(error)(t())}</Message>
       <div>
         <button type="button" className="button" onClick={retry}>
-          {customerChanged ? 'Reload' : 'Try again'}
+          {customerChanged ? t().common.reload : t().common.tryAgain}
         </button>
       </div>
     </div>

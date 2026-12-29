@@ -1,24 +1,27 @@
 /** A conversation with the Copilot. It asks the API for each step, uses the tools that the step wants and sends their
  * results, until there is an answer. */
-import {ApiError, request, type Schemas, stopsThePage} from '../api/client';
+import {ApiError, request, type Schemas, stopsThePage, textOf} from '../api/client';
 import {noticeError} from '../api/queries';
-import {nameOf, prepare, type Proposal} from './changes';
+import {currentLanguage} from '../language';
+import {forTheModel, nameOf, prepare, type Proposal} from './changes';
 import {type ConfirmedUse, labelOf, needsConfirmation, read, type ReadingUse} from './tools';
+import {inEnglish, type Text} from '../texts';
 
 type Message = Schemas['Conversation']['messages'][number];
 type Call = Schemas['CheckedCall'];
 export type View = Pick<Schemas['Conversation'], 'page' | 'symbol'>;
 
 export type Entry = {id: number} & (
-  | {kind: 'question' | 'answer' | 'problem' | 'note'; text: string}
-  | {kind: 'tool'; label: string; state: 'running' | 'done' | 'failed'}
+  | {kind: 'question' | 'answer'; text: string} // as they were written
+  | {kind: 'problem' | 'note'; text: Text}
+  | {kind: 'tool'; label: Text; state: 'running' | 'done' | 'failed'}
   | {
       kind: 'proposal';
       proposal: Proposal;
       state: 'waiting' | 'sending' | 'done' | 'cancelled' | 'failed';
       settling?: boolean; // its buttons can't be pressed yet
-      problem?: string; // why it failed, also while it waits to be confirmed again
-      remark?: string | null;
+      problem?: Text; // why it failed, also while it waits to be confirmed again
+      remark?: Text | null;
     }
 );
 export type ProposalEntry = Extract<Entry, {kind: 'proposal'}>;
@@ -93,7 +96,7 @@ export class Conversation {
     this.running.abort();
     this.decide(false);
     this.update({entries: this.state.entries.map(stopped)});
-    this.end({kind: 'note', text: 'Stopped.'});
+    this.end({kind: 'note', text: texts => texts.copilot.stopped});
   }
 
   /** When nobody will see the rest. */
@@ -108,16 +111,15 @@ export class Conversation {
       await this.answer(signal);
     } catch (error) {
       if (signal.aborted) return;
-      const text = error instanceof ApiError ? error.message : 'Something went wrong.';
       const passing = error instanceof ApiError && PASSING.includes(error.code);
-      this.end({kind: 'problem', text}, this.asking && passing);
+      this.end({kind: 'problem', text: textOf(error)}, this.asking && passing);
     }
   }
 
   private async answer(signal: AbortSignal) {
     while (this.steps < MOST_STEPS) {
       if (lengthOf([...this.past, ...this.pending]) > LONGEST_CONVERSATION) {
-        return this.end({kind: 'problem', text: 'This needs too much data. Ask for something simpler, or in parts.'});
+        return this.end({kind: 'problem', text: texts => texts.copilot.tooMuchData});
       }
       const {text, calls} = await this.nextStep(signal);
       if (signal.aborted) return;
@@ -135,14 +137,19 @@ export class Conversation {
         this.pending.push({role: 'tool', call_id: call.id, text: result});
       }
     }
-    this.end({kind: 'problem', text: 'This needs too many steps. Ask for something simpler, or in parts.'});
+    this.end({kind: 'problem', text: texts => texts.copilot.tooManySteps});
   }
 
   private async nextStep(signal: AbortSignal) {
     this.asking = true;
     try {
       const messages = [...this.past, ...this.pending];
-      const step = await request('post', '/api/copilot', {body: {messages, ...this.view}}, signal);
+      const step = await request(
+        'post',
+        '/api/copilot',
+        {body: {messages, ...this.view, language: currentLanguage()}},
+        signal,
+      );
       this.asking = false;
       return step;
     } catch (error) {
@@ -154,7 +161,7 @@ export class Conversation {
   /** What to tell the model about a tool it wants to use, after using it. */
   private async use({name, use, problem}: Call, signal: AbortSignal) {
     if (!use) {
-      this.add({kind: 'tool', label: name, state: 'failed'});
+      this.add({kind: 'tool', label: () => name, state: 'failed'});
       return problem ?? 'It could not be used.';
     }
     return needsConfirmation(use) ? this.propose(use, signal) : this.look(use, signal);
@@ -181,9 +188,9 @@ export class Conversation {
       return refusal(error);
     }
     if (signal.aborted) return '';
-    if (typeof proposal === 'string') {
+    if (typeof proposal === 'function') {
       this.add({kind: 'tool', label: nameOf(use), state: 'failed'});
-      return proposal;
+      return inEnglish(proposal);
     }
     const id = this.add({kind: 'proposal', proposal, state: 'waiting'});
     return this.askAndCarryOut(id, use, proposal, signal);
@@ -196,7 +203,7 @@ export class Conversation {
     proposal: Proposal,
     signal: AbortSignal,
   ): Promise<string> {
-    if (!(await this.decision(id))) return proposal.words.declined;
+    if (!(await this.decision(id))) return forTheModel(proposal).declined;
     return this.carryOut(id, use, proposal, signal);
   }
 
@@ -211,20 +218,20 @@ export class Conversation {
       if (signal.aborted) return '';
       this.change(id, {state: 'done'});
       void this.addRemark(id, proposal);
-      this.confirmed.push(`${proposal.words.remembered} ${JSON.stringify(use)}.`);
-      return `Done. ${proposal.words.confirmed}${result ? ` ${JSON.stringify(result)}` : ''}`;
+      this.confirmed.push(`${forTheModel(proposal).remembered} ${JSON.stringify(use)}.`);
+      return `Done. ${forTheModel(proposal).confirmed}${result ? ` ${JSON.stringify(result)}` : ''}`;
     } catch (error) {
       if (signal.aborted) return '';
       if (!proposal.changesData && isWorthRepeating(error)) {
-        this.change(id, {state: 'waiting', problem: error.message});
+        this.change(id, {state: 'waiting', problem: error.text});
         return this.askAndCarryOut(id, use, proposal, signal);
       }
       const unclear = proposal.changesData && sent && mayHaveBeenMade(error);
-      const problem = unclear ? UNKNOWN_RESULT : (error as Error).message;
+      const problem: Text = unclear ? texts => texts.copilot.unknownResult : textOf(error);
       this.change(id, {state: 'failed', problem});
       if (!unclear) return refusal(error);
       this.confirmed.push(`The customer confirmed this change, but it may or may not be made: ${JSON.stringify(use)}.`);
-      throw new ApiError('internal', 'The conversation has stopped because of the change above.');
+      throw new ApiError('internal', texts => texts.copilot.stoppedByChange);
     }
   }
 
@@ -296,9 +303,6 @@ export class Conversation {
   }
 }
 
-const UNKNOWN_RESULT =
-  'There was no clear answer, so it may or may not have been made. Check the page before trying again.';
-
 function isWorthRepeating(error: unknown): error is ApiError {
   return error instanceof ApiError && WORTH_REPEATING.includes(error.code);
 }
@@ -326,7 +330,7 @@ function stopped(entry: Entry): Entry {
 /** The message of an error that the model can do something about. The rest end the conversation. */
 function refusal(error: unknown) {
   if (error instanceof ApiError && !stopsThePage(error) && error.code !== 'not_signed_in') {
-    return `It failed: ${error.message}`;
+    return `It failed: ${inEnglish(error.text)}`;
   }
   throw error;
 }

@@ -52,5 +52,12 @@ temporary Postgres, never the owner's.
 
 A language model reads figures only by their names and the instructions. When one that it gets isn't what its name
 suggests, such as a percentage without `_pct` or a rate that is an amount, say so in its schema and in the instructions.
+Codes such as `all_met` never reach a customer: the client has a text for each one, and the instructions tell the model what it
+means. A stand-in for the model can't show whether it repeats them: only the real one does.
+
+A test that passes here can fail on GitHub because of something that only this computer has: its time zone, its git settings,
+its language or what it keeps in the home folder. The time zone and git's line endings have both done it. Set in the test
+what its result depends on, with several values if the app has to work with all of them. After adding a file that is
+compared byte by byte, or a test of dates, run the tests also in a fresh clone or in another time zone (`TZ=Asia/Tokyo`).
 
 At Deploy, after the review fixes and before the merge, follow `docs/IMPROVE.md`.
