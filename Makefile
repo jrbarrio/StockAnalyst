@@ -1,6 +1,9 @@
 BACKUP_DIR ?= $(HOME)/backups/stockanalyst
 export BACKUP_DIR
 
+# Browsers at once in the UI tests.
+UI_PROCESSES ?= 8
+
 SYSTEMD_USER_DIR = $(HOME)/.config/systemd/user
 
 .PHONY: help app frontend-dev api-types load test test-ui db-up db-down db-restart db-status db-logs db-psql db-schema db-backup db-backup-schedule db-backup-unschedule db-restore db-reset
@@ -52,8 +55,9 @@ test: frontend/node_modules/.package-lock.json
 	cd frontend && npm run typecheck
 	npm test
 
+# With a list of failures of its own, which GitHub repeats (ci.yml).
 test-ui: frontend/dist/index.html
-	uv run pytest tests/ui -n 6
+	uv run pytest tests/ui -n $(UI_PROCESSES) -o cache_dir=.pytest_cache/ui
 
 db-up:
 	docker compose up -d db

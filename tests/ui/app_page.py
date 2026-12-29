@@ -1,6 +1,8 @@
 """What a customer sees and does in the app: the only part of the UI tests that knows its HTML."""
 
 import re
+import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from playwright.sync_api import expect
@@ -161,6 +163,21 @@ class AppPage:
 
     def traces(self, index=0):
         return {trace['name']: trace for trace in self.chart(index)['traces']}
+
+    @contextmanager
+    def redrawing(self, index=0):
+        """Waits until what is done inside has changed the data of a chart, which is drawn just after the page settles."""
+
+        def drawn():
+            self.chart(index)
+            chart = self.panel.locator('.js-plotly-plot').nth(index)
+            return chart.evaluate(f'chart => JSON.stringify(({READ_CHART})(chart))')
+
+        before = drawn()
+        yield
+        deadline = time.monotonic() + 10
+        while drawn() == before:
+            assert time.monotonic() < deadline, 'the chart still shows the same'
 
     def list_rows(self, first_header):
         """Every row, header included, of the list whose first column is titled `first_header`."""
@@ -383,11 +400,16 @@ class AppPage:
 
     # --- Screenshots --------------------------------------------------------------
 
+    def let_charts_redraw(self):
+        """After the window or the page has changed size."""
+        if self.page.locator('.js-plotly-plot, .holdings-map').count():
+            self.page.wait_for_timeout(400)
+
     def capture(self, name):
         """Save a screenshot of the whole page. The page scrolls inside the window, so the window grows to fit it."""
         self.settle()
         height = self.main.evaluate('main => main.offsetTop + main.scrollHeight')
         self.page.set_viewport_size({**VIEWPORT, 'height': max(height, VIEWPORT['height'])})
-        self.page.wait_for_timeout(400)  # charts redraw
+        self.let_charts_redraw()
         self.page.screenshot(path=self.screenshots / f'{name}.png')
         self.page.set_viewport_size(VIEWPORT)

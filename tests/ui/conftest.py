@@ -63,12 +63,17 @@ def local_requests_only(context):
 
 
 @pytest.fixture
-def visit(page):
-    """Opens a server's app without signing in."""
+def app_page(page):
     SCREENSHOTS.mkdir(parents=True, exist_ok=True)
+    return lambda server: AppPage(page, server.url, SCREENSHOTS)
+
+
+@pytest.fixture
+def visit(app_page):
+    """Opens a server's app without signing in."""
 
     def open_app(server):
-        app = AppPage(page, server.url, SCREENSHOTS)
+        app = app_page(server)
         app.open()
         return app
 
@@ -76,22 +81,30 @@ def visit(page):
 
 
 @pytest.fixture
-def sign_in(visit, in_memory_app, identity_provider):
-    """Signs in a new customer with the data of a scenario (see market.SCENARIOS)."""
+def new_customer(identity_provider):
+    """Who signs in next: somebody with the data of a scenario (see market.SCENARIOS)."""
 
-    def signed_in(scenario, path='/', server=None, **claims):
+    def chosen(scenario, **claims):
         identity_provider.user = {
             'sub': f'{scenario}:{uuid4().hex}',
             'email': f'{scenario}@example.com',
             'name': f'{scenario.title()} Example',
             **claims,
         }
-        app = visit(server or in_memory_app)
-        app.page.get_by_role('button', name='Sign in with Google').click()
+
+    return chosen
+
+
+@pytest.fixture
+def sign_in(page, app_page, in_memory_app, new_customer):
+    """Signs in a new customer without drawing the sign-in page, which test_accounts.py uses."""
+
+    def signed_in(scenario, path='/', server=None, **claims):
+        new_customer(scenario, **claims)
+        app = app_page(server or in_memory_app)
+        assert page.context.request.get(f'{app.url}/login').ok
+        app.open(path)
         expect(app.sidebar.get_by_role('button', name='Log out')).to_be_visible(timeout=20_000)
-        app.settle()
-        if path != '/':
-            app.open(path)
         return app
 
     return signed_in

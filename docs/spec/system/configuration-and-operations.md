@@ -16,6 +16,7 @@ Python 3.14 or later with `uv`, Node 22.22 or later, Docker with Compose, and a 
 | `APP_URL` | Environment of the app, and of `make frontend-dev`: the address customers open, and its port | `http://localhost:8501` |
 | `SECRETS_FILE` | Environment of the app: another secrets file. The UI tests use it | `secrets.toml` |
 | `BACKUP_DIR` | Environment of the backup commands; an absolute path | `~/backups/stockanalyst` |
+| `UI_PROCESSES` | Environment of `make test-ui`: how many browsers test the pages at once | `8`, and `6` on GitHub |
 | Base currency | `BASE_CURRENCY` in `stockanalyst/config.py` | `EUR` |
 
 - **OPS-01** `.env` configures the database container and the Copilot. `make app` loads it into the app's environment if it

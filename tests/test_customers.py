@@ -7,8 +7,9 @@ from stockanalyst.application.loader import TickerLoader
 from stockanalyst.application.service import TickerService
 from stockanalyst.domain.customers import VerifiedIdentity
 from stockanalyst.domain.errors import InvalidInput, TickerNotFound, TickerNotLoaded, TransactionsChanged
-from stockanalyst.domain.portfolio import BUY, SELL, OversoldError
+from stockanalyst.domain.portfolio import BUY, SELL, OversoldError, TransactionType
 from tests.fakes import FakeCustomerRepository, FakeProvider, FakeRepository, snapshot
+from tests.portfolios import in_memory_services, stock
 
 ANA = VerifiedIdentity('google', 'sub-ana', 'ana@example.com', 'Ana')
 LUIS = VerifiedIdentity('google', 'sub-luis', 'luis@example.com', 'Luis')
@@ -183,29 +184,11 @@ def test_deleting_a_purchase_that_a_later_sale_needs_is_refused(setup):
     assert [i.shares for i in customers.portfolio(ana)] == [6]
 
 
-@pytest.fixture
-def meanwhile(setup, monkeypatch):
-    """Makes another change just after the transactions are read, as another tab can."""
-    repository = setup[0].repository
-    read = repository.transactions
-
-    def arrange(change):
-        def read_once(customer_id):
-            recorded = read(customer_id)
-            monkeypatch.setattr(repository, 'transactions', read)
-            change()
-            return recorded
-
-        monkeypatch.setattr(repository, 'transactions', read_once)
-
-    return arrange
-
-
 def test_a_purchase_sold_meanwhile_is_not_deleted(setup, meanwhile):
     customers, _ = setup
     ana = customers.sign_in(ANA)
     purchase = buy(customers, ana, 'TEF.MC', 10)
-    meanwhile(lambda: customers.record(ana, 'TEF.MC', SELL, 10, date(2026, 9, 5), 11))
+    meanwhile(customers, lambda: customers.record(ana, 'TEF.MC', SELL, 10, date(2026, 9, 5), 11))
     with pytest.raises(OversoldError):
         customers.delete_transaction(ana, purchase.id)
     assert [t.side for t in customers.transactions(ana)] == [BUY, SELL]
@@ -215,7 +198,7 @@ def test_two_sales_of_the_same_shares_are_not_recorded(setup, meanwhile):
     customers, _ = setup
     ana = customers.sign_in(ANA)
     buy(customers, ana, 'TEF.MC', 10)
-    meanwhile(lambda: customers.record(ana, 'TEF.MC', SELL, 10, date(2026, 9, 5), 11))
+    meanwhile(customers, lambda: customers.record(ana, 'TEF.MC', SELL, 10, date(2026, 9, 5), 11))
     with pytest.raises(OversoldError):
         customers.record(ana, 'TEF.MC', SELL, 10, date(2026, 9, 5), 11)
     assert len(customers.transactions(ana)) == 2
@@ -224,7 +207,7 @@ def test_two_sales_of_the_same_shares_are_not_recorded(setup, meanwhile):
 def test_a_change_that_is_still_right_is_made(setup, meanwhile):
     customers, _ = setup
     ana = customers.sign_in(ANA)
-    meanwhile(lambda: buy(customers, ana, 'TEF.MC', 5))
+    meanwhile(customers, lambda: buy(customers, ana, 'TEF.MC', 5))
     buy(customers, ana, 'TEF.MC', 10)
     assert [i.shares for i in customers.portfolio(ana)] == [15]
 
@@ -233,10 +216,43 @@ def test_a_transaction_recorded_meanwhile_is_not_deleted_with_its_ticker(setup, 
     customers, _ = setup
     ana = customers.sign_in(ANA)
     buy(customers, ana, 'TEF.MC', 10)
-    meanwhile(lambda: buy(customers, ana, 'TEF.MC', 5))
+    meanwhile(customers, lambda: buy(customers, ana, 'TEF.MC', 5))
     with pytest.raises(TransactionsChanged, match='now has 2'):
         customers.unwatch(ana, 'TEF.MC', agreed=1)
     assert len(customers.transactions(ana)) == 2
+
+
+SPLIT = date(2025, 6, 2)
+# Each one takes away 100 shares.
+MEANWHILE = {
+    'a purchase becomes a sale': lambda customers, ana, bought: customers.change_type(
+        ana, bought.id, TransactionType.SELL
+    ),
+    'a split stops counting': lambda customers, ana, bought: customers.count_split(ana, 'TEF.MC', SPLIT, False),
+}
+# Each one needs some of those 100, given another purchase of 80 shares.
+OPERATIONS = {
+    'sale': lambda customers, ana, other: customers.record(ana, 'TEF.MC', SELL, 80, date(2025, 8, 1), 12),
+    'deletion': lambda customers, ana, other: customers.delete_transaction(ana, other.id),
+    'change of type': lambda customers, ana, other: customers.change_type(ana, other.id, TransactionType.SELL),
+}
+
+
+@pytest.mark.parametrize('change', MEANWHILE.values(), ids=MEANWHILE)
+@pytest.mark.parametrize('operation', OPERATIONS.values(), ids=OPERATIONS)
+def test_shares_that_are_gone_meanwhile_cannot_be_sold(meanwhile, operation, change):
+    services = in_memory_services()
+    services.tickers.repository.save(stock('TEF.MC', splits={str(SPLIT): 2.0}))
+    customers = services.customers
+    ana = customers.sign_in(ANA)
+    buy(customers, ana, 'TEF.MC', 100, day=date(2025, 1, 7))  # 200 after the split
+    bought = buy(customers, ana, 'TEF.MC', 50, day=date(2025, 7, 1))
+    other = buy(customers, ana, 'TEF.MC', 80, day=date(2025, 7, 2))
+    customers.record(ana, 'TEF.MC', SELL, 160, date(2025, 8, 1), 12)
+    meanwhile(customers, lambda: change(customers, ana, bought))
+    with pytest.raises(OversoldError):
+        operation(customers, ana, other)
+    assert len(customers.repository.transactions(ana.id)) == 4
 
 
 def test_unwatch_deletes_the_tickers_transactions(setup):

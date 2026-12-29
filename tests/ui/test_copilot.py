@@ -89,28 +89,29 @@ def test_on_a_phone_it_covers_the_screen(sign_in):
 
 @pytest.mark.spec('COP-13')
 @pytest.mark.parametrize(
-    'scenario, path, tab',
+    'scenario, path, tabs',
     [
-        ('investor', '/', 'Value'),
-        ('investor', '/', 'Transactions'),
-        ('scrip', '/', 'Dividends'),
-        ('watcher', '/stock?symbol=ACME.MC', 'Chart'),
-        ('watcher', '/stock?symbol=ACME.MC', 'Profile'),
-        ('screener', '/alerts', None),
+        ('investor', '/', ['Value', 'Transactions']),
+        ('scrip', '/', ['Dividends']),
+        ('watcher', '/stock?symbol=ACME.MC', ['Chart', 'Profile']),
+        ('screener', '/alerts', [None]),
     ],
 )
-def test_the_pages_fit_beside_it(sign_in, scenario, path, tab):
+def test_the_pages_fit_beside_it(sign_in, subtests, scenario, path, tabs):
     app = sign_in(scenario, path=path)
-    if tab:
-        app.open_tab(tab)
     app.page.set_viewport_size(NARROWEST_BESIDE)
     app.copilot_button.click()
-    app.settle()
-    app.page.wait_for_timeout(400)  # charts redraw
-    page, panel = app.main.bounding_box(), app.copilot.bounding_box()
-    assert page['x'] + page['width'] <= panel['x'] and panel['width'] == 400
-    assert app.main.evaluate('main => main.scrollWidth <= main.clientWidth')
-    app.page.screenshot(path=app.screenshots / f'copilot-beside-{path.split("?")[0].strip("/")}{tab or ""}.png'.lower())
+    for tab in tabs:
+        with subtests.test(tab=tab):
+            if tab:
+                app.open_tab(tab)
+            app.settle()
+            app.let_charts_redraw()
+            page, panel = app.main.bounding_box(), app.copilot.bounding_box()
+            assert page['x'] + page['width'] <= panel['x'] and panel['width'] == 400
+            assert app.main.evaluate('main => main.scrollWidth <= main.clientWidth')
+            name = f'copilot-beside-{path.split("?")[0].strip("/")}{tab or ""}'.lower()
+            app.page.screenshot(path=app.screenshots / f'{name}.png')
 
 
 @pytest.mark.spec('ARC-09', 'COP-11', 'COP-13')

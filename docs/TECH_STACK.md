@@ -58,7 +58,7 @@ PostgreSQL runs them when it creates the database, and `make db-schema` applies 
 | Make | Not pinned | Shortcuts for common tasks, listed by `make help` |
 | pytest | 9.1.1 | Unit tests, run with `make test` |
 | pytest-playwright | 0.10.0 | UI tests in headless Chromium, run with `make test-ui` |
-| pytest-xdist | 3.9.0 | Runs the UI tests in parallel |
+| pytest-xdist | 3.9.0 | Runs the unit and UI tests in parallel |
 | pytest-cov | 7.1.0 | Coverage of the unit tests |
 | pypdf | 7.4.2 | Reads the PDF files in the tests |
 | Ruff | 0.17.8 | Formatting and lint of the Python code |

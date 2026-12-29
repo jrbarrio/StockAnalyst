@@ -10,6 +10,7 @@ import xlsxwriter
 from pypdf import PdfReader
 from python_calamine import CalamineWorkbook
 
+from stockanalyst.adapters.api.settings import PROJECT
 from stockanalyst.adapters.files.names import EX_DATE, NAMES
 from stockanalyst.adapters.files.pdf_writer import axis_ticks, day_labels, short
 from stockanalyst.domain.errors import FileRejected
@@ -25,6 +26,7 @@ from tests.portfolios import (
     store_sample_stocks,
 )
 
+MOCKUP = PROJECT / 'docs' / 'file-mockups' / 'csv' / 'c-spreadsheet.csv'
 BEFORE = Path(__file__).parent / 'exported_before_languages'
 SPANISH_TITLES = 'Fecha;Ticker;Nombre;Tipo;Acciones;Precio;Divisa;Importe'
 FILES = ['csv', 'xlsx']
@@ -125,7 +127,9 @@ def test_the_csv_in_spanish(services, ana):
 
 
 def test_the_csv_in_english_is_the_one_of_before(services, ana):
-    assert services.exporting.export(ana, 'csv').content == (BEFORE / 'portfolio.csv').read_bytes()
+    before = (BEFORE / 'portfolio.csv').read_bytes()
+    assert services.exporting.export(ana, 'csv').content == before
+    assert MOCKUP.read_bytes().replace(b'1727,325;', b'1727,3250;').splitlines() == before.splitlines()
 
 
 def test_the_workbook_in_spanish(services, ana):

@@ -263,54 +263,8 @@ def test_an_answer_about_a_purchase_that_has_changed(services, ana, change):
 # --- Changes at the same time -----------------------------------------------------------------------
 
 
-@pytest.fixture
-def meanwhile(services, monkeypatch):
-    """Makes another change just after what is recorded is read, as another tab can."""
-    repository = services.customers.repository
-    read = repository.split_choices
-
-    def arrange(change):
-        def read_once(customer_id):
-            choices = read(customer_id)
-            monkeypatch.setattr(repository, 'split_choices', read)
-            change()
-            return choices
-
-        monkeypatch.setattr(repository, 'split_choices', read_once)
-
-    return arrange
-
-
-@pytest.fixture
-def split_stops_counting(services, ana, meanwhile):
-    """Leaves 6,000 shares of the 6,260, during the next change."""
-    key = 'SAN.MC', SPLIT
-    return lambda: meanwhile(lambda: services.customers.repository.splits.update({ana.id: {key: False}}))
-
-
-def test_a_sale_is_checked_with_the_new_choice(services, ana, split_stops_counting):
-    split_stops_counting()
-    with pytest.raises(OversoldError):
-        services.customers.record(ana, 'SAN.MC', SELL, 6260, date(2021, 1, 5), 3)
-
-
-def test_a_deletion_is_checked_with_the_new_choice(services, ana, split_stops_counting):
-    other = buy(services, ana, 100)
-    services.customers.record(ana, 'SAN.MC', SELL, 6100, date(2021, 1, 5), 3)
-    split_stops_counting()
-    with pytest.raises(OversoldError):
-        services.customers.delete_transaction(ana, other.id)
-
-
-def test_a_change_of_type_is_checked_with_the_new_choice(services, ana, split_stops_counting):
-    other = buy(services, ana, 6100)
-    split_stops_counting()
-    with pytest.raises(OversoldError):
-        services.customers.change_type(ana, other.id, TransactionType.SELL)
-
-
 def test_a_choice_is_checked_with_a_new_sale(services, ana, meanwhile):
-    meanwhile(lambda: services.customers.record(ana, 'SAN.MC', SELL, 6260, date(2021, 1, 5), 3))
+    meanwhile(services.customers, lambda: services.customers.record(ana, 'SAN.MC', SELL, 6260, date(2021, 1, 5), 3))
     with pytest.raises(OversoldError):
         services.customers.count_split(ana, 'SAN.MC', SPLIT, False)
 
@@ -326,10 +280,10 @@ def test_removing_a_ticker_notices_the_new_choice(services, ana):
 CONTENT = b'Date;Ticker;Name;Type;Shares;Price;Currency;Amount\n2021-01-05;SAN.MC;;Sell;%d;10;EUR;%d\n'
 
 
-def test_an_import_is_refused_if_a_choice_has_changed(services, ana, split_stops_counting):
+def test_an_import_is_refused_if_a_choice_has_changed(services, ana, meanwhile):
     content = CONTENT % (1, 10)
     agreed = services.importing.check(ana, content).plan.fingerprint
-    split_stops_counting()
+    meanwhile(services.customers, lambda: services.customers.count_split(ana, 'SAN.MC', SPLIT, False))
     with pytest.raises(ImportChanged):
         services.importing.record(ana, content, agreed)
 
@@ -345,7 +299,8 @@ def test_an_import_is_checked_with_the_choices(services, ana):
 # --- Any portfolio ----------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize('seed', range(30))
+# 3, 8, 9, 23 and 29 reach every case, such as several splits, a reverse one or fractions of a share.
+@pytest.mark.parametrize('seed', [0, 1, 2, 3, 4, 5, 8, 9, 23, 29])
 def test_not_counting_a_split_and_counting_it_again_gives_the_same_figures(seed):
     rng = random.Random(seed)
     services = in_memory_services()
