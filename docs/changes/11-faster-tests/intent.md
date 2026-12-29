@@ -1,6 +1,6 @@
 # 11 Simpler and faster tests: intent
 
-Status: draft, 2026-12-29. Waiting for the owner's [decisions](#decisions-to-make). There is no plan yet.
+Status: decided, 2026-12-29. See the [plan](plan.md).
 
 ## Problem
 
@@ -71,7 +71,7 @@ checked once, and what remains is easier to read.
 | Tests that share prices change them, and fail or pass depending on the order | Each test gets a copy. Run them in several orders and numbers of processes |
 | Several processes at once make tests that wait or measure time fail now and then, most of all on GitHub, with fewer processors | Set the number of processes for each place, and repeat the whole run several times before finishing |
 | Shorter waits in the browser make its tests fail at random, or pass without seeing the defect | Replace a fixed wait only with one for something that can be seen. The second click of the double ones keeps its wait |
-| Fewer random portfolios find fewer errors | See the decisions |
+| Fewer random portfolios find fewer errors | Choose them by the cases that they reach, and list those cases before and after |
 
 ## Success criteria
 
@@ -83,15 +83,15 @@ checked once, and what remains is easier to read.
 5. The whole suite passes five times in a row, and also with `TZ=Asia/Tokyo` and in a fresh clone.
 6. There are fewer lines of test code than now.
 
-## Decisions to make
+## Decisions
 
-1. **How far to go in removing tests.** Suggested: only those that another test makes unnecessary. Going further, such as
-   leaving to the client's tests what the browser also checks, would save more on GitHub, but some defects can only be seen in
-   a browser, and some rules would no longer be checked in one.
-2. **The random portfolios** (60 in the tests of scrip dividends, 40 in those of the import). Suggested: fewer in each run,
-   always the same ones, chosen so that they still reach the same cases.
-3. **The Spanish pages on two screens.** Suggested: keep every page on both, as long texts fail on a phone and not on a
-   computer, and make them quicker by signing in once for several pages.
+Made by the owner on 2026-12-29:
+
+1. **Only the tests that another one makes unnecessary are removed.** What the browser checks stays in the browser, although
+   leaving it to the client's tests would save more on GitHub: some defects can only be seen there.
+2. **Fewer random portfolios in each run**, always the same ones, chosen so that they still reach the same cases.
+3. **Every Spanish page is still checked on a computer and on a phone**, as long texts fail on one and not on the other, but
+   signing in once for several pages.
 
 ## For the plan to settle
 

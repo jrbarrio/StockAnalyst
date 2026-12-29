@@ -17,11 +17,11 @@ the intent and plan of each one.
 | 08 Splits already recorded | Implemented | Merged into `main` | [intent](changes/08-splits-already-recorded/intent.md), [plan](changes/08-splits-already-recorded/plan.md) |
 | 09 Export through the Copilot | Implemented | Merged into `main` | [intent](changes/09-copilot-export/intent.md), [plan](changes/09-copilot-export/plan.md) |
 | 10 The app in several languages | Implemented | Merged into `main` | [intent](changes/10-multi-language/intent.md), [plan](changes/10-multi-language/plan.md) |
-| 11 Simpler and faster tests | Intent in draft, waiting for decisions | In `simplify-tests` | [intent](changes/11-faster-tests/intent.md) |
+| 11 Simpler and faster tests | Plan agreed, not started | In `simplify-tests` | [intent](changes/11-faster-tests/intent.md), [plan](changes/11-faster-tests/plan.md) |
 
 ## Pending
 
-The owner's decisions on the intent of change 11. The owner's database already has the column of change 10; any other needs `make db-schema` first. The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
+Building change 11, when the owner says so. The owner's database already has the column of change 10; any other needs `make db-schema` first. The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
 
 Known defects are in [known gaps](spec/known-gaps.md).
 
