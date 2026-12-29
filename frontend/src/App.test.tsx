@@ -12,7 +12,7 @@ test('somebody who has not signed in is asked to, and nothing else is requested'
 test('without the settings of Google nobody can sign in', async () => {
   openApp('/', {'GET /api/session': {sign_in_configured: false, customer: null}});
   expect(await screen.findByText(/Google sign-in is not configured yet/)).toBeVisible();
-  expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.queryByRole('button', {name: /Sign in/})).toBeNull();
 });
 
 test('a sign-in rejected for lack of an email offers another account', async () => {

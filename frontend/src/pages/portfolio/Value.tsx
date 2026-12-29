@@ -1,6 +1,7 @@
 import type {UseQueryResult} from '@tanstack/react-query';
 import {useMemo} from 'react';
 import {useNavigate} from 'react-router';
+import {inLanguage, useLanguage} from '../../language';
 import {tickerAddress} from '../../addresses';
 import type {Schemas} from '../../api/client';
 import {Chart} from '../../charts/Chart';
@@ -103,7 +104,11 @@ const VIEWS: View[] = ['total', 'stock', 'gain'];
 
 function ValueChart({chart, currency}: {chart: Schemas['ValueChart'] | null; currency: string}) {
   const [view, setView] = useRemembered<View>('value chart', 'total');
-  const figure = useMemo(() => chart && valueFigure(chart, view, currency), [chart, view, currency]);
+  const language = useLanguage();
+  const figure = useMemo(
+    () => chart && inLanguage(language, () => valueFigure(chart, view, currency)),
+    [language, chart, view, currency],
+  );
   const {views, about} = t().valueChart;
   const help = VIEWS.map(name => (
     <p key={name}>

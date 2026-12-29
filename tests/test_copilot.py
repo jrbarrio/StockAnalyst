@@ -61,6 +61,12 @@ def test_the_names_given_to_the_model_are_those_of_the_page():
     assert [name for name in names if f"'{name}'" not in texts and f'`{name} (' not in texts] == []
 
 
+def test_the_model_is_told_where_the_language_is_chosen():
+    assert 'in My profile' not in INSTRUCTIONS
+    assert 'the menu of languages at the top of any page' in INSTRUCTIONS
+    assert 'The button of the menu of languages, at the top of any page, shows Español' in IN_SPANISH
+
+
 def test_the_model_is_told_what_the_verdicts_mean():
     for verdict in get_args(Verdict):
         assert verdict in INSTRUCTIONS

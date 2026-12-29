@@ -247,6 +247,7 @@ export const en = {
     closeMenu: 'Close menu',
     signedInAs: (name: string) => `Signed in as ${name}`,
     logOut: 'Log out',
+    languageNotChanged: 'The language was not changed.',
   },
   language: 'Language',
   signIn: {

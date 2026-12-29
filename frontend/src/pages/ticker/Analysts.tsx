@@ -8,6 +8,7 @@ import {Loaded} from '../../components/Loaded';
 import {Message} from '../../components/Message';
 import {Metric, Metrics} from '../../components/Metric';
 import {NOTHING, number, signedPercent, title} from '../../format';
+import {inLanguage, useLanguage} from '../../language';
 import {t} from '../../texts';
 
 export function Analysts({symbol}: {symbol: string}) {
@@ -41,5 +42,6 @@ export function Analysts({symbol}: {symbol: string}) {
 }
 
 function Ratings({trends}: {trends: Schemas['RecommendationTrend'][]}) {
-  return <Chart {...useMemo(() => ratingsFigure(trends), [trends])} />;
+  const language = useLanguage();
+  return <Chart {...useMemo(() => inLanguage(language, () => ratingsFigure(trends)), [language, trends])} />;
 }

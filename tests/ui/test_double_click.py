@@ -1,5 +1,5 @@
 """A double click on a button that sends something sends one thing, whatever comes up under the pointer. A new button of that
-kind goes in PRESSES; those of the Copilot's cards are in test_copilot.py."""
+kind goes in PRESSES, or in CLOSING if it is over the page and closes when pressed; those of the Copilot's cards are in test_copilot.py."""
 
 import pytest
 from playwright.sync_api import expect
@@ -58,10 +58,6 @@ def stop_following(app):
     return app.remove_buttons.first
 
 
-def choose_language(app):
-    return app.main.locator('label').get_by_text('Español')
-
-
 def known(gap, strict=True):
     return pytest.mark.xfail(reason=gap, strict=strict, raises=AssertionError)
 
@@ -77,7 +73,6 @@ PRESSES = [
     pytest.param(export, 'longbonus', marks=[pytest.mark.spec('EXP-01'), known('GAP-22')]),
     pytest.param(add_a_ticker, 'investor', marks=pytest.mark.spec('WAT-07')),
     pytest.param(stop_following, 'watcher', marks=[pytest.mark.spec('WAT-10'), known('GAP-21')]),
-    pytest.param(choose_language, 'investor', marks=pytest.mark.spec('ACC-14')),
 ]
 
 
@@ -85,13 +80,12 @@ PRESSES = [
 @pytest.mark.parametrize('button_of, scenario', PRESSES)
 def test_a_double_click_sends_one_thing(sign_in, button_of, scenario, phone):
     in_sidebar = button_of in (add_a_ticker, stop_following)
-    in_profile = button_of is choose_language
-    app = sign_in(scenario, path='/stock' if in_sidebar else '/profile' if in_profile else '/')
+    app = sign_in(scenario, path='/stock' if in_sidebar else '/')
     if phone:
         app.page.set_viewport_size(PHONE)
     if in_sidebar and phone:
         app.page.get_by_role('button', name='Open menu').click()
-    elif not in_sidebar and not in_profile:
+    elif not in_sidebar:
         app.open_tab('Transactions')
     button = button_of(app)
     expect(button).to_be_enabled()
@@ -114,3 +108,56 @@ def test_a_double_click_sends_one_thing(sign_in, button_of, scenario, phone):
     app.page.wait_for_timeout(300)
     app.settle()
     assert len(sent) == 1, sent
+
+
+def choose_language(app):
+    return app.language_option('Español')
+
+
+def close_a_problem_of_the_bar(app):
+    failure = {'code': 'changes_busy', 'reason': 'changes_busy', 'values': {}}
+    app.page.route('**/api/session/language', lambda route: route.fulfill(status=503, json=failure))
+    app.choose_language('Español')
+    return app.bar_problem.get_by_role('button', name='Close')
+
+
+CLOSING = [
+    pytest.param(choose_language, ['PUT'], marks=pytest.mark.spec('ACC-15', 'ARC-17')),
+    pytest.param(close_a_problem_of_the_bar, [], marks=pytest.mark.spec('ARC-09', 'ARC-17')),
+]
+# Scrolls the page until one of these is at the point.
+BRING_TO = """(main, [selector, x, y]) => [...main.querySelectorAll(selector)].some(element => {
+    element.scrollIntoView({block: 'center', inline: 'end'});
+    const box = element.getBoundingClientRect();
+    main.scrollBy(0, box.top + box.height / 2 - y);
+    return document.elementsFromPoint(x, y).some(beneath => beneath.matches(selector));
+})"""
+
+
+@pytest.mark.parametrize('phone', [False, True], ids=['computer', 'phone'])
+@pytest.mark.parametrize('tab, beneath', [('Value', '.holdings-map button'), ('Transactions', '.row-actions button')])
+@pytest.mark.parametrize('button_of, methods', CLOSING)
+def test_a_double_click_does_not_press_what_was_beneath(sign_in, button_of, methods, tab, beneath, phone):
+    app = sign_in('longbonus')
+    app.page.set_viewport_size(PHONE if phone else {'width': 900, 'height': 700})
+    app.open_tab(tab)
+    button = button_of(app)
+    expect(button).to_be_visible()
+    box = button.bounding_box()
+    y = box['y'] + box['height'] / 2
+    problem = app.bar_problem.bounding_box() if app.bar_problem.count() else None
+    y_after = y + (problem['height'] if problem else 0)  # the page moves up when it goes
+    points = [box['x'] + part * box['width'] / 10 for part in range(1, 10)]
+    x = next((x for x in points if app.main.evaluate(BRING_TO, [beneath, x, y_after])), None)
+    assert x is not None, f'no {beneath} can be under the button, and this would prove nothing'
+    sent = []
+    app.page.on('request', lambda request: sent.append(request.method) if request.method != 'GET' else None)
+    app.page.mouse.click(x, y)
+    app.page.wait_for_timeout(150)
+    app.page.mouse.click(x, y)
+    app.page.wait_for_timeout(300)
+    app.settle()
+    expect(button).to_have_count(0)
+    assert sent == methods
+    expect(app.page).to_have_url(f'{app.url}/')  # a tile opens another page
+    expect(app.page.locator('[popover]')).to_have_count(0)  # and Change type, a list

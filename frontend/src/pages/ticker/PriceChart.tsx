@@ -9,6 +9,7 @@ import {DataTable} from '../../components/DataTable';
 import {Loaded} from '../../components/Loaded';
 import {Message} from '../../components/Message';
 import {Metric, Metrics} from '../../components/Metric';
+import {inLanguage, useLanguage} from '../../language';
 import {type Period, PERIODS} from '../../components/periods';
 import {Section} from '../../components/Section';
 import {number, signedPercent} from '../../format';
@@ -60,7 +61,11 @@ function Averages({chosen, onChange}: {chosen: number[]; onChange: (windows: num
 }
 
 function Prices({prices, style, windows}: {prices: Schemas['Prices']; style: PriceStyle; windows: number[]}) {
-  const figure = useMemo(() => priceFigure(prices, style, windows), [prices, style, windows]);
+  const language = useLanguage();
+  const figure = useMemo(
+    () => inLanguage(language, () => priceFigure(prices, style, windows)),
+    [language, prices, style, windows],
+  );
   const {summary} = prices;
   return (
     <>

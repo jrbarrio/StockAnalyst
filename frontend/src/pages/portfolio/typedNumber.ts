@@ -1,6 +1,7 @@
 /** The numbers that the customer types. A browser set to English drops the comma of 10,35 without saying so, and gives 1035:
  * so the app reads them itself, with the rule of the files that are imported (domain/written_values.py). */
 import {decimalMark} from '../../format';
+import {currentLanguage, type Language} from '../../language';
 
 /** What a text says: a number, or the two that it can be, or nothing that can be read. */
 export type Typed = {number: number | null} | {withDecimals: string; without: string} | 'unreadable';
@@ -8,14 +9,14 @@ export type Typed = {number: number | null} | {withDecimals: string; without: st
 const NUMBER = /^[+-]?[\d.,]*\d$/;
 
 /** The mark of the page's language is the decimal one, and another that can only be read in one way is accepted. The rest is
- * never guessed. */
-export function readTyped(typed: string): Typed {
+ * never guessed, nor is what was typed with the page in another language, where it can have been the other number. */
+export function readTyped(typed: string, typedIn: Language = currentLanguage()): Typed {
   const text = typed.trim();
   if (!text) return {number: null};
   const marks = [',', '.'].filter(mark => canBeDecimal(text, mark));
   if (!marks.length) return 'unreadable';
   const mark = marks.includes(decimalMark()) ? decimalMark() : marks[0]!;
-  if (marks.length > 1 && /[.,]/.test(text) && !text.includes(mark)) {
+  if (marks.length > 1 && /[.,]/.test(text) && (!text.includes(mark) || typedIn !== currentLanguage())) {
     const [whole, decimals] = text.split(/[.,]/);
     return {withDecimals: `${whole}${mark}${decimals}0`, without: `${whole}${decimals}`};
   }

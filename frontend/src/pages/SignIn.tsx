@@ -1,8 +1,8 @@
 import {useState} from 'react';
 import {useSearchParams} from 'react-router';
-import {LanguageChoice} from '../components/LanguageChoice';
+import {LanguageMenu} from '../components/LanguageMenu';
 import {Message} from '../components/Message';
-import {type Language, setLanguage, visitorsChoice} from '../language';
+import {currentLanguage, type Language, setLanguage, visitorsChoice} from '../language';
 import {t} from '../texts';
 
 export function SignIn({configured}: {configured: boolean}) {
@@ -12,24 +12,29 @@ export function SignIn({configured}: {configured: boolean}) {
   const rejected = Object.entries(t().signIn.rejected).find(([name]) => name === result)?.[1];
   return (
     <div className="app alone">
-      <main className="stack">
-        <h1>StockAnalyst</h1>
-        <LanguageChoice
-          onChange={language => {
-            visitorsChoice.keep(language);
-            setLanguage(language);
-            setChosen(language);
-          }}
-        />
-        <p>{t().signIn.introduction}</p>
-        {configured && rejected && <Message kind="warning">{rejected}</Message>}
-        {!configured && <Message kind="warning">{t().signIn.notConfigured}</Message>}
-        {configured && (
-          <div>
-            <SignInButton chooseAccount={result === 'no_email'} language={chosen} />
-          </div>
-        )}
-      </main>
+      <div className="content">
+        <header className="top-bar">
+          <LanguageMenu
+            value={currentLanguage()}
+            onChange={language => {
+              visitorsChoice.keep(language);
+              setLanguage(language);
+              setChosen(language);
+            }}
+          />
+        </header>
+        <main className="stack">
+          <h1>StockAnalyst</h1>
+          <p>{t().signIn.introduction}</p>
+          {configured && rejected && <Message kind="warning">{rejected}</Message>}
+          {!configured && <Message kind="warning">{t().signIn.notConfigured}</Message>}
+          {configured && (
+            <div>
+              <SignInButton chooseAccount={result === 'no_email'} language={chosen} />
+            </div>
+          )}
+        </main>
+      </div>
     </div>
   );
 }

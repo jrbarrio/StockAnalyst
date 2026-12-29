@@ -25,28 +25,33 @@ READ_TEXTS = """() => {
     return [...texts, ...labelled];
 }"""
 # Texts cut by their box, and what makes the page wider than the screen.
-READ_CUT = """() => [...document.querySelectorAll('main *, aside *')]
+READ_CUT = """() => [...document.querySelectorAll('main *, aside *, header *')]
     .filter(e => !e.closest('svg, .js-plotly-plot, .map') && e.clientWidth && e.scrollWidth > e.clientWidth + 1
         && ['hidden', 'clip'].includes(getComputedStyle(e).overflowX))
     .map(e => e.innerText)
-    .concat(document.documentElement.scrollWidth > innerWidth ? ['the page is wider than the screen'] : [])"""
+    .concat(document.documentElement.scrollWidth > innerWidth ? ['the page is wider than the screen'] : [])
+    .concat([...document.querySelectorAll('header button')].filter(e => e.clientWidth).map(e => e.getBoundingClientRect())
+        .some(box => box.left < 0 || box.right > innerWidth) ? ['the bar is wider than the screen'] : [])"""
 SIZES = {'computer': (1280, 900), 'phone': (390, 844)}
+SMALLEST = (360, 740)
 YAHOO = ('Total Revenue', 'Net Income', 'insiders', 'institutions')
 
 
 def choose_spanish(app):
-    app.main.locator('label').get_by_text('Español').click()
-    expect(app.page.locator('html')).to_have_attribute('lang', 'es')
+    change_language(app, 'Español', 'es')
+
+
+def change_language(app, name, code):
+    app.choose_language(name)
+    expect(app.page.locator('html')).to_have_attribute('lang', code)
     app.settle()
 
 
 @pytest.fixture
 def in_spanish(sign_in):
     def signed_in(scenario, path='/'):
-        app = sign_in(scenario, path='/profile')
+        app = sign_in(scenario, path=path)
         choose_spanish(app)
-        if path != '/profile':
-            app.open(path)
         return app
 
     return signed_in
@@ -80,6 +85,7 @@ TABS = {
 @pytest.mark.parametrize('path', TABS)
 def test_every_page_is_in_spanish_and_fits(in_spanish, subtests, path, size):
     app = in_spanish('investor', path)
+    app.open(path)
     width, height = SIZES[size]
     for tab in TABS[path]:
         with subtests.test(tab=tab):
@@ -97,6 +103,97 @@ def test_every_page_is_in_spanish_and_fits(in_spanish, subtests, path, size):
             app.page.set_viewport_size({'width': width, 'height': max(height, whole)})
             app.let_charts_redraw()
             app.page.screenshot(path=app.screenshots / f'es-{name}-{size}.png')
+
+
+@pytest.mark.spec('ACC-15', 'LAN-02')
+@pytest.mark.parametrize('path', TABS)
+def test_the_language_changes_with_any_page_open(sign_in, path):
+    """With every tab opened before, as they stay as they were left."""
+    app = sign_in('investor', path=path)
+    if TABS[path] != [None]:
+        expect(app.main.get_by_role('tab')).to_have_count(len(TABS[path]))
+    for tab in app.main.get_by_role('tab').all():
+        tab.click()
+        app.settle()
+        for section in app.panel.locator('summary').all():
+            section.click()
+        app.let_charts_redraw()
+    asked = []
+    app.page.on('request', lambda request: asked.append(f'{request.method} {request.url.removeprefix(app.url)}'))
+    choose_spanish(app)
+    app.let_charts_redraw()
+    assert left_in_english(app, YAHOO) == []
+    assert asked == ['PUT /api/session/language']
+
+
+@pytest.mark.spec('ARC-09', 'ACC-15')
+@pytest.mark.parametrize('size', [*SIZES.values(), SMALLEST], ids=[*SIZES, 'smallest'])
+def test_the_menu_of_languages_fits(sign_in, size):
+    app = sign_in('investor')
+    app.page.set_viewport_size({'width': size[0], 'height': size[1]})
+    whole = size == SIZES['computer']
+    for name, code in {'Español': 'es', 'English': 'en'}.items():
+        change_language(app, name, code)
+        expect(app.language_button.get_by_text(name if whole else code.upper(), exact=True)).to_be_visible()
+        expect(app.language_option(name)).to_have_attribute('aria-current', 'true')
+        expect(app.language_option(name)).to_be_in_viewport(ratio=1)
+        assert app.page.evaluate(READ_CUT) == []
+        button, menu = app.language_button.bounding_box(), app.bar.get_by_role('group').bounding_box()
+        assert menu['y'] >= button['y'] + button['height']
+        assert menu['x'] + menu['width'] == pytest.approx(button['x'] + button['width'], abs=1)
+        app.page.screenshot(path=app.screenshots / f'languages-{code}-{size[0]}.png')
+        app.page.keyboard.press('Escape')
+        expect(app.language_button).to_be_focused()
+
+
+@pytest.mark.spec('ARC-09', 'ACC-15')
+@pytest.mark.parametrize('size', SIZES)
+def test_a_failure_is_in_view_wherever_the_page_is(sign_in, size):
+    app = sign_in('longbonus')
+    width, height = SIZES[size]
+    app.page.set_viewport_size({'width': width, 'height': height})
+    app.open_tab('Transactions')
+    app.main.evaluate('main => main.scrollTo(0, main.scrollHeight)')
+    scrolled = app.main.evaluate('main => main.scrollTop')
+    assert scrolled > height
+    failure = {'code': 'changes_busy', 'reason': 'changes_busy', 'values': {}}
+    app.page.route('**/api/session/language', lambda route: route.fulfill(status=503, json=failure))
+    app.choose_language('Español')
+    expect(app.bar_problem).to_contain_text('The language was not changed.')
+    expect(app.bar_problem).to_be_in_viewport(ratio=1)
+    app.page.screenshot(path=app.screenshots / f'language-not-changed-{size}.png')
+    assert app.main.evaluate('main => main.scrollTop') == scrolled
+    app.page.unroute('**/api/session/language')
+    app.wait_until_presses_count()
+    choose_spanish(app)
+    expect(app.bar_problem).to_have_count(0)
+
+
+@pytest.mark.spec('ARC-17')
+def test_the_menu_with_the_keyboard_only(sign_in):
+    app = sign_in('investor')
+    english, spanish = (
+        app.bar.get_by_role('group').get_by_role('button', name=name) for name in ('English', 'Español')
+    )
+    keyboard = app.page.keyboard
+    app.language_button.focus()
+    for key in ('Enter', 'Space'):
+        for _ in range(4):  # held down
+            keyboard.down(key)
+        keyboard.up(key)
+        expect(english).to_be_focused()
+        keyboard.press('Escape')
+        expect(app.language_button).to_be_focused()
+    keyboard.press('Enter')
+    keyboard.press('ArrowDown')
+    expect(spanish).to_be_focused()
+    expect(app.page.locator('html')).to_have_attribute('lang', 'en')
+    for _ in range(4):
+        keyboard.down('Enter')
+    keyboard.up('Enter')
+    expect(app.page.locator('html')).to_have_attribute('lang', 'es')
+    expect(app.bar.get_by_role('group')).to_have_count(0)
+    expect(app.language_button).to_be_focused()
 
 
 @pytest.mark.spec('LAN-03', 'LAN-05')
@@ -151,12 +248,14 @@ def test_a_visitor_sees_the_language_of_the_browser(browser, in_memory_app, loca
 def test_a_language_that_cannot_be_saved(sign_in):
     app = sign_in('investor', path='/profile')
     app.page.route('**/api/session/language', lambda route: route.abort())
-    app.main.locator('label').get_by_text('Español').click()
+    app.choose_language('Español')
     expect(app.main).to_contain_text('The app does not answer')
+    expect(app.bar_problem).to_have_count(0)
     app.page.unroute('**/api/session/language')
     app.main.get_by_role('button', name='Try again').click()
     app.settle()
     expect(app.main.get_by_role('heading', level=1)).to_have_text('My profile')
+    app.wait_until_presses_count()
     choose_spanish(app)
 
 
@@ -172,11 +271,9 @@ def test_what_is_half_done_goes_on_in_the_other_language(sign_in):
     app.ask_copilot('Buy 3 FLAT.MC at 9.5')
     expect(app.proposal).to_contain_text('Record this transaction?')
 
-    app.go_to_link('My profile')
     choose_spanish(app)
     expect(app.proposal).to_contain_text('¿Registrar esta operación?')
     expect(app.conversation).to_contain_text('Buy 3 FLAT.MC at 9.5')  # as it was written
-    app.go_to_link('Mi cartera')
     expect(app.panel.get_by_label('Ticker', exact=True)).to_have_value('FLAT.MC')
     expect(app.panel.get_by_label('Acciones', exact=True)).to_have_value('3')
     preview = app.panel.get_by_role('region', name='Importar operaciones')
@@ -202,6 +299,24 @@ def test_an_error_and_a_number_in_spanish(in_spanish):
     expect(app.alert.first).to_contain_text('No tienes tantas acciones: vendes 5000 FLAT.MC')
 
 
+@pytest.mark.spec('TX-26')
+def test_a_number_typed_before_changing_the_language_is_not_read_in_another_way(in_spanish):
+    app = in_spanish('newcomer')
+    app.open_tab('Operaciones')
+    app.panel.get_by_label('Ticker', exact=True).fill('FLAT.MC')
+    app.panel.get_by_label('Acciones', exact=True).fill('1.234')
+    app.panel.get_by_label('Precio por acción', exact=True).fill('10,35')
+    change_language(app, 'English', 'en')
+    record = app.panel.get_by_role('button', name='Record', exact=True)
+    record.click()
+    expect(app.alert.first).to_contain_text('Shares: "1.234" can be read in two ways: write 1.2340 or 1234.')
+    expect(app.panel).to_contain_text('No transactions yet')
+    app.panel.get_by_label('Shares', exact=True).fill('1234')
+    record.click()
+    expect(app.alert).to_contain_text('Bought 1,234 FLAT.MC')
+    expect(app.alert).to_contain_text('at 10.3500')
+
+
 @pytest.mark.spec('EXP-19', 'EXP-20', 'IMP-31')
 @pytest.mark.parametrize('format_', ['CSV', 'Excel'])
 def test_a_file_in_spanish_is_imported_with_the_page_in_english(in_spanish, sign_in, format_):
@@ -218,10 +333,7 @@ def test_a_file_in_spanish_is_imported_with_the_page_in_english(in_spanish, sign
     app.choose_file(content)
     app.confirm_import()
     assert app.export('CSV').read_bytes().splitlines()[0].decode('utf-8-sig').startswith('Date;Ticker')
-    app.go_to_link('My profile')
     choose_spanish(app)
-    app.go_to_link('Mi cartera')
-    app.open_tab('Operaciones')
     assert app.downloaded_with(buttons_of(app).filter(has_text='CSV')).read_bytes() == rows
 
 

@@ -1,6 +1,7 @@
 import {useQuery} from '@tanstack/react-query';
 import {useMemo} from 'react';
 import type {Schemas} from '../../api/client';
+import {inLanguage, useLanguage} from '../../language';
 import {tickerDividendsQuery} from '../../api/queries';
 import {Chart} from '../../charts/Chart';
 import {paymentsFigure, yearlyFigure} from '../../charts/ticker';
@@ -73,15 +74,18 @@ function DividendChart({data}: {data: Data}) {
   const [range, setRange] = useRemembered<Range>('dividend range', '5y');
   const years = RANGES[range];
   const shown = years === 1 ? data.last_year : data.last_two_years;
+  const language = useLanguage();
   const figure = useMemo(
     () =>
-      years <= 2
-        ? paymentsFigure(shown, t().ranges[range])
-        : yearlyFigure(
-            data.per_year.filter(({year}) => year > data.this_year - years),
-            data.this_year,
-          ),
-    [data, range, shown, years],
+      inLanguage(language, () =>
+        years <= 2
+          ? paymentsFigure(shown, t().ranges[range])
+          : yearlyFigure(
+              data.per_year.filter(({year}) => year > data.this_year - years),
+              data.this_year,
+            ),
+      ),
+    [language, data, range, shown, years],
   );
   return (
     <>

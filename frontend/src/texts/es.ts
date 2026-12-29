@@ -268,6 +268,7 @@ export const es: Texts = {
     closeMenu: 'Cerrar el menú',
     signedInAs: name => `Sesión iniciada como ${name}`,
     logOut: 'Cerrar sesión',
+    languageNotChanged: 'No se ha cambiado el idioma.',
   },
   language: 'Idioma',
   signIn: {

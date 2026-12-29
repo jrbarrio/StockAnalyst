@@ -94,6 +94,34 @@ class AppPage:
         """The address of the page after opening a ticker."""
         return f'{self.url}/stock?symbol={symbol}'
 
+    # --- The bar at the top -------------------------------------------------------
+
+    @property
+    def bar(self):
+        return self.page.get_by_role('banner')
+
+    @property
+    def bar_problem(self):
+        """What the bar says that couldn't be done."""
+        return self.page.locator('.bar-problem')
+
+    @property
+    def language_button(self):
+        return self.bar.get_by_role('button', name=re.compile('^(Language|Idioma): '))
+
+    def language_option(self, name):
+        """Opens the menu of languages if it is closed."""
+        if self.language_button.get_attribute('aria-expanded') == 'false':
+            self.language_button.click()
+        return self.bar.get_by_role('group').get_by_role('button', name=name, exact=True)
+
+    def choose_language(self, name):
+        self.language_option(name).click()
+
+    def wait_until_presses_count(self):
+        """Those at the place where something was just chosen are ignored for a moment (ARC-17)."""
+        self.page.wait_for_timeout(500)
+
     # --- Figures and messages -----------------------------------------------------
 
     def _metric(self, label, area=None):

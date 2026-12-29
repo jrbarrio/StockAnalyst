@@ -4,8 +4,10 @@ import {createPortal} from 'react-dom';
 import {NavLink, useLocation} from 'react-router';
 import {type ApiError, logOut, type Schemas} from '../api/client';
 import {setOutage} from '../api/outage';
+import {useChooseLanguage} from '../api/queries';
 import {CopilotPanel} from '../copilot/CopilotPanel';
 import {Icon, type IconName} from './Icon';
+import {TopBar} from './TopBar';
 import {t} from '../texts';
 
 const SidebarSlot = createContext<HTMLElement | null>(null);
@@ -27,6 +29,7 @@ export function Layout({customer, copilotConfigured, children}: Props) {
   const [menuOpen, setMenuOpen] = useState(false); // only matters on a phone, where the menu covers the page
   const [copilotOpen, setCopilotOpen] = useState(false);
   const copilotButton = useRef<HTMLButtonElement>(null);
+  const choosing = useChooseLanguage(); // here, so that it stays when the page changes
   const location = useLocation();
   const [shownLocation, setShownLocation] = useState(location);
   if (location !== shownLocation) {
@@ -66,27 +69,14 @@ export function Layout({customer, copilotConfigured, children}: Props) {
           <div ref={setSlot} />
         </aside>
         <div className="content">
-          <header className="top-bar">
-            <button
-              type="button"
-              className="menu-button"
-              aria-label={t().layout.openMenu}
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen(true)}
-            >
-              <Icon name="menu" />
-            </button>
-            <button
-              ref={copilotButton}
-              type="button"
-              className="button copilot-button"
-              aria-expanded={copilotOpen}
-              onClick={() => setCopilotOpen(!copilotOpen)}
-            >
-              <Icon name="copilot" />
-              Copilot
-            </button>
-          </header>
+          <TopBar
+            sidebarOpen={menuOpen}
+            onOpenSidebar={() => setMenuOpen(true)}
+            copilotOpen={copilotOpen}
+            onToggleCopilot={() => setCopilotOpen(!copilotOpen)}
+            copilotButton={copilotButton}
+            choosing={choosing}
+          />
           <main ref={main}>{children}</main>
         </div>
         <CopilotPanel open={copilotOpen} configured={copilotConfigured} onClose={closeCopilot} />

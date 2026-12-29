@@ -3,7 +3,7 @@
 Implements the [intent](intent.md). There are three steps. Each one updates its specs first, ends with `npm run check`
 passing, and stops there for the owner to look at it and commit it.
 
-Status: agreed on 2026-12-29, with the [six points](#agreed-by-the-owner). Not started yet. The branch is `top-bar-redesign`, and
+Status: agreed on 2026-12-29, with the [six points](#agreed-by-the-owner). Step 1 is built. The branch is `top-bar-redesign`, and
 the owner makes the commits.
 
 ## Before starting
@@ -143,18 +143,27 @@ There is no Stop for an export of the page, as now.
 
 ## Step 1: the menu and the language
 
-- [ ] Specs: ARC-09, ACC-11, ACC-15, COP-24 and TX-26, and the table of pages in `spec.md`.
-- [ ] `Menu` and `ignoreSecondClick`, with `ChangeType` using them. Its tests don't change.
-- [ ] The bar, its strip, and the language in it and on the sign-in page. My profile without it.
-- [ ] The number typed in another language.
-- [ ] The Copilot's instructions, in both languages: the menu of languages at the top of any page.
-- [ ] Client tests: keyboard, a key held down, the focus; the tests of `language.test.tsx`, now with the menu; a language that
+- [x] Specs: ARC-09, ACC-11, ACC-15, COP-24 and TX-26, and the table of pages in `spec.md`.
+- [x] `Menu` and `ignoreSecondClick`, with `ChangeType` using them. Its tests don't change.
+- [x] The bar, its strip, and the language in it and on the sign-in page. My profile without it.
+- [x] The number typed in another language.
+- [x] The Copilot's instructions, in both languages: the menu of languages at the top of any page.
+- [x] Client tests: keyboard, a key held down, the focus; the tests of `language.test.tsx`, now with the menu; a language that
       fails and is then saved, also after changing page; and numbers typed in each language and recorded in the other.
-- [ ] Browser tests: the language from every page and from the sign-in page; a form, an import and a card half done, now without
+- [x] Browser tests: the language from every page and from the sign-in page; a form, an import and a card half done, now without
       leaving the page; a failure in view at the end of a long history, on a computer and on a phone.
-- [ ] `test_languages.py` also looks for English and for cut texts in the bar, which it leaves out today.
+- [x] `test_languages.py` also looks for English and for cut texts in the bar, which it leaves out today.
 
 Check: success criteria 2 and 5 to 7 for the language.
+
+**Found while building it**, as the language had never changed with a page open:
+
+- The charts kept their texts, as each figure is kept until its data changes. Now also until the language does.
+- An error of the transaction form stayed in the previous language. It is now kept as a function of the texts.
+- Escape in a list, also that of Change type, closed the Copilot too. Now it closes only the list.
+
+The double clicks of the language and of the close button of the strip are already tested here. In a copy without
+`ignoreSecondClick` their eight cases fail. In jsdom every press is at the same place, so the client tests run without it, except its own.
 
 ## Step 2: Export
 

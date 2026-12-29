@@ -27,7 +27,7 @@ function keysOf(value: unknown): string[] {
 }
 
 // The same in every language.
-const NAMES = 'StockAnalyst Copilot SMA RSI EMA ADX Bollinger CSV Excel PDF EUR FLAT MC English Español';
+const NAMES = 'StockAnalyst Copilot SMA RSI EMA ADX Bollinger CSV Excel PDF EUR FLAT MC English Español EN ES';
 const DATE = /\b(\d{2} )?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)( \d{4})?\b/g;
 const TEXT_ATTRIBUTES = ['aria-label', 'title', 'placeholder'];
 const CHART_TEXTS = ['name', 'hovertemplate', 'text'];

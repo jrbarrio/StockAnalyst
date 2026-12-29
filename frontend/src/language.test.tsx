@@ -1,4 +1,6 @@
-import {act, screen, waitFor} from '@testing-library/react';
+import {act, screen, waitFor, within} from '@testing-library/react';
+import type {UserEvent} from '@testing-library/user-event';
+import Plotly from 'plotly.js-finance-dist-min';
 import {afterEach, expect, test, vi} from 'vitest';
 import {discardKeptData, exportPortfolio} from './api/queries';
 import {browserLanguage, currentLanguage, setLanguage} from './language';
@@ -15,6 +17,14 @@ const visitor = {'GET /api/session': {...session, customer: null}};
 const account = (language: 'en' | 'es' | null) => ({
   'GET /api/session': {...session, customer: {...session.customer!, language}},
 });
+
+const menuButton = () => screen.getByRole('button', {name: /^(Language|Idioma): /});
+const options = () => within(screen.getByRole('group', {name: /^(Language|Idioma)$/})).getAllByRole('button');
+
+async function choose(user: UserEvent, name: string) {
+  await user.click(await screen.findByRole('button', {name: /^(Language|Idioma): /}));
+  await user.click(options().find(option => option.textContent === name)!);
+}
 
 test.each([
   [['es-MX', 'en'], 'es'],
@@ -44,13 +54,13 @@ test('the page changes when the server has saved the language', async () => {
   const {user, requests} = openApp('/profile', {
     'PUT /api/session/language': () => new Promise(resolve => (save = resolve)),
   });
-  await user.click(await screen.findByRole('radio', {name: 'Español'}));
-  await user.click(screen.getByRole('radio', {name: 'Español'}));
+  await choose(user, 'Español');
+  await choose(user, 'Español');
   expect(screen.getByRole('heading', {level: 1})).toHaveTextContent('My profile');
-  expect(screen.getByRole('radio', {name: 'Español'})).toBeChecked(); // the one that is being saved
+  expect(menuButton()).toHaveAccessibleName('Language: Español'); // the one that is being saved
   await act(async () => save(undefined));
   await waitFor(() => expect(screen.getByRole('heading', {level: 1})).toHaveTextContent('Mi perfil'));
-  expect(screen.getByRole('radio', {name: 'Español'})).toBeChecked();
+  expect(menuButton()).toHaveAccessibleName('Idioma: Español');
   expect(requests.filter(({method}) => method === 'PUT').map(({body}) => body)).toEqual([{language: 'es'}]);
 });
 
@@ -59,29 +69,180 @@ test('of two languages chosen in a row, the last one stays', async () => {
   const {user, requests} = openApp('/profile', {
     'PUT /api/session/language': () => new Promise(resolve => saves.push(resolve)),
   });
-  await user.click(await screen.findByRole('radio', {name: 'Español'}));
-  await user.click(screen.getByRole('radio', {name: 'English'}));
+  await choose(user, 'Español');
+  await choose(user, 'English');
   expect(saves).toHaveLength(1); // the second waits for the first one, so it can't arrive before
   await act(async () => saves[0]!(undefined));
   await waitFor(() => expect(saves).toHaveLength(2));
   await act(async () => saves[1]!(undefined));
   await waitFor(() => expect(screen.getByRole('heading', {level: 1})).toHaveTextContent('My profile'));
-  expect(screen.getByRole('radio', {name: 'English'})).toBeChecked();
+  expect(menuButton()).toHaveAccessibleName('Language: English');
   expect(requests.filter(({method}) => method === 'PUT').map(({body}) => body)).toEqual([
     {language: 'es'},
     {language: 'en'},
   ]);
 });
 
-test('a language that is not saved leaves the page as it was, and can be chosen again', async () => {
-  const answers = [new Failure(500, {code: 'internal', message: 'It failed.'}), undefined];
+const refused = () => new Failure(500, {code: 'internal', message: 'It failed.'});
+
+test('a language that is not saved leaves the page as it was, says so on any page, and can be chosen again', async () => {
+  const answers = [refused(), refused(), undefined];
   const {user} = openApp('/profile', {'PUT /api/session/language': () => answers.shift()});
-  await user.click(await screen.findByRole('radio', {name: 'Español'}));
-  expect(await screen.findByText('It failed.')).toBeVisible();
-  expect(screen.getByRole('heading', {level: 1})).toHaveTextContent('My profile');
-  await user.click(screen.getByRole('radio', {name: 'Español'}));
+  await choose(user, 'Español');
+  expect(await screen.findByRole('alert')).toHaveTextContent('The language was not changed. It failed.');
+  expect(menuButton()).toHaveAccessibleName('Language: English');
+  expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
+  await user.click(screen.getByRole('link', {name: 'Alerts'}));
+  expect(await screen.findByRole('heading', {level: 1})).toHaveTextContent('Alerts');
+  expect(screen.getByRole('alert')).toBeVisible();
+
+  await user.click(screen.getByRole('button', {name: 'Close'}));
+  expect(screen.queryByRole('alert')).toBeNull();
+  await user.tab();
+  expect(screen.getByRole('button', {name: 'Open menu'})).toHaveFocus(); // the first of the bar
+
+  await choose(user, 'Español');
+  expect(await screen.findByRole('alert')).toBeVisible();
+  await choose(user, 'Español');
+  await waitFor(() => expect(screen.getByRole('heading', {level: 1})).toHaveTextContent('Alertas'));
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('without an answer only the page says so, and after trying again the language can be chosen', async () => {
+  let answers = false;
+  const {user} = openApp('/profile', {
+    'PUT /api/session/language': () => {
+      if (!answers) throw new TypeError('Failed to fetch');
+    },
+  });
+  await choose(user, 'Español');
+  expect(await screen.findAllByRole('alert')).toHaveLength(1);
+  expect(menuButton()).toHaveAccessibleName('Language: English');
+  answers = true;
+  await user.click(screen.getByRole('button', {name: 'Try again'}));
+  expect(await screen.findByRole('heading', {level: 1})).toHaveTextContent('My profile');
+  expect(screen.queryByRole('alert')).toBeNull();
+  await choose(user, 'Español');
   await waitFor(() => expect(screen.getByRole('heading', {level: 1})).toHaveTextContent('Mi perfil'));
-  expect(screen.queryByText('It failed.')).toBeNull();
+});
+
+test('a language that is saved after going to another page changes that one', async () => {
+  let save: (saved: undefined) => void = () => {};
+  const {user} = openApp('/profile', {
+    'PUT /api/session/language': () => new Promise(resolve => (save = resolve)),
+  });
+  await choose(user, 'Español');
+  await user.click(screen.getByRole('link', {name: 'Alerts'}));
+  await act(async () => save(undefined));
+  await waitFor(() => expect(screen.getByRole('heading', {level: 1})).toHaveTextContent('Alertas'));
+});
+
+test('the menu marks the current language, and choosing it only closes the menu', async () => {
+  const {user, requests} = openApp('/profile');
+  await user.click(await screen.findByRole('button', {name: 'Language: English'}));
+  expect(options().map(option => [option.textContent, option.lang, option.getAttribute('aria-current')])).toEqual([
+    ['English', 'en', 'true'],
+    ['Español', 'es', null],
+  ]);
+  await user.click(options()[0]!);
+  expect(screen.queryByRole('group', {name: 'Language'})).toBeNull();
+  expect(menuButton()).toHaveFocus();
+  expect(requests.filter(({method}) => method === 'PUT')).toEqual([]);
+});
+
+test('the menu with the keyboard: moving chooses nothing, and Escape closes only the menu', async () => {
+  const {user, requests} = openApp('/profile', {'PUT /api/session/language': undefined});
+  const copilot = await screen.findByRole('button', {name: 'Copilot'});
+  await user.click(copilot);
+  menuButton().focus();
+  await user.keyboard('{Enter}');
+  expect(options()[0]).toHaveFocus();
+  for (const [key, focused] of [
+    ['ArrowDown', 1],
+    ['ArrowDown', 0],
+    ['ArrowUp', 1],
+    ['ArrowUp', 0],
+  ] as const) {
+    await user.keyboard(`{${key}}`);
+    expect(options()[focused]).toHaveFocus();
+  }
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('group', {name: 'Language'})).toBeNull();
+  expect(menuButton()).toHaveFocus();
+  expect(copilot).toHaveAttribute('aria-expanded', 'true');
+  expect(requests.filter(({method}) => method === 'PUT')).toEqual([]);
+
+  await user.keyboard(' ');
+  await user.tab();
+  expect(options()[1]).toHaveFocus();
+  await user.keyboard('{Enter}');
+  await waitFor(() => expect(screen.getByRole('heading', {level: 1})).toHaveTextContent('Mi perfil'));
+  expect(menuButton()).toHaveFocus();
+});
+
+test('with Tab past the last language the menu closes', async () => {
+  const {user} = openApp('/profile');
+  await user.click(await screen.findByRole('button', {name: 'Language: English'}));
+  await user.tab();
+  await user.tab();
+  expect(screen.queryByRole('group', {name: 'Language'})).toBeNull();
+});
+
+test('a key held down opens the menu and chooses nothing', async () => {
+  const {user, requests} = openApp('/profile');
+  (await screen.findByRole('button', {name: 'Language: English'})).focus();
+  await user.keyboard('{Enter>5/}');
+  expect(options()[0]).toHaveFocus();
+  await user.keyboard('{ArrowDown}');
+  await user.keyboard('{Enter>5/}');
+  expect(screen.queryByRole('group', {name: 'Language'})).toBeNull();
+  expect(requests.filter(({method}) => method === 'PUT')).toHaveLength(1);
+});
+
+test.each([
+  ['/', 3],
+  ['/stock?symbol=ACME.MC', 8],
+])('the charts of %s are drawn again in the other language', async (address, count) => {
+  const {user} = openApp(address);
+  const tabs = await screen.findAllByRole('tab');
+  expect(tabs).toHaveLength(count);
+  for (const tab of tabs) await user.click(tab); // those opened stay on the page
+  await waitFor(() => expect(document.querySelector('.loading')).toBeNull());
+  const drawn = () => new Map(vi.mocked(Plotly.react).mock.calls.map(([element, ...figure]) => [element, figure]));
+  await waitFor(() => expect(drawn().size).toBe(document.querySelectorAll('.chart').length));
+  expect(drawn().size).toBeGreaterThan(1);
+  act(() => setLanguage('es'));
+  await waitFor(() => {
+    for (const [, , config] of drawn().values()) expect(config).toMatchObject({locale: 'es'});
+  });
+});
+
+test('what is wrong in the form is said in the new language, and a number is not read in another way', async () => {
+  const recorded = {symbol: 'TEF.MC', type: 'buy', date: '2026-12-23', shares: 10.35, price: 4};
+  const {user, requests} = openApp('/', {'POST /api/transactions': recorded});
+  const sent = () => requests.filter(({method}) => method === 'POST').map(({body}) => body);
+  await user.click(await screen.findByRole('tab', {name: 'Transactions'}));
+  await user.click(await screen.findByRole('button', {name: 'Record'}));
+  expect(screen.getByRole('alert')).toHaveTextContent('Enter a ticker.');
+  act(() => setLanguage('es'));
+  expect(screen.getByRole('alert')).toHaveTextContent('Indica un ticker.');
+
+  await user.type(screen.getByLabelText('Ticker', {selector: 'input'}), 'TEF.MC');
+  await user.type(screen.getByLabelText('Acciones'), '1.234');
+  act(() => setLanguage('en'));
+  await user.click(screen.getByRole('button', {name: 'Record'}));
+  expect(screen.getByRole('alert')).toHaveTextContent('"1.234" can be read in two ways: write 1.2340 or 1234.');
+  expect(sent()).toEqual([]);
+
+  act(() => setLanguage('es'));
+  await user.clear(screen.getByLabelText('Acciones'));
+  await user.type(screen.getByLabelText('Acciones'), '10,35');
+  act(() => setLanguage('en'));
+  await user.click(screen.getByRole('button', {name: 'Record'}));
+  await waitFor(() => expect(sent()).toHaveLength(1));
+  expect(sent()).toEqual([
+    {symbol: 'TEF.MC', type: 'buy', date: expect.any(String) as string, shares: 10.35, price: null},
+  ]);
 });
 
 test('a language chosen in another tab waits until the page is loaded again', async () => {
@@ -106,7 +267,7 @@ test('the language chosen on the sign-in page goes with the sign-in, also if the
   const go = vi.fn();
   vi.stubGlobal('location', {...window.location, assign: go});
   const {user, unmount} = openApp('/', visitor);
-  await user.click(await screen.findByRole('radio', {name: 'Español'}));
+  await choose(user, 'Español');
   await user.click(screen.getByRole('button', {name: 'Iniciar sesión con Google'}));
   expect(go).toHaveBeenLastCalledWith('/login?language=es');
   unmount();
@@ -127,7 +288,7 @@ test('a browser that does not let the page remember anything', async () => {
   const go = vi.fn();
   vi.stubGlobal('location', {...window.location, assign: go});
   const {user} = openApp('/', visitor);
-  await user.click(await screen.findByRole('radio', {name: 'Español'}));
+  await choose(user, 'Español');
   await user.click(screen.getByRole('button', {name: 'Iniciar sesión con Google'}));
   expect(go).toHaveBeenLastCalledWith('/login?language=es');
 });
