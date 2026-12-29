@@ -1,6 +1,6 @@
 # 12 Language and export in the top bar: intent
 
-Status: proposed, 2026-12-29. The [decisions](#decisions) are the owner's; the rest is still to be agreed. There is no plan yet.
+Status: agreed on 2026-12-29. So is the [plan](plan.md).
 
 ## Problem
 
