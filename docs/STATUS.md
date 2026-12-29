@@ -1,6 +1,6 @@
 # Status
 
-Where each change stands, as of 2026-12-28. Update it when a change is started, finished or merged. The details are in
+Where each change stands, as of 2026-12-29. Update it when a change is started, finished or merged. The details are in
 the intent and plan of each one.
 
 ## Changes
@@ -20,7 +20,7 @@ the intent and plan of each one.
 
 ## Pending
 
-The merge of change 10, whose database needs `make db-schema` first. The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
+The merge of change 10. The owner's database already has its column; any other needs `make db-schema` first. The comparison of figures of change 03 was [closed without doing it](changes/03-map-redesign/plan.md#comparing-figures).
 
 Known defects are in [known gaps](spec/known-gaps.md).
 

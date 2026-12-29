@@ -89,4 +89,5 @@ Python 3.14 or later with `uv`, Node 22.22 or later, Docker with Compose, and a 
 - **OPS-10** On GitHub, each push to any branch runs `.github/workflows/ci.yml`. It first looks for secrets in the git
   history with gitleaks, and stops if it finds any. Then it runs `npm run check` (OPS-07), with the browser tests in
   Google Chrome. If it fails, the traces and screenshots of the browser tests that failed are kept as the artifact
-  `playwright-report`. It uses no secrets.
+  `playwright-report`. It uses no secrets. Git never converts line endings (`.gitattributes`), so it checks the same
+  files as here.

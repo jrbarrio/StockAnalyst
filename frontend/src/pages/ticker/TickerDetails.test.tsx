@@ -1,6 +1,7 @@
-import {screen, waitFor, within} from '@testing-library/react';
+import {act, screen, waitFor, within} from '@testing-library/react';
 import {expect, test} from 'vitest';
 import type {Schemas} from '../../api/client';
+import {setLanguage} from '../../language';
 import {openApp} from '../../testing/app';
 import {technical, ticker, tickerDividends} from '../../testing/data';
 
@@ -142,6 +143,13 @@ test('the opinion of the analysts', async () => {
   await screen.findByText('Consensus');
   expect(valueOf('Consensus')).toHaveTextContent('Strong Buy');
   expect(valueOf('Target (mean)')).toHaveTextContent('+22.0% vs price');
+});
+
+test('the consensus stays as Yahoo gives it on a page in Spanish', async () => {
+  await openTab('Analysts');
+  await screen.findByText('Consensus');
+  act(() => setLanguage('es'));
+  expect(valueOf('Consenso')).toHaveTextContent('Strong Buy');
 });
 
 test('a ticker without analysts', async () => {

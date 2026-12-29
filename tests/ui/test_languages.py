@@ -97,6 +97,12 @@ def test_every_page_is_in_spanish_and_fits(in_spanish, path, tab, size):
 def test_figures_and_dates_in_spanish(in_spanish):
     app = in_spanish('investor')
     expect(app.side_metric('Valor')).to_have_text('1.541,00 EUR')
+    chart = app.panel.locator('.js-plotly-plot').first
+    expect(chart.locator('.main-svg').first).to_be_visible()
+    chart.hover(position={'x': 400, 'y': 200})
+    expect(chart.locator('.hoverlayer')).to_contain_text(
+        re.compile(r'\d\d [a-z]{3} 20\d\d')
+    )  # by itself, Plotly adds a comma
     app.open_tab('Operaciones')
     expect(app.panel.locator('table.list')).to_contain_text(re.compile(r'20\d\d-\d\d-\d\d'))
 

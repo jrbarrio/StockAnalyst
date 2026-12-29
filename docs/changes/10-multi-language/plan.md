@@ -333,6 +333,28 @@ On 2026-12-28, by two agents that didn't write the change, who tried each findin
 That codes reach the customer happened twice, on the page and in the Copilot's answers: AGENTS.md has it now. Putting each error
 back in a copy showed that the test of the two languages in a row didn't see it, and it was corrected.
 
+### After the reviews
+
+On 2026-12-29, when the branch was pushed and `docs/IMPROVE.md` was followed again:
+
+| Found | Now |
+|---|---|
+| The first run on GitHub failed, although every check passed here: git had changed the line endings of the CSV kept as test data, as `core.autocrlf` asked | Fixed: git converts no file (`.gitattributes`). The next run passed |
+| Putting each fixed finding back in a copy, no test failed for three: the consensus translated, against decision 6 of the intent; the agreement of the notice of the import; and the dates in the tooltips of charts | A test of each, seen to fail |
+| The wait that 50 large files at once cause, given by the security review, hadn't been measured again after limiting the columns | Measured, below |
+
+It is the second time that a test passes only because of a setting of this computer, after the time zone in change 07:
+AGENTS.md has it now. The tests of the server and of the client also pass with the time zones of Tokyo and Los Angeles.
+
+50 files checked at once, with the real server and a temporary Postgres. Each figure is the longest wait of another request, in
+two tries with 50 customers and two with one:
+
+| File | Before the change | Now |
+|---|---|---|
+| 4,999 ordinary rows | 0.4 to 0.5 s | 0.4 s |
+| 5 MB, almost all separators in the row of titles | 2.7 to 4.4 s | 1.8 to 2.2 s |
+| 5 MB, 1,000 columns and 4,999 rows | 1.0 to 1.6 s | 1.1 to 1.8 s |
+
 ## Undoing it
 
 Going back to the previous code is enough: it ignores the new column. A file exported in Spanish couldn't be imported then.

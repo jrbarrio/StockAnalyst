@@ -62,3 +62,10 @@ test('figures and dates inside a sentence are written in Spanish too', () => {
     'No tienes tantas acciones: vendes 1234,5 A el 2000-01-01, pero solo tienes 0,5.',
   );
 });
+
+test.each([
+  ['3', 1, 'Revisa la fila 3: ya está registrada con otro tipo, quizá porque la cambiaste'],
+  ['3, 4', 2, 'Revisa las filas 3, 4: ya están registradas con otro tipo, quizá porque las cambiaste'],
+])('the notice about the rows %s agrees with their number', (rows, count, start) => {
+  expect(es.importing.retyped(rows, count)).toContain(start);
+});
