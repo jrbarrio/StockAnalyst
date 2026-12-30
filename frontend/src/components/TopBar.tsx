@@ -1,9 +1,10 @@
 import {type RefObject, useRef} from 'react';
 import {ApiError, stopsThePage, textOf} from '../api/client';
-import type {useChooseLanguage, useExport} from '../api/queries';
+import type {useChooseLanguage, useExport, useLogOut} from '../api/queries';
 import {EXPORT_FORMATS} from '../labels';
 import {currentLanguage} from '../language';
 import {t} from '../texts';
+import {AccountMenu} from './AccountMenu';
 import {ignoreSecondClick} from './doubleClick';
 import {Icon} from './Icon';
 import {LanguageMenu} from './LanguageMenu';
@@ -18,6 +19,8 @@ interface Props {
   pageSlot: (slot: HTMLElement | null) => void; // where the page puts what is only its own
   exporting: ReturnType<typeof useExport>;
   choosing: ReturnType<typeof useChooseLanguage>;
+  customerName: string;
+  leaving: ReturnType<typeof useLogOut>;
 }
 
 /** What is at the top of every page, and below it what couldn't be done of what was chosen there. */
@@ -30,6 +33,8 @@ export function TopBar({
   pageSlot,
   exporting,
   choosing,
+  customerName,
+  leaving,
 }: Props) {
   const bar = useRef<HTMLElement>(null);
   const focusBar = () => bar.current!.focus();
@@ -60,6 +65,11 @@ export function TopBar({
           <Icon name="copilot" />
           Copilot
         </button>
+        <AccountMenu
+          name={customerName}
+          leaving={leaving.isPending || leaving.isSuccess}
+          onLogOut={() => leaving.mutate()}
+        />
       </header>
       {exporting.isError && (
         <Problem
@@ -69,6 +79,7 @@ export function TopBar({
         />
       )}
       {choosing.isError && <Problem attempt={choosing} what={t().layout.languageNotChanged} onClose={focusBar} />}
+      {leaving.isError && <Problem attempt={leaving} what={t().layout.stillSignedIn} onClose={focusBar} />}
     </>
   );
 }

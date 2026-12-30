@@ -1032,6 +1032,12 @@ dialog::backdrop {
   margin: 0;
   padding: 0.45rem 0.8rem;
 }
+.top-bar .menu-list hr {
+  margin: 0.3rem 0;
+}
+.menu-list .caption {
+  overflow-wrap: anywhere;
+}
 .top-bar .menu-list .button + .caption {
   margin-top: 0.3rem;
   padding-top: 0.75rem;

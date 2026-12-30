@@ -5,6 +5,7 @@ import {transactionsQuery, useChange} from '../../api/queries';
 import {Help} from '../../components/Help';
 import {Loaded} from '../../components/Loaded';
 import {Message} from '../../components/Message';
+import {hasMovedOn} from '../../components/presses';
 import {general, NOTHING, number, signedGeneral, splitRatio} from '../../format';
 import {ChangeType} from './ChangeType';
 import {ImportButton, ImportPanel} from './ImportPanel';
@@ -68,7 +69,7 @@ function History({transactions}: {transactions: Transaction[]}) {
     focusIsDue.current = false;
     const {split, purchase} = chooseSplit.variables;
     // Its question goes, or being disabled took the focus from the button. Anywhere else, the customer moved it.
-    if (!document.activeElement?.matches('body, :disabled, .split-question *')) return;
+    if (!document.activeElement?.matches('body, :disabled, .split-question *') || hasMovedOn()) return;
     // The row can be far below the question, and what happened wouldn't be seen.
     (purchase ? result.current : document.getElementById(splitButton(split)))?.focus();
   }); // in any render: a quick answer leaves none in between with the buttons disabled

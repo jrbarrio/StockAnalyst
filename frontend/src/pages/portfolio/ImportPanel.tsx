@@ -1,6 +1,7 @@
 import {type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore} from 'react';
 import type {Schemas} from '../../api/client';
 import {Message} from '../../components/Message';
+import {hasMovedOn} from '../../components/presses';
 import {general, number} from '../../format';
 import {importing, type Preview, type State} from './importing';
 import {reasonText, t} from '../../texts';
@@ -40,7 +41,7 @@ export function ImportPanel() {
   const title = useId();
   useEffect(() => {
     // The button just pressed may have gone or be disabled, and with it the place of who uses the keyboard.
-    if (document.activeElement?.matches('body, :disabled')) panel.current?.focus();
+    if (document.activeElement?.matches('body, :disabled') && !hasMovedOn()) panel.current?.focus();
   }, [state.step]);
   if (state.step === 'closed') return null;
   return (

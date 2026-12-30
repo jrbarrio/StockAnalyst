@@ -33,7 +33,7 @@ Transactions are the only source of a customer's holdings. Shares, cost, gains a
   the decimal mark if the number can be read in only one way: `10.35` and `10,35` are the same, and so are `1,234.56` and
   `1.234,56`. When both ways are possible, the decimal mark of the page's language is taken as such (`1.234` in English,
   `1,234` in Spanish), and the other is rejected with the two ways to write it: `1.2340` or `1234`. So is any of the two if
-  the language of the page has changed since it was typed.
+  the language of the page has changed since they began to write it, even if they have corrected it later.
 - **TX-27** What is entered and not recorded yet stays in the form while the customer visits other pages. It is forgotten
   when it is recorded, or when the page is loaded again.
 - **TX-08** On the same day, splits apply first, then purchases, then sales.

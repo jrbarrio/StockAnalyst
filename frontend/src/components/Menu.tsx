@@ -11,6 +11,7 @@ import {
 } from 'react';
 import {ignoreSecondClick} from './doubleClick';
 import type {Placing} from './placing';
+import {hasMovedOn} from './presses';
 
 const Choose = createContext<(event: MouseEvent, action: () => void) => void>(() => {});
 
@@ -18,6 +19,7 @@ interface Props {
   label: ReactNode; // of the button
   name?: string; // of the button for screen readers, if the label isn't enough
   title: string; // of the list, for screen readers
+  heading?: string; // above the options
   notice?: string; // below the options, or instead of them
   placing: Placing;
   disabled?: boolean;
@@ -26,7 +28,7 @@ interface Props {
 
 /** A button that opens a list of options, each a MenuOption. Moving through them chooses nothing: in a menu of the browser,
  * the arrow keys would send a change for each one they pass through. */
-export function Menu({label, name, title, notice, placing, disabled = false, children}: Props) {
+export function Menu({label, name, title, heading, notice, placing, disabled = false, children}: Props) {
   const id = useId();
   const [open, setOpen] = useState(false);
   if (open && disabled) setOpen(false);
@@ -59,7 +61,8 @@ export function Menu({label, name, title, notice, placing, disabled = false, chi
     if (disabled || !chosen.current) return;
     chosen.current = false;
     // Being disabled took the focus from the button, and with it the place of who uses the keyboard.
-    if (document.activeElement?.matches('body, :disabled')) button.current!.focus();
+    if (document.activeElement?.matches('body, :disabled') && !hasMovedOn())
+      button.current!.focus({preventScroll: true}); // they can have scrolled without pressing anything
   }, [disabled]);
 
   function close() {
@@ -112,9 +115,16 @@ export function Menu({label, name, title, notice, placing, disabled = false, chi
           popover="manual"
           role="group"
           aria-label={title}
-          aria-describedby={notice && `${id}-notice`}
+          aria-describedby={
+            [heading && `${id}-heading`, notice && `${id}-notice`].filter(Boolean).join(' ') || undefined
+          }
           tabIndex={-1} // where buttons don't take the focus when clicked, it stays in the list
         >
+          {heading && (
+            <p id={`${id}-heading`} className="caption">
+              {heading}
+            </p>
+          )}
           <Choose value={choose}>{children}</Choose>
           {notice && (
             <p id={`${id}-notice`} className="caption">

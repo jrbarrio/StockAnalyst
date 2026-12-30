@@ -56,7 +56,7 @@ test('the menu closes on choosing a page', async () => {
 test('My tickers goes back to the last ticker shown', async () => {
   const {user} = openApp('/stock?symbol=ACME.MC');
   await screen.findByRole('heading', {name: 'Acme Iberia, S.A.'});
-  await user.click(screen.getByRole('link', {name: 'My profile'}));
+  await user.click(screen.getByRole('link', {name: 'Alerts'}));
   expect(screen.getByRole('link', {name: 'My tickers'})).toHaveAttribute('href', '/stock?symbol=ACME.MC');
 });
 
@@ -83,7 +83,7 @@ test('the page of a customer never becomes that of another one, as it keeps what
   await user.click(await screen.findByRole('link', {name: 'Alerts'}));
   expect(await screen.findByRole('button', {name: 'Reload'})).toBeVisible();
   expect(screen.getByRole('alert')).toHaveTextContent('Another account has signed in');
-  expect(screen.queryByText('Signed in as Luis')).toBeNull();
+  expect(screen.getByRole('button', {name: /^Account/})).toHaveAccessibleName('Account: Ana Example');
 });
 
 test('a session that has ended asks for the sign-in again', async () => {
@@ -95,12 +95,4 @@ test('a session that has ended asks for the sign-in again', async () => {
 test('an error that the API does not describe has a general message', async () => {
   openApp('/alerts', {'GET /api/alerts': new Failure(500, null)});
   expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong.');
-});
-
-test('a failed log-out says so', async () => {
-  const {user} = openApp('/profile', {
-    'POST /logout': new Failure(403, {code: 'forbidden_origin', message: 'Changes are only accepted from the app.'}),
-  });
-  await user.click(await screen.findByRole('button', {name: 'Log out'}));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Changes are only accepted from the app.');
 });

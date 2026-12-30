@@ -61,6 +61,8 @@ class AppPage:
         self.settle()
 
     def go_to_link(self, title):
+        if title == 'My profile':
+            return self.account_option(title).click()
         self.sidebar.get_by_role('link', name=title).click()
 
     def open_tab(self, name):
@@ -117,6 +119,28 @@ class AppPage:
 
     def choose_language(self, name):
         self.language_option(name).click()
+
+    @property
+    def account_button(self):
+        """There is one only if somebody is signed in."""
+        return self.bar.get_by_role('button', name=re.compile('^(Account|Cuenta): '))
+
+    @property
+    def account_menu(self):
+        return self.bar.get_by_role('group', name=re.compile('^(Account|Cuenta)$'))
+
+    def account_option(self, name):
+        """Opens the menu if it is closed."""
+        if not self.account_menu.is_visible():
+            self.account_button.click()
+        return self.account_menu.get_by_role('button', name=name, exact=True)
+
+    def log_out(self):
+        self.account_option(re.compile('^(Log out|Cerrar sesión)$')).click()
+
+    @property
+    def sign_in_button(self):
+        return self.bar.get_by_role('button', name=re.compile('^(Sign in|Iniciar sesión) '))
 
     def wait_until_presses_count(self):
         """Those at the place where something was just chosen are ignored for a moment (ARC-17)."""

@@ -161,7 +161,7 @@ def shown_figures(app):
     app.open_tab('Dividends')
     dividends = app.panel.inner_text()
     app.open_tab('Value')
-    return dividends, app.sidebar.inner_text().partition('Log out')[2], app.panel.inner_text()
+    return dividends, app.sidebar.inner_text().partition('Alerts')[2], app.panel.inner_text()
 
 
 @pytest.mark.spec('IMP-02', 'IMP-11', 'IMP-23')

@@ -169,6 +169,7 @@ def test_the_bar_of_the_portfolio_fits(sign_in, size):
     app.page.route('**/api/export/csv?*', held.append)
     for name, code, busy in [('Español', 'es', 'Preparando…'), ('English', 'en', 'Preparing…')]:
         change_language(app, name, code)
+        app.wait_until_presses_count()  # on the smallest phone, CSV is where the language was
         assert_the_bar_fits(app)
         app.open_export_menu()
         expect(app.export_menu).to_be_in_viewport(ratio=1)
@@ -272,10 +273,10 @@ def test_the_account_keeps_the_language_and_the_next_visitor_does_not(sign_in):
     expect(app.main.get_by_role('heading', level=1)).to_have_text('Mi perfil')
     app.page.reload()
     expect(app.main.get_by_role('heading', level=1)).to_have_text('Mi perfil')
-    app.sidebar.get_by_role('button', name='Cerrar sesión').click()
-    expect(app.main.get_by_role('button', name='Sign in with Google')).to_be_visible()  # that of the browser
-    app.main.get_by_role('button', name='Sign in with Google').click()
-    expect(app.sidebar.get_by_role('button', name='Cerrar sesión')).to_be_visible()
+    app.log_out()
+    expect(app.bar.get_by_role('button', name='Sign in with Google')).to_be_visible()  # that of the browser
+    app.bar.get_by_role('button', name='Sign in with Google').click()
+    expect(app.account_button).to_be_visible()
 
 
 @pytest.mark.spec('ACC-14', 'ACC-15')
@@ -283,8 +284,8 @@ def test_the_language_chosen_before_signing_in(visit, in_memory_app, identity_pr
     identity_provider.user = {'sub': f'newcomer:{uuid4().hex}', 'email': 'new@example.com', 'name': 'New'}
     app = visit(in_memory_app)
     choose_spanish(app)
-    app.main.get_by_role('button', name='Iniciar sesión con Google').click()
-    expect(app.sidebar.get_by_role('button', name='Cerrar sesión')).to_be_visible(timeout=20_000)
+    app.bar.get_by_role('button', name='Iniciar sesión con Google').click()
+    expect(app.account_button).to_be_visible(timeout=20_000)
     assert app.page.evaluate("sessionStorage.getItem('language')") is None
 
 

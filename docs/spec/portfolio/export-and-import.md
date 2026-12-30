@@ -25,7 +25,7 @@ them.
 - **EXP-06** Without transactions the menu has no formats, and says that there is nothing to export yet. If it isn't known
   whether there are, as the portfolio is being read or couldn't be valued, the formats are there and the server answers. If the
   transactions were deleted in another tab, exporting says so, and the page is read again. If the file
-  can't be prepared or doesn't arrive whole, or the page notices meanwhile that another account has signed in, there is an
+  can't be prepared or doesn't arrive whole, or the page notices meanwhile that the session has ended or another account has signed in, there is an
   error and nothing is saved. The message is that of the bar (ARC-09), which says which file it was, on whatever page.
 
 ## CSV

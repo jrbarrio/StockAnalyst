@@ -2,7 +2,7 @@
 // controls. The companies and prices are the invented ones of docs/mockups. Nothing is sent or downloaded.
 const parameters = new URLSearchParams(location.search);
 const state = {
-  language: parameters.get('language') ?? 'en',
+  language: parameters.get('language') === 'es' ? 'es' : 'en',
   page: parameters.get('page') ?? 'portfolio',
   tab: parameters.get('tab') ?? 'value',
   ticker: 'BCLH.MC',

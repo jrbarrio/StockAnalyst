@@ -12,6 +12,7 @@ import type {Period} from '../components/periods';
 import {
   ApiError,
   type ExportFormat,
+  logOut,
   request,
   requestPortfolioFile,
   save,
@@ -21,6 +22,7 @@ import {
   textOf,
 } from './client';
 import {currentOutage, setOutage} from './outage';
+import {reasonText} from '../texts';
 import {browserLanguage, type Language, setLanguage, visitorsChoice} from '../language';
 
 const MINUTE = 60 * 1000;
@@ -28,7 +30,12 @@ const MINUTE = 60 * 1000;
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({onError: noticeError}),
   mutationCache: new MutationCache({onError: noticeError}),
-  defaultOptions: {queries: {retry: false, refetchOnWindowFocus: false}},
+  // Without a network, 'always' fails at once and says so. By default a request waits for the network without a word, and is
+  // sent when it comes back, perhaps long after.
+  defaultOptions: {
+    queries: {retry: false, refetchOnWindowFocus: false, networkMode: 'always'},
+    mutations: {networkMode: 'always'},
+  },
 });
 
 /** Errors that concern the whole page, whatever part of it asked. */
@@ -73,7 +80,21 @@ export function useChooseLanguage() {
   return useMutation({
     scope: {id: 'language'}, // one after another, so the last one chosen stays
     mutationFn: (language: Language) => request('put', '/api/session/language', {body: {language}}),
-    onSuccess: (_, language) => setLanguage(language),
+    onSuccess: (_, language) => {
+      if (!hasSignedOut()) setLanguage(language);
+    },
+  });
+}
+
+/** Whether the page has noticed that the session ended: what arrives later isn't for whoever is there now. */
+function hasSignedOut() {
+  return queryClient.getQueryData(sessionQuery.queryKey)?.customer === null;
+}
+
+export function useLogOut() {
+  return useMutation({
+    mutationFn: logOut,
+    onSuccess: () => window.location.assign('/'), // a new page, so that nothing of this customer stays in memory
   });
 }
 
@@ -211,7 +232,7 @@ export async function makeChange<Output>(change: () => Promise<Output>) {
   }
 }
 
-/** Saves the portfolio as a file, unless it is stopped, or another account signs in, before it arrives. What is kept is read
+/** Saves the portfolio as a file, unless it is stopped, the session ends or another account signs in before it arrives. What is kept is read
  * again only if it fails: there may be nothing to export any more. */
 export async function exportPortfolio(format: ExportFormat, signal?: AbortSignal) {
   try {
@@ -219,6 +240,7 @@ export async function exportPortfolio(format: ExportFormat, signal?: AbortSignal
     signal?.throwIfAborted();
     const outage = currentOutage();
     if (outage?.code === 'customer_changed') throw outage;
+    if (hasSignedOut()) throw new ApiError('not_signed_in', reasonText('not_signed_in', {}));
     save(file);
   } catch (error) {
     const problem = error instanceof ApiError ? error : new ApiError('internal', textOf(error));

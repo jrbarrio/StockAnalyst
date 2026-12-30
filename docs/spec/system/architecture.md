@@ -62,6 +62,7 @@ React client ─► HTTP API ─┐                                  ┌─ Post
   `DATABASE_URL` is malformed, the reason says so without quoting it, as it holds the password. The message takes about
   5 s to appear, the time a query waits for a connection, plus up to about 2 s to find out the reason if the server
   doesn't answer. The page stops there, instead of waiting again for each section. It has a button to try again.
+  Without a network, a request fails at once, and is never kept to be sent when the network comes back.
   If it happens while signing in, the reason is only in the log.
 - **ARC-05** Each repository call takes a connection from a pool shared by all repositories, committing on success and
   rolling back on error. Those that change a customer's transactions or dividend choices also lock that customer until
@@ -77,16 +78,16 @@ React client ─► HTTP API ─┐                                  ┌─ Post
 - **ARC-08** Every page has the same dark theme, whatever the browser prefers; there is no light one. The
   colours of the page are in `frontend/src/styles.css`, and those of the charts in `theme.ts`. The app serves its own
   font, so showing a page requests no fonts from other sites.
-- **ARC-09** A bar at the top of the main area, on every page, has the menu of languages (ACC-15) and the Copilot button; in
-  My portfolio, also the Export menu (EXP-01); and, on a phone, the button that opens the sidebar. In a bar narrower than 500 px the menus show
+- **ARC-09** A bar at the top of the main area, on every page, has the menu of languages (ACC-15), the Copilot button and the account menu (ACC-08), which is an icon; in
+  My portfolio, also the Export menu (EXP-01); and, on a phone, the button that opens the sidebar. If the buttons of the bar have less than 500 px, the menus show
   the code of the language, `EN` or `ES`, instead of its name, and only the icon of Export, which pulses while a file is being prepared. If the
-  page has stopped (ARC-04), Export goes with it. If something chosen in the bar can't be done, a message below it says what and why, in view wherever the page is
+  page has stopped (ARC-04), Export goes with it. The sign-in page has only the menu of languages and the button to sign in, and the page shown when the session can't be read has no bar. If something chosen in the bar can't be done, a message below it says what and why, in view wherever the page is
   scrolled. It stays when going to another page, until it is closed or the same thing is tried again. An error that stops
   the page (ARC-04) is only on the page. On a phone the pages show one column with the sidebar closed, the [Copilot](../copilot/copilot.md) covers the screen, and only tables and the row of tabs scroll
   sideways. Everything that can be pressed also works with touch and with the keyboard.
 - **ARC-17** The menus, those of the bar and Change type (TX-09), open with a press, Enter or Space, with the focus on their
   first option. Tab and the up and down arrows go through the options without choosing. Escape, their button or going elsewhere closes them.
-  After Escape or choosing, the focus is on their button. A key held down doesn't choose. For half a second after choosing with
+  After Escape or choosing, the focus is on their button, also once what was chosen is done, unless the customer has gone on to read or scroll the page. A key held down doesn't choose. For half a second after choosing with
   a press, or closing a message of the bar, another press at the same place is ignored, so that a double click doesn't press what was beneath.
 - **ARC-10** Text has a contrast of at least 4.5:1 with its background. The title of a chart is above it and its legend
   below, so that neither covers the other or the chart, whatever the width.

@@ -2,7 +2,7 @@ import {act, screen, waitFor, within} from '@testing-library/react';
 import type {UserEvent} from '@testing-library/user-event';
 import Plotly from 'plotly.js-finance-dist-min';
 import {afterEach, expect, test, vi} from 'vitest';
-import {discardKeptData, exportPortfolio} from './api/queries';
+import {discardKeptData, exportPortfolio, queryClient, sessionQuery} from './api/queries';
 import {browserLanguage, currentLanguage, setLanguage} from './language';
 import {Attachment, Failure, openApp, serve} from './testing/app';
 import {session} from './testing/data';
@@ -135,6 +135,48 @@ test('a language that is saved after going to another page changes that one', as
   await user.click(screen.getByRole('link', {name: 'Alerts'}));
   await act(async () => save(undefined));
   await waitFor(() => expect(screen.getByRole('heading', {level: 1})).toHaveTextContent('Alertas'));
+});
+
+test('a language that is saved once the session has ended does not change the sign-in page', async () => {
+  let save: (saved: undefined) => void = () => {};
+  let current: unknown = session;
+  const {user} = openApp('/profile', {
+    'GET /api/session': () => current,
+    'PUT /api/session/language': () => new Promise(resolve => (save = resolve)),
+  });
+  await choose(user, 'Español');
+  current = visitor['GET /api/session'];
+  await act(() => queryClient.invalidateQueries({queryKey: sessionQuery.queryKey}));
+  expect(await screen.findByRole('button', {name: 'Sign in with Google'})).toBeVisible();
+  await act(async () => save(undefined));
+  await act(() => new Promise(resolve => setTimeout(resolve, 50)));
+  expect(screen.getByRole('button', {name: 'Sign in with Google'})).toBeVisible();
+});
+
+test.each([
+  ['Acciones', 'Shares', '1.234', '"1.234" can be read in two ways'],
+  ['Precio por acción', 'Price per share', '1.234', '"1.234" can be read in two ways'],
+  ['Acciones', 'Shares', '1.234{Home}1', '"11.234" can be read in two ways'],
+])('%s typed in Spanish is not read in another way in English', async (spanish, english, typed, message) => {
+  const {user, requests} = openApp('/');
+  await user.click(await screen.findByRole('tab', {name: 'Transactions'}));
+  act(() => setLanguage('es'));
+  await user.type(await screen.findByLabelText('Ticker', {selector: 'input'}), 'TEF.MC');
+  const [before, after] = typed.split('{Home}');
+  await user.type(screen.getByLabelText(spanish), before!);
+  act(() => setLanguage('en'));
+  const field = screen.getByLabelText(english);
+  if (after) await user.type(field, after, {initialSelectionStart: 0, initialSelectionEnd: 0});
+  await user.click(screen.getByRole('button', {name: 'Record'}));
+  expect(screen.getByRole('alert')).toHaveTextContent(message);
+  expect(requests.filter(({method}) => method === 'POST')).toEqual([]);
+});
+
+test('My profile has only the account data, and the language is in the bar', async () => {
+  openApp('/profile');
+  expect(await screen.findByRole('heading', {level: 1})).toHaveTextContent('My profile');
+  expect(within(screen.getByRole('main')).queryByText(/English|Español|Language/)).toBeNull();
+  expect(within(screen.getByRole('banner')).getByRole('button', {name: 'Language: English'})).toBeVisible();
 });
 
 test('the menu marks the current language, and choosing it only closes the menu', async () => {

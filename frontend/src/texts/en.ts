@@ -247,11 +247,15 @@ export const en = {
     closeMenu: 'Close menu',
     signedInAs: (name: string) => `Signed in as ${name}`,
     logOut: 'Log out',
+    account: 'Account',
+    accountOf: (name: string) => `Account: ${name}`,
+    stillSignedIn: 'You are still signed in.',
     languageNotChanged: 'The language was not changed.',
   },
   language: 'Language',
   signIn: {
     introduction: 'Sign in to keep your own list of stocks and browse their prices, financials, dividends and news.',
+    where: 'The button to sign in is at the top right of the page.',
     withGoogle: 'Sign in with Google',
     withAnother: 'Sign in with another account',
     notConfigured:

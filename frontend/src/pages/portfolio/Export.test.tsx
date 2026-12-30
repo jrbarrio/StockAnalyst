@@ -1,7 +1,7 @@
 import {act, screen, waitFor, within} from '@testing-library/react';
 import type {UserEvent} from '@testing-library/user-event';
 import {expect, test} from 'vitest';
-import {discardKeptData} from '../../api/queries';
+import {discardKeptData, queryClient, sessionQuery} from '../../api/queries';
 import {Attachment, Failure, openApp} from '../../testing/app';
 import {portfolio, session, transactions} from '../../testing/data';
 import {savedFiles} from '../../testing/downloads';
@@ -65,11 +65,15 @@ test('the menu says what each file has and that they are not protected, and it i
     await user.click(screen.getByRole('tab', {name: tab}));
     expect(await menuButton()).toBeEnabled();
   }
-  for (const page of ['My tickers', 'Alerts', 'My profile']) {
+  for (const page of ['My tickers', 'Alerts']) {
     await user.click(screen.getByRole('link', {name: page}));
     expect(screen.getByRole('link', {name: page})).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByRole('button', {name: 'Export'})).toBeNull();
   }
+  await user.click(screen.getByRole('button', {name: /^Account/}));
+  await user.click(screen.getByRole('button', {name: 'My profile'}));
+  expect(await screen.findByRole('heading', {level: 1})).toHaveTextContent('My profile');
+  expect(screen.queryByRole('button', {name: 'Export'})).toBeNull();
 });
 
 test('a second file is not asked for while one is being prepared', async () => {
@@ -293,4 +297,36 @@ test('the language changed while a file is prepared changes the bar, and not the
   await arrive(new Failure(500, {code: 'internal', message: 'It failed.'}));
   expect(await screen.findByRole('alert')).toHaveTextContent('No se ha descargado el archivo CSV.');
   expect(exportsIn(requests)).toEqual(['/api/export/csv?language=en']);
+});
+
+test.each([
+  ['the session has ended', null],
+  ['another account has signed in', {...session.customer!, id: 99, display_name: 'Bea'}],
+])('a file that arrives when %s is not saved', async (_, customer) => {
+  let current: unknown = session;
+  const {answer, arrive} = late();
+  await exportAs('CSV', answer, {'GET /api/session': () => current});
+  current = {...session, customer};
+  await act(() => queryClient.invalidateQueries({queryKey: sessionQuery.queryKey}));
+  await arrive(FILE);
+  await act(() => new Promise(resolve => setTimeout(resolve, 50)));
+  expect(saved).toEqual([]);
+});
+
+test('once another account has signed in, no other error takes its place, and the file is not saved', async () => {
+  const {answer, arrive} = late();
+  let current: unknown = session;
+  const {user} = await exportAs('CSV', answer, {
+    'GET /api/session': () => current,
+    'PUT /api/session/language': new Failure(503, {code: 'storage_unavailable', message: 'No data.'}),
+  });
+  current = new Failure(409, {code: 'customer_changed', message: 'Another account.'});
+  await act(() => queryClient.invalidateQueries({queryKey: sessionQuery.queryKey}));
+  await waitFor(() => expect(screen.getByRole('button', {name: 'Reload'})).toBeVisible());
+  await user.click(screen.getByRole('button', {name: 'Language: English'}));
+  await user.click(screen.getByRole('button', {name: 'Español'}));
+  await waitFor(() => expect(screen.getByRole('button', {name: 'Language: English'})).toBeVisible());
+  expect(screen.getByRole('button', {name: 'Reload'})).toBeVisible();
+  await arrive(FILE);
+  expect(saved).toEqual([]);
 });

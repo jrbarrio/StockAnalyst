@@ -135,6 +135,14 @@ test('the menu of Export', async () => {
   expectEverythingMarked();
 });
 
+test('the menu of the account', async () => {
+  const {user} = openApp('/');
+  await loaded();
+  await user.click(screen.getByRole('button', {name: /Account: /}));
+  expect(screen.getByRole('group', {name: '⟦Account⟧'})).toBeVisible();
+  expectEverythingMarked();
+});
+
 test.each(['no_email', 'no_database', 'failed'])('signing in, rejected because of %s', async reason => {
   openApp(`/?sign_in=${reason}`, {
     'GET /api/session': {sign_in_configured: true, copilot_configured: true, customer: null},

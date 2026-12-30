@@ -112,6 +112,10 @@ def choose_language(name):
     return lambda app: app.language_option(name)
 
 
+def account(name):
+    return lambda app: app.account_option(name)
+
+
 def export(format_):
     return lambda app: app.export_option(format_)
 
@@ -131,15 +135,17 @@ CLOSING = [
         choose_language('Español'), ['PUT language'], id='Español', marks=pytest.mark.spec('ACC-15', 'ARC-17')
     ),
     pytest.param(choose_language('English'), [], id='English', marks=pytest.mark.spec('ACC-15', 'ARC-17')),
+    pytest.param(account('Log out'), ['POST logout'], id='Log out', marks=pytest.mark.spec('ACC-08', 'ARC-17')),
     pytest.param(close_a_problem_of_the_bar, [], id='close', marks=pytest.mark.spec('ARC-09', 'ARC-17')),
 ]
-# Scrolls the page until one of these is at the point.
-BRING_TO = """(main, [selector, x, y]) => [...main.querySelectorAll(selector)].some(element => {
+# Moves the page so that the first of these is at the point: what is beneath each button depends on the fonts and the width.
+BRING_TO = """(main, [selector, x, y]) => {
+    const element = main.querySelector(selector);
     element.scrollIntoView({block: 'center', inline: 'end'});
     const box = element.getBoundingClientRect();
-    main.scrollBy(0, box.top + box.height / 2 - y);
-    return document.elementsFromPoint(x, y).some(beneath => beneath.matches(selector));
-})"""
+    main.style.translate = `${x - box.x - box.width / 2}px ${y - box.y - box.height / 2}px`;
+    return element.contains(document.elementFromPoint(x, y));
+}"""
 
 
 @pytest.mark.parametrize('phone', [False, True], ids=['computer', 'phone'])
@@ -151,19 +157,10 @@ def test_a_double_click_does_not_press_what_was_beneath(sign_in, button_of, requ
     app = sign_in('longbonus')
     app.page.set_viewport_size(PHONE if phone else {'width': 900, 'height': 700})
     app.open_tab(tab)
-    if (
-        not phone
-    ):  # its scrollbar, which this browser hides, moves the page to the left: Change type comes under the menu
-        app.main.evaluate('main => { main.style.marginRight = "15px"; }')
     button = button_of(app)
     expect(button).to_be_visible()
     box = button.bounding_box()
-    y = box['y'] + box['height'] / 2
-    problem = app.bar_problem.bounding_box() if app.bar_problem.count() else None
-    y_after = y + (problem['height'] if problem else 0)  # the page moves up when it goes
-    points = [box['x'] + box['width'] - inside for inside in range(6, int(box['width']) - 6, 8)]
-    x = next((x for x in points if app.main.evaluate(BRING_TO, [beneath, x, y_after])), None)
-    assert x is not None, f'no {beneath} can be under the button, and this would prove nothing'
+    x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
     sent, held, files = [], [], []
     app.page.on('download', files.append)
 
@@ -173,7 +170,9 @@ def test_a_double_click_does_not_press_what_was_beneath(sign_in, button_of, requ
             sent.append(f'{request.method} {path.rpartition("/")[2]}')
 
     def answer(route):
-        if '/api/export/' in route.request.url:  # the real one can take longer than a double click
+        if '/logout' in route.request.url:  # refused, as otherwise the page is loaded again
+            route.fulfill(status=403, json={'code': 'forbidden_origin', 'reason': 'foreign_request', 'values': {}})
+        elif '/api/export/' in route.request.url:  # the real one can take longer than a double click
             route.fulfill(body='the file', headers={'Content-Disposition': 'attachment; filename="mine"'})
         else:
             route.fulfill(status=204)
@@ -185,11 +184,15 @@ def test_a_double_click_does_not_press_what_was_beneath(sign_in, button_of, requ
             held.append(route)
 
     app.page.on('request', notice)
-    app.page.route(re.compile('/api/(export/|session/language)'), receive)
+    app.page.route(re.compile('/api/export/|/api/session/language|/logout'), receive)
     app.page.mouse.click(x, y)
     app.page.wait_for_timeout(150)
     asks_for_a_file = [request for request in requests if request.startswith('GET')]
+    for _ in range(5):  # a busy computer takes longer, but the second click has to come within half a second
+        if answered and len(files) < len(asks_for_a_file):
+            app.page.wait_for_timeout(50)
     assert len(files) == (len(asks_for_a_file) if answered else 0)
+    assert app.main.evaluate(BRING_TO, [beneath, x, y]), 'nothing to press, and this would prove nothing'
     app.page.mouse.click(x, y)
     app.page.wait_for_timeout(300)
     for route in held:

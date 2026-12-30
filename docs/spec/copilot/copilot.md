@@ -15,7 +15,8 @@ it, and gives them their portfolio as a file, with the same requests as the page
   buttons as the customer sees them. The answer is in the language of the question, whatever that of the page. The model
   always gets errors and results in English, and facts, such as which criterion isn't met, instead of the page's sentences.
   It is told what the codes of the verdicts mean, so that it doesn't repeat them, and where on the pages the customer can do
-  two things that it can't: delete a transaction, and choose the language in the menu at the top of any page.
+  what it can't: delete a transaction, see their name and email or log out (ACC-08), and choose the language in the menu at the top of any page. Asked where or how
+  to export, it also tells them of the Export menu (EXP-01).
 - **COP-04** The language model comes from OpenRouter: see `OPENROUTER_MODEL` in
   [Configuration](../system/configuration-and-operations.md). By default, each step can be answered by a different model.
 

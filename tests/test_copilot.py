@@ -67,6 +67,16 @@ def test_the_model_is_told_where_the_language_is_chosen():
     assert 'The button of the menu of languages, at the top of any page, shows Español' in IN_SPANISH
 
 
+def test_the_model_is_told_where_the_account_is():
+    assert 'the page My profile, which they open in the account menu' in INSTRUCTIONS
+    assert 'That menu also says who is signed in and has Log out' in INSTRUCTIONS
+    assert 'My profile is Mi perfil, in the account menu, with Cerrar sesión (Log out)' in IN_SPANISH
+
+
+def test_the_model_is_told_where_the_export_is():
+    assert 'in the menu Export, at the top of the page My portfolio' in INSTRUCTIONS
+
+
 def test_the_model_is_told_what_the_verdicts_mean():
     for verdict in get_args(Verdict):
         assert verdict in INSTRUCTIONS

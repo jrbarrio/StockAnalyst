@@ -22,17 +22,14 @@ export function SignIn({configured}: {configured: boolean}) {
               setChosen(language);
             }}
           />
+          {configured && <SignInButton chooseAccount={result === 'no_email'} language={chosen} />}
         </header>
         <main className="stack">
           <h1>StockAnalyst</h1>
           <p>{t().signIn.introduction}</p>
+          {configured && <p>{t().signIn.where}</p>}
           {configured && rejected && <Message kind="warning">{rejected}</Message>}
           {!configured && <Message kind="warning">{t().signIn.notConfigured}</Message>}
-          {configured && (
-            <div>
-              <SignInButton chooseAccount={result === 'no_email'} language={chosen} />
-            </div>
-          )}
         </main>
       </div>
     </div>

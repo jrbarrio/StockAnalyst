@@ -20,7 +20,8 @@ export function TransactionForm() {
       const changed = {
         ...form,
         [name]: event.target.value,
-        ...(name in form.typedIn && {typedIn: {...form.typedIn, [name]: currentLanguage()}}),
+        // What is left of a number typed in another language is still of that one.
+        ...(name in form.typedIn && !form[name] && {typedIn: {...form.typedIn, [name]: currentLanguage()}}),
       };
       unrecorded.form = changed;
       setForm(changed);

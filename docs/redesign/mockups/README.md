@@ -44,3 +44,5 @@ By the owner, on 2026-12-29:
 2. Export is only in My portfolio. It always exports the whole portfolio, so on My tickers or Alerts it could be taken for an
    export of that page.
 3. The language can't be chosen in My profile any more.
+
+On 2026-12-30: the account goes to the bar of design A too, with a menu like that of B, and so does the button to sign in.
