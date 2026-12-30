@@ -7,7 +7,6 @@ import {Loaded} from '../../components/Loaded';
 import {Message} from '../../components/Message';
 import {general, NOTHING, number, signedGeneral, splitRatio} from '../../format';
 import {ChangeType} from './ChangeType';
-import {ExportButtons} from './ExportButtons';
 import {ImportButton, ImportPanel} from './ImportPanel';
 import {chosen, type SplitChoice, SplitQuestions} from './SplitQuestions';
 import {TransactionForm} from './TransactionForm';
@@ -79,7 +78,6 @@ function History({transactions}: {transactions: Transaction[]}) {
       <SplitQuestions transactions={transactions} disabled={disabled} onChoose={actions.chooseSplit} />
       <div className="history-title">
         <h4>{t().history.title(transactions.length)}</h4>
-        <ExportButtons empty={!transactions.length} />
         <ImportButton />
       </div>
       <ImportPanel />

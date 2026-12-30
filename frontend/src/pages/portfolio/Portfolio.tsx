@@ -1,12 +1,14 @@
 import {keepPreviousData, useQuery} from '@tanstack/react-query';
 import type {Schemas} from '../../api/client';
 import {portfolioQuery} from '../../api/queries';
+import {InTopBar} from '../../components/Layout';
 import {Loaded} from '../../components/Loaded';
 import type {Period} from '../../components/periods';
 import {Tabs} from '../../components/Tabs';
 import {day, money} from '../../format';
 import {useRemembered} from '../../remembered';
 import {Dividends} from './Dividends';
+import {ExportMenu} from './ExportMenu';
 import {SideFigures} from './SideFigures';
 import {Transactions} from './Transactions';
 import {Value} from './Value';
@@ -19,6 +21,9 @@ export function Portfolio() {
   const portfolio = query.isSuccess ? query.data : null;
   return (
     <div className="stack">
+      <InTopBar>
+        <ExportMenu empty={query.isSuccess && query.data === null} />
+      </InTopBar>
       <h1>{t().pages.portfolio}</h1>
       {portfolio && <ValueLine portfolio={portfolio} />}
       {portfolio && <SideFigures portfolio={portfolio} />}

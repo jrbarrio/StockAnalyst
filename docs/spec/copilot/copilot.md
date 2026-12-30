@@ -46,7 +46,7 @@ it, and gives them their portfolio as a file, with the same requests as the page
   It can't choose whether a split counts. If what it records looks like the shares of a split (SPL-09), the card says so
   once it is done, and that the choice is in Transactions. If that can't be known, the card says nothing.
 - **COP-22** It can [export](../portfolio/export-and-import.md#export) the whole portfolio as a CSV, Excel or PDF file, with
-  `export_portfolio`: the same file as the buttons of the page. It isn't a change, but a card asks for it too, with the
+  `export_portfolio`: the same file as the Export menu of My portfolio. It isn't a change, but a card asks for it too, with the
   format and that the file isn't protected, and only its Download button gets the file, once. If the customer doesn't say
   the format, the Copilot is told to ask. It can't export a part of the portfolio, nor send the
   file: asked for that, it is told to say so first and offer the whole file. Without transactions there is no card, and the

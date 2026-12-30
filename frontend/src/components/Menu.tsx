@@ -18,6 +18,7 @@ interface Props {
   label: ReactNode; // of the button
   name?: string; // of the button for screen readers, if the label isn't enough
   title: string; // of the list, for screen readers
+  notice?: string; // below the options, or instead of them
   placing: Placing;
   disabled?: boolean;
   children: ReactNode;
@@ -25,7 +26,7 @@ interface Props {
 
 /** A button that opens a list of options, each a MenuOption. Moving through them chooses nothing: in a menu of the browser,
  * the arrow keys would send a change for each one they pass through. */
-export function Menu({label, name, title, placing, disabled = false, children}: Props) {
+export function Menu({label, name, title, notice, placing, disabled = false, children}: Props) {
   const id = useId();
   const [open, setOpen] = useState(false);
   if (open && disabled) setOpen(false);
@@ -111,9 +112,15 @@ export function Menu({label, name, title, placing, disabled = false, children}: 
           popover="manual"
           role="group"
           aria-label={title}
+          aria-describedby={notice && `${id}-notice`}
           tabIndex={-1} // where buttons don't take the focus when clicked, it stays in the list
         >
           <Choose value={choose}>{children}</Choose>
+          {notice && (
+            <p id={`${id}-notice`} className="caption">
+              {notice}
+            </p>
+          )}
         </div>
       )}
     </span>

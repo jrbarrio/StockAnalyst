@@ -231,12 +231,28 @@ class AppPage:
     # --- Files --------------------------------------------------------------------
 
     @property
-    def export_buttons(self):
-        return self.panel.get_by_role('group', name='Export').get_by_role('button')
+    def export_button(self):
+        return self.bar.get_by_role('button', name=re.compile('^(Export|Preparing|Preparando)'))
+
+    @property
+    def export_menu(self):
+        return self.bar.get_by_role('group', name=re.compile('^Export'))
+
+    def open_export_menu(self):
+        if not self.export_menu.is_visible():
+            self.export_button.click()
+        expect(self.export_menu).to_be_visible()
+
+    def export_option(self, format_):
+        """Opens the menu if it is closed."""
+        self.open_export_menu()
+        return self.export_menu.get_by_role('button', name=re.compile(f'^{format_}'))
 
     def export(self, format_):
         """The path of the file downloaded, which keeps its name."""
-        return self.downloaded_with(self.export_buttons.filter(has_text=format_))
+        file = self.downloaded_with(self.export_option(format_))
+        self.wait_until_presses_count()  # the next one can be of the same format
+        return file
 
     def downloaded_with(self, button):
         with self.page.expect_download() as downloading:

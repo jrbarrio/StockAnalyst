@@ -251,7 +251,7 @@ test('transactions deleted while the card waits: the page shows that there are n
     '/',
   );
   await user.click(await screen.findByRole('tab', {name: 'Transactions'}));
-  await screen.findByRole('group', {name: 'Export'});
+  await screen.findByText(/^Transaction history/);
   await ask('My portfolio in Excel');
   await card();
   recorded = []; // in another tab

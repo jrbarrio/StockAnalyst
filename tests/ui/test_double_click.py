@@ -1,6 +1,9 @@
 """A double click on a button that sends something sends one thing, whatever comes up under the pointer. A new button of that
 kind goes in PRESSES, or in CLOSING if it is over the page and closes when pressed; those of the Copilot's cards are in test_copilot.py."""
 
+import re
+from urllib.parse import urlparse
+
 import pytest
 from playwright.sync_api import expect
 
@@ -43,10 +46,6 @@ def add_an_import(app):
     return app.import_panel.get_by_role('button', name='Add ')
 
 
-def export(app):
-    return app.export_buttons.first
-
-
 def add_a_ticker(app):
     app.expand('Observation')
     app.sidebar.get_by_role('textbox', name='Add a ticker').fill('FLAT.MC')
@@ -70,7 +69,6 @@ PRESSES = [
     # On a phone the button that takes its place isn't under the pointer.
     pytest.param(stop_counting_a_split, 'longbonus', marks=[pytest.mark.spec('SPL-15'), known('GAP-21', strict=False)]),
     pytest.param(add_an_import, 'longbonus', marks=pytest.mark.spec('IMP-24')),
-    pytest.param(export, 'longbonus', marks=[pytest.mark.spec('EXP-01'), known('GAP-22')]),
     pytest.param(add_a_ticker, 'investor', marks=pytest.mark.spec('WAT-07')),
     pytest.param(stop_following, 'watcher', marks=[pytest.mark.spec('WAT-10'), known('GAP-21')]),
 ]
@@ -110,8 +108,12 @@ def test_a_double_click_sends_one_thing(sign_in, button_of, scenario, phone):
     assert len(sent) == 1, sent
 
 
-def choose_language(app):
-    return app.language_option('Español')
+def choose_language(name):
+    return lambda app: app.language_option(name)
+
+
+def export(format_):
+    return lambda app: app.export_option(format_)
 
 
 def close_a_problem_of_the_bar(app):
@@ -122,8 +124,14 @@ def close_a_problem_of_the_bar(app):
 
 
 CLOSING = [
-    pytest.param(choose_language, ['PUT'], marks=pytest.mark.spec('ACC-15', 'ARC-17')),
-    pytest.param(close_a_problem_of_the_bar, [], marks=pytest.mark.spec('ARC-09', 'ARC-17')),
+    pytest.param(export('CSV'), ['GET csv'], id='CSV', marks=pytest.mark.spec('EXP-01', 'ARC-17')),
+    pytest.param(export('Excel'), ['GET xlsx'], id='Excel', marks=pytest.mark.spec('EXP-01', 'ARC-17')),
+    pytest.param(export('PDF'), ['GET pdf'], id='PDF', marks=pytest.mark.spec('EXP-01', 'ARC-17')),
+    pytest.param(
+        choose_language('Español'), ['PUT language'], id='Español', marks=pytest.mark.spec('ACC-15', 'ARC-17')
+    ),
+    pytest.param(choose_language('English'), [], id='English', marks=pytest.mark.spec('ACC-15', 'ARC-17')),
+    pytest.param(close_a_problem_of_the_bar, [], id='close', marks=pytest.mark.spec('ARC-09', 'ARC-17')),
 ]
 # Scrolls the page until one of these is at the point.
 BRING_TO = """(main, [selector, x, y]) => [...main.querySelectorAll(selector)].some(element => {
@@ -136,28 +144,58 @@ BRING_TO = """(main, [selector, x, y]) => [...main.querySelectorAll(selector)].s
 
 @pytest.mark.parametrize('phone', [False, True], ids=['computer', 'phone'])
 @pytest.mark.parametrize('tab, beneath', [('Value', '.holdings-map button'), ('Transactions', '.row-actions button')])
-@pytest.mark.parametrize('button_of, methods', CLOSING)
-def test_a_double_click_does_not_press_what_was_beneath(sign_in, button_of, methods, tab, beneath, phone):
+@pytest.mark.parametrize('answered', [False, True], ids=['waiting', 'answered'])
+@pytest.mark.parametrize('button_of, requests', CLOSING)
+def test_a_double_click_does_not_press_what_was_beneath(sign_in, button_of, requests, answered, tab, beneath, phone):
+    """The second click comes before or after the answer to what the first one asked for."""
     app = sign_in('longbonus')
     app.page.set_viewport_size(PHONE if phone else {'width': 900, 'height': 700})
     app.open_tab(tab)
+    if (
+        not phone
+    ):  # its scrollbar, which this browser hides, moves the page to the left: Change type comes under the menu
+        app.main.evaluate('main => { main.style.marginRight = "15px"; }')
     button = button_of(app)
     expect(button).to_be_visible()
     box = button.bounding_box()
     y = box['y'] + box['height'] / 2
     problem = app.bar_problem.bounding_box() if app.bar_problem.count() else None
     y_after = y + (problem['height'] if problem else 0)  # the page moves up when it goes
-    points = [box['x'] + part * box['width'] / 10 for part in range(1, 10)]
+    points = [box['x'] + box['width'] - inside for inside in range(6, int(box['width']) - 6, 8)]
     x = next((x for x in points if app.main.evaluate(BRING_TO, [beneath, x, y_after])), None)
     assert x is not None, f'no {beneath} can be under the button, and this would prove nothing'
-    sent = []
-    app.page.on('request', lambda request: sent.append(request.method) if request.method != 'GET' else None)
+    sent, held, files = [], [], []
+    app.page.on('download', files.append)
+
+    def notice(request):
+        path = urlparse(request.url).path
+        if request.method != 'GET' or '/api/export/' in path:
+            sent.append(f'{request.method} {path.rpartition("/")[2]}')
+
+    def answer(route):
+        if '/api/export/' in route.request.url:  # the real one can take longer than a double click
+            route.fulfill(body='the file', headers={'Content-Disposition': 'attachment; filename="mine"'})
+        else:
+            route.fulfill(status=204)
+
+    def receive(route):
+        if answered:
+            answer(route)
+        else:
+            held.append(route)
+
+    app.page.on('request', notice)
+    app.page.route(re.compile('/api/(export/|session/language)'), receive)
     app.page.mouse.click(x, y)
     app.page.wait_for_timeout(150)
+    asks_for_a_file = [request for request in requests if request.startswith('GET')]
+    assert len(files) == (len(asks_for_a_file) if answered else 0)
     app.page.mouse.click(x, y)
     app.page.wait_for_timeout(300)
+    for route in held:
+        answer(route)
     app.settle()
     expect(button).to_have_count(0)
-    assert sent == methods
+    assert sent == requests
     expect(app.page).to_have_url(f'{app.url}/')  # a tile opens another page
     expect(app.page.locator('[popover]')).to_have_count(0)  # and Change type, a list

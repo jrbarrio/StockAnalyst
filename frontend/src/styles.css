@@ -185,10 +185,6 @@ main {
 .top-bar .short {
   display: none;
 }
-.top-bar .short + .icon {
-  width: 0.85em;
-  height: 0.85em;
-}
 @container (max-width: 499.98px) {
   .top-bar .whole {
     display: none;
@@ -196,6 +192,17 @@ main {
   .top-bar .short {
     display: inline;
   }
+  .preparing .icon {
+    animation: pulse 0.8s infinite alternate;
+  }
+}
+@keyframes pulse {
+  to {
+    opacity: 0.3;
+  }
+}
+.page-slot {
+  display: contents;
 }
 .bar-problem {
   flex: none;
@@ -242,6 +249,16 @@ main {
   flex: none;
   width: 1.15em;
   height: 1.15em;
+}
+.icon.small {
+  width: 0.85em;
+  height: 0.85em;
+}
+/* For screen readers. */
+.only-heard {
+  position: absolute;
+  left: 0;
+  clip-path: inset(100%);
 }
 .menu-button,
 .close-button {
@@ -996,6 +1013,7 @@ dialog::backdrop {
 }
 .top-bar .menu-list {
   gap: 2px;
+  max-width: min(20rem, calc(100vw - 16px));
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
 }
 .top-bar .menu-list .button {
@@ -1009,6 +1027,23 @@ dialog::backdrop {
 }
 .top-bar .menu-list [aria-current] {
   color: var(--primary);
+}
+.top-bar .menu-list .caption {
+  margin: 0;
+  padding: 0.45rem 0.8rem;
+}
+.top-bar .menu-list .button + .caption {
+  margin-top: 0.3rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+.format {
+  display: grid;
+  white-space: normal;
+}
+.format small {
+  color: var(--muted);
+  font-size: 0.8125rem;
 }
 .split-question {
   display: grid;
@@ -1029,10 +1064,6 @@ dialog::backdrop {
 }
 .history-title h4 {
   margin-inline-end: auto;
-}
-.history-title > :is(.caption, .message) {
-  order: 1;
-  flex-basis: 100%;
 }
 .file-actions {
   display: flex;

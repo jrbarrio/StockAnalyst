@@ -4,7 +4,7 @@ import {createPortal} from 'react-dom';
 import {NavLink, useLocation} from 'react-router';
 import {type ApiError, logOut, type Schemas} from '../api/client';
 import {setOutage} from '../api/outage';
-import {useChooseLanguage} from '../api/queries';
+import {useChooseLanguage, useExport} from '../api/queries';
 import {CopilotPanel} from '../copilot/CopilotPanel';
 import {Icon, type IconName} from './Icon';
 import {TopBar} from './TopBar';
@@ -18,6 +18,19 @@ export function InSidebar({children}: {children: ReactNode}) {
   return slot && createPortal(children, slot);
 }
 
+const TopBarSlot = createContext<HTMLElement | null>(null);
+
+/** What a page adds to the bar at the top. */
+export function InTopBar({children}: {children: ReactNode}) {
+  const slot = useContext(TopBarSlot);
+  return slot && createPortal(children, slot);
+}
+
+const Exporting = createContext<ReturnType<typeof useExport> | null>(null);
+
+/** The export that is under way, or the last one, whatever the page was. */
+export const useExporting = () => useContext(Exporting)!;
+
 interface Props {
   customer: Schemas['Account'];
   copilotConfigured: boolean;
@@ -25,11 +38,14 @@ interface Props {
 }
 
 export function Layout({customer, copilotConfigured, children}: Props) {
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [sidebarSlot, setSidebarSlot] = useState<HTMLElement | null>(null);
+  const [topBarSlot, setTopBarSlot] = useState<HTMLElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false); // only matters on a phone, where the menu covers the page
   const [copilotOpen, setCopilotOpen] = useState(false);
   const copilotButton = useRef<HTMLButtonElement>(null);
-  const choosing = useChooseLanguage(); // here, so that it stays when the page changes
+  // Here, so that they stay when the page changes.
+  const exporting = useExport();
+  const choosing = useChooseLanguage();
   const location = useLocation();
   const [shownLocation, setShownLocation] = useState(location);
   if (location !== shownLocation) {
@@ -47,7 +63,7 @@ export function Layout({customer, copilotConfigured, children}: Props) {
   }
 
   return (
-    <SidebarSlot value={slot}>
+    <SidebarSlot value={sidebarSlot}>
       <div className={`app${menuOpen ? ' menu-open' : ''}${copilotOpen ? ' copilot-open' : ''}`}>
         <aside>
           <button
@@ -66,7 +82,7 @@ export function Layout({customer, copilotConfigured, children}: Props) {
               <LogOutButton />
             </div>
           </div>
-          <div ref={setSlot} />
+          <div ref={setSidebarSlot} />
         </aside>
         <div className="content">
           <TopBar
@@ -75,9 +91,15 @@ export function Layout({customer, copilotConfigured, children}: Props) {
             copilotOpen={copilotOpen}
             onToggleCopilot={() => setCopilotOpen(!copilotOpen)}
             copilotButton={copilotButton}
+            pageSlot={setTopBarSlot}
+            exporting={exporting}
             choosing={choosing}
           />
-          <main ref={main}>{children}</main>
+          <main ref={main}>
+            <TopBarSlot value={topBarSlot}>
+              <Exporting value={exporting}>{children}</Exporting>
+            </TopBarSlot>
+          </main>
         </div>
         <CopilotPanel open={copilotOpen} configured={copilotConfigured} onClose={closeCopilot} />
       </div>

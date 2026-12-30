@@ -120,7 +120,7 @@ Yahoo reports some scrip issues as splits. The customer may have recorded those 
 
 ## Files
 
-The history can be [exported](export-and-import.md) with the buttons above it, and transactions can also be recorded by
+The history can be [exported](export-and-import.md) from the bar at the top, and transactions can also be recorded by
 importing a file, which checks them with the same rules.
 
 ## History

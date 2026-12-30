@@ -3,7 +3,7 @@
 Implements the [intent](intent.md). There are three steps. Each one updates its specs first, ends with `npm run check`
 passing, and stops there for the owner to look at it and commit it.
 
-Status: agreed on 2026-12-29, with the [six points](#agreed-by-the-owner). Step 1 is built. The branch is `top-bar-redesign`, and
+Status: agreed on 2026-12-29, with the [six points](#agreed-by-the-owner). Steps 1 and 2 are built. The branch is `top-bar-redesign`, and
 the owner makes the commits.
 
 ## Before starting
@@ -167,15 +167,15 @@ The double clicks of the language and of the close button of the strip are alrea
 
 ## Step 2: Export
 
-- [ ] Specs: the introduction, EXP-01, EXP-06, ARC-09 and COP-22.
-- [ ] The menu in the bar, and nothing left in the Transactions tab.
-- [ ] Client tests: every code of the table, for what is shown and where; the file that arrives, or fails, on another page; coming
+- [x] Specs: the introduction, EXP-01, EXP-06, ARC-09 and COP-22.
+- [x] The menu in the bar, and nothing left in the Transactions tab.
+- [x] Client tests: every code of the table, for what is shown and where; the file that arrives, or fails, on another page; coming
       back while it is prepared; no transactions, before and after recording the first; a portfolio that can't be valued after
       having none; and the language changed while a file is prepared.
-- [ ] Browser tests: the three formats from the three tabs, with the same content as before; no Export on the other pages; the
+- [x] Browser tests: the three formats from the three tabs, with the same content as before; no Export on the other pages; the
       notice in view before choosing; CSV without the exchange rate; and a failure in view at the end of a long history, on a
       computer and on a phone.
-- [ ] The bar at 360 px, 390 px, 769 px and 1,280 px with the Copilot open, in both languages, also while preparing: nothing cut,
+- [x] The bar at 360 px, 390 px, 769 px and 1,280 px with the Copilot open, in both languages, also while preparing: nothing cut,
       covered or out of the window. The panel covers part of the bar below 1,280 px, as it does today, and that isn't checked.
 
 **Double clicks.** In `PRESSES`, on a computer and on a phone, in a history longer than the screen:
@@ -190,6 +190,14 @@ The double clicks of the language and of the close button of the strip are alrea
 The mark of GAP-22 goes from the export. The gap stays for the Copilot's Stop, which this change doesn't touch.
 
 Check: success criteria 3 to 7.
+
+**Found while building it:**
+
+- The double clicks went into `CLOSING`, beside `PRESSES`, as those of the language in step 1. There are 48 cases, and all of them
+  fail in a copy without `ignoreSecondClick`. Their files come from a stand-in, as a real one can take longer than a double click.
+- On a computer, Change type is under the menu by only 3 px in the browser of the tests, which hides the scrollbar. A real one moves the
+  page 15 px to the left, so the test does it too. Delete is under it only on a phone.
+- With the Copilot open at 1,280 px, and at 769 px, the bar has the short labels.
 
 ## Step 3: try it for real and finish
 

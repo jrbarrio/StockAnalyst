@@ -17,7 +17,7 @@ export function LanguageMenu({value, onChange}: Props) {
         {LANGUAGE_NAMES[value]}
       </span>
       <span className="short">{value.toUpperCase()}</span>
-      <Icon name="open" />
+      <Icon name="open" small />
     </>
   );
   return (

@@ -893,7 +893,15 @@ export const es: Texts = {
   exporting: {
     title: 'Exportar',
     unprotected: 'Los archivos tienen tus datos financieros y no están protegidos: guárdalos en un lugar seguro.',
+    formats: {
+      csv: 'Operaciones y dividendos marcados',
+      xlsx: 'Resumen, posiciones y operaciones',
+      pdf: 'Un informe para leer. No se puede importar',
+    },
+    nothing: 'Todavía no hay nada que exportar.',
+    busy: 'Preparando…',
     preparing: format => `Preparando el archivo ${format}…`,
+    notDownloaded: format => `No se ha descargado el archivo ${format}.`,
   },
   importing: {
     button: 'Importar',

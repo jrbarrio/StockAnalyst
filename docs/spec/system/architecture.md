@@ -77,9 +77,10 @@ React client ─► HTTP API ─┐                                  ┌─ Post
 - **ARC-08** Every page has the same dark theme, whatever the browser prefers; there is no light one. The
   colours of the page are in `frontend/src/styles.css`, and those of the charts in `theme.ts`. The app serves its own
   font, so showing a page requests no fonts from other sites.
-- **ARC-09** A bar at the top of the main area, on every page, has the menu of languages (ACC-15) and the Copilot button and,
-  on a phone, the one that opens the sidebar. In a bar narrower than 500 px the menu shows the code of the language, `EN` or
-  `ES`, instead of its name. If something chosen in the bar can't be done, a message below it says what and why, in view wherever the page is
+- **ARC-09** A bar at the top of the main area, on every page, has the menu of languages (ACC-15) and the Copilot button; in
+  My portfolio, also the Export menu (EXP-01); and, on a phone, the button that opens the sidebar. In a bar narrower than 500 px the menus show
+  the code of the language, `EN` or `ES`, instead of its name, and only the icon of Export, which pulses while a file is being prepared. If the
+  page has stopped (ARC-04), Export goes with it. If something chosen in the bar can't be done, a message below it says what and why, in view wherever the page is
   scrolled. It stays when going to another page, until it is closed or the same thing is tried again. An error that stops
   the page (ARC-04) is only on the page. On a phone the pages show one column with the sidebar closed, the [Copilot](../copilot/copilot.md) covers the screen, and only tables and the row of tabs scroll
   sideways. Everything that can be pressed also works with touch and with the keyboard.

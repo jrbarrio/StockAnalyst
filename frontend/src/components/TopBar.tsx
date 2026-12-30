@@ -1,6 +1,7 @@
-import {type ReactNode, type RefObject, useRef} from 'react';
+import {type RefObject, useRef} from 'react';
 import {ApiError, stopsThePage, textOf} from '../api/client';
-import type {useChooseLanguage} from '../api/queries';
+import type {useChooseLanguage, useExport} from '../api/queries';
+import {EXPORT_FORMATS} from '../labels';
 import {currentLanguage} from '../language';
 import {t} from '../texts';
 import {ignoreSecondClick} from './doubleClick';
@@ -14,12 +15,24 @@ interface Props {
   copilotOpen: boolean;
   onToggleCopilot: () => void;
   copilotButton: RefObject<HTMLButtonElement | null>;
+  pageSlot: (slot: HTMLElement | null) => void; // where the page puts what is only its own
+  exporting: ReturnType<typeof useExport>;
   choosing: ReturnType<typeof useChooseLanguage>;
 }
 
 /** What is at the top of every page, and below it what couldn't be done of what was chosen there. */
-export function TopBar({sidebarOpen, onOpenSidebar, copilotOpen, onToggleCopilot, copilotButton, choosing}: Props) {
+export function TopBar({
+  sidebarOpen,
+  onOpenSidebar,
+  copilotOpen,
+  onToggleCopilot,
+  copilotButton,
+  pageSlot,
+  exporting,
+  choosing,
+}: Props) {
   const bar = useRef<HTMLElement>(null);
+  const focusBar = () => bar.current!.focus();
   return (
     <>
       <header ref={bar} className="top-bar" tabIndex={-1}>
@@ -32,6 +45,7 @@ export function TopBar({sidebarOpen, onOpenSidebar, copilotOpen, onToggleCopilot
         >
           <Icon name="menu" />
         </button>
+        <div ref={pageSlot} className="page-slot" />
         <LanguageMenu
           value={choosing.isPending ? choosing.variables : currentLanguage()}
           onChange={language => choosing.mutate(language)}
@@ -47,35 +61,36 @@ export function TopBar({sidebarOpen, onOpenSidebar, copilotOpen, onToggleCopilot
           Copilot
         </button>
       </header>
-      {choosing.error && !isOnThePage(choosing.error) && (
+      {exporting.isError && (
         <Problem
-          onClose={() => {
-            choosing.reset();
-            bar.current!.focus(); // the button goes, and with it the place of who uses the keyboard
-          }}
-        >
-          {`${t().layout.languageNotChanged} ${textOf(choosing.error)(t())}`}
-        </Problem>
+          attempt={exporting}
+          what={t().exporting.notDownloaded(EXPORT_FORMATS[exporting.variables])}
+          onClose={focusBar}
+        />
       )}
+      {choosing.isError && <Problem attempt={choosing} what={t().layout.languageNotChanged} onClose={focusBar} />}
     </>
   );
 }
 
-/** An error that stops the page takes its place. */
-function isOnThePage(error: Error) {
-  return error instanceof ApiError && stopsThePage(error);
+interface ProblemProps {
+  attempt: {error: Error; reset: () => void};
+  what: string; // couldn't be done
+  onClose: () => void; // the button goes, and with it the place of who uses the keyboard
 }
 
-function Problem({onClose, children}: {onClose: () => void; children: ReactNode}) {
+function Problem({attempt: {error, reset}, what, onClose}: ProblemProps) {
+  if (error instanceof ApiError && stopsThePage(error)) return null; // it takes the place of the page
   return (
     <div className="bar-problem">
-      <Message kind="error">{children}</Message>
+      <Message kind="error">{`${what} ${textOf(error)(t())}`}</Message>
       <button
         type="button"
         className="button plain"
         aria-label={t().common.close}
         onClick={event => {
           ignoreSecondClick(event); // the page moves up
+          reset();
           onClose();
         }}
       >

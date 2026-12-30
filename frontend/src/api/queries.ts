@@ -230,6 +230,11 @@ export async function exportPortfolio(format: ExportFormat, signal?: AbortSignal
   }
 }
 
+/** The export of the bar, which goes on when the page changes. */
+export function useExport() {
+  return useMutation({mutationFn: (format: ExportFormat) => exportPortfolio(format)});
+}
+
 export function discardKeptData() {
   queryClient.removeQueries({type: 'inactive'});
   return queryClient.invalidateQueries();

@@ -856,7 +856,15 @@ export const en = {
   exporting: {
     title: 'Export',
     unprotected: "The files have your financial data and aren't protected: keep them somewhere safe.",
+    formats: {
+      csv: 'Transactions and marked dividends',
+      xlsx: 'Overview, holdings and transactions',
+      pdf: "A report to read. It can't be imported",
+    },
+    nothing: 'There is nothing to export yet.',
+    busy: 'Preparing…',
     preparing: (format: string) => `Preparing the ${format} file…`,
+    notDownloaded: (format: string) => `The ${format} file was not downloaded.`,
   },
   importing: {
     button: 'Import',

@@ -1,14 +1,16 @@
 # Export and import
 
-The Transactions tab of My portfolio gives the portfolio as a file, and the transactions of such a file can be added to a
-portfolio. Only the transactions and the dividends marked by the customer have to travel: the rest is calculated from
+My portfolio gives the portfolio as a file, from the bar at the top, and the transactions of such a file can be added to a
+portfolio in its Transactions tab. Only the transactions and the dividends marked by the customer have to travel: the rest is calculated from
 them.
 
 ## Export
 
-- **EXP-01** There is a button for each format, above the history. The file is called `stockanalyst-2026-12-25.csv`, with
-  the date of the export (ARC-06). Beside the buttons, the page says that the file has financial data and isn't
-  protected. They are disabled while a file is being prepared. The [Copilot](../copilot/copilot.md) gives the same files (COP-22).
+- **EXP-01** In the three tabs of My portfolio, and on no other page, the bar at the top (ARC-09) has a menu, Export, with each format and
+  what its file has, and says that the files have financial data and aren't protected. The file is called `stockanalyst-2026-12-25.csv`, with
+  the date of the export (ARC-06). While it is being prepared, the button says so and can't be pressed. Going to another page
+  doesn't stop it: the file is downloaded there, and on coming back meanwhile the button still says it. It is in the language that
+  the page had when it was asked for. The [Copilot](../copilot/copilot.md) gives the same files (COP-22), also meanwhile.
 - **EXP-02** The file has every [transaction](transactions.md) as it was recorded, also of the stocks sold: neither the
   shares of splits (SPL-01) nor the Scrip label of a purchase that was only recognized as such (TX-13).
 - **EXP-03** It also has the dividends that the customer marked as [cash or shares](../dividends/dividends-received.md),
@@ -20,10 +22,11 @@ them.
   are Transactions, Operaciones, and Dividends, Dividendos. The rules below give the names in English.
 - **EXP-04** The customer's name and email aren't in the file, nor the tickers without transactions.
 - **EXP-05** A stock without a known currency is exported in EUR (CUR-04).
-- **EXP-06** Without transactions there are no buttons. If they were deleted in another tab, exporting says so and the
-  history is read again, and the message stays although the buttons go. If the file
+- **EXP-06** Without transactions the menu has no formats, and says that there is nothing to export yet. If it isn't known
+  whether there are, as the portfolio is being read or couldn't be valued, the formats are there and the server answers. If the
+  transactions were deleted in another tab, exporting says so, and the page is read again. If the file
   can't be prepared or doesn't arrive whole, or the page notices meanwhile that another account has signed in, there is an
-  error and nothing is saved.
+  error and nothing is saved. The message is that of the bar (ARC-09), which says which file it was, on whatever page.
 
 ## CSV
 
@@ -169,7 +172,7 @@ All the rows are checked, and each one tells its first problem:
 
 Code: `application/exporting.py`, `application/importing.py`, `domain/portfolio_file.py`, `domain/file_reading.py`,
 `domain/written_values.py`, `domain/importing.py`, `domain/treemap.py`, `adapters/files/`, `adapters/api/files.py`,
-`frontend/src/pages/portfolio/` (`ExportButtons.tsx`, `ImportPanel.tsx`, `importing.ts`). Tests: `tests/test_export.py`, `tests/test_excel.py`, `tests/test_pdf.py`, `tests/test_treemap.py`,
+`frontend/src/pages/portfolio/` (`ExportMenu.tsx`, `ImportPanel.tsx`, `importing.ts`). Tests: `tests/test_export.py`, `tests/test_excel.py`, `tests/test_pdf.py`, `tests/test_treemap.py`,
 `tests/test_import.py`, `tests/test_file_languages.py`,
 `tests/test_written_values.py`, `tests/test_yfinance_provider.py`, `tests/test_api.py`,
-`frontend/src/pages/portfolio/Import.test.tsx`, `tests/ui/test_export_and_import.py`.
+`frontend/src/pages/portfolio/Export.test.tsx`, `frontend/src/pages/portfolio/Import.test.tsx`, `tests/ui/test_export_and_import.py`.

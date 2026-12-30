@@ -126,6 +126,15 @@ test.each([
   20_000,
 ); // it draws dozens of pages, and the other checks run at the same time
 
+test('the menu of Export', async () => {
+  const {user} = openApp('/');
+  await loaded();
+  const button = screen.getByRole('button', {name: '⟦Export⟧'});
+  await user.click(button);
+  expect(screen.getByRole('group', {name: '⟦Export⟧'})).toBeVisible();
+  expectEverythingMarked();
+});
+
 test.each(['no_email', 'no_database', 'failed'])('signing in, rejected because of %s', async reason => {
   openApp(`/?sign_in=${reason}`, {
     'GET /api/session': {sign_in_configured: true, copilot_configured: true, customer: null},

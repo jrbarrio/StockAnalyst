@@ -1,11 +1,11 @@
 """docs/spec/copilot/copilot.md, with a stand-in for the language model: see conversations.py."""
 
 import re
-from zipfile import ZipFile
 
 import pytest
 from playwright.sync_api import expect
 
+from tests.ui.files import readable
 from tests.ui.test_small_screens_and_keyboard import PHONE, tab_to
 
 EVOLUTION = 'How has my portfolio evolved in the last month?'
@@ -214,16 +214,6 @@ def test_export_the_same_file_as_the_page(sign_in, format_):
     app.open_tab('Transactions')
     same = app.export(format_)
     assert (file.name, content) == (same.name, readable(same))
-
-
-def readable(file):
-    """What a file has, without the moment when it was made."""
-    if file.suffix == '.xlsx':
-        with ZipFile(file) as parts:
-            return {name: parts.read(name) for name in parts.namelist() if name != 'docProps/core.xml'}
-    if file.suffix == '.pdf':
-        return re.sub(rb'/(CreationDate|ModDate|ID) ?[(\[].*?[)\]]', b'', file.read_bytes(), flags=re.DOTALL)
-    return file.read_bytes()
 
 
 @pytest.mark.spec('COP-22')

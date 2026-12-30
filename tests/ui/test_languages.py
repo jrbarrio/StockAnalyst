@@ -146,6 +146,60 @@ def test_the_menu_of_languages_fits(sign_in, size):
         expect(app.language_button).to_be_focused()
 
 
+WITH_THE_COPILOT = (1280, 900)
+IS_UNCOVERED = """button => {
+    const box = button.getBoundingClientRect();
+    return [box.left + 3, box.right - 3].every(
+        x => button.contains(document.elementFromPoint(x, box.top + box.height / 2)));
+}"""
+
+
+@pytest.mark.spec('ARC-09', 'EXP-01')
+@pytest.mark.parametrize(
+    'size', [SMALLEST, SIZES['phone'], (769, 900), WITH_THE_COPILOT], ids=lambda size: f'{size[0]}'
+)
+def test_the_bar_of_the_portfolio_fits(sign_in, size):
+    """Also with the menu open and while a file is prepared."""
+    app = sign_in('investor')
+    app.page.set_viewport_size({'width': size[0], 'height': size[1]})
+    if size == WITH_THE_COPILOT:
+        app.copilot_button.click()
+        expect(app.copilot).to_be_visible()
+    held = []
+    app.page.route('**/api/export/csv?*', held.append)
+    for name, code, busy in [('Español', 'es', 'Preparando…'), ('English', 'en', 'Preparing…')]:
+        change_language(app, name, code)
+        assert_the_bar_fits(app)
+        app.open_export_menu()
+        expect(app.export_menu).to_be_in_viewport(ratio=1)
+        assert app.export_menu.evaluate(
+            'menu => [...menu.querySelectorAll("*")].every('
+            'e => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).display === "inline")'
+        )
+        app.page.screenshot(path=app.screenshots / f'export-{code}-{size[0]}.png')
+        app.export_option('CSV').click()
+        expect(app.export_button).to_be_disabled()
+        whole = app.bar.evaluate('bar => bar.clientWidth - 2 * parseFloat(getComputedStyle(bar).paddingLeft)') >= 500
+        expect(app.export_button.get_by_text(busy, exact=True)).to_be_visible(visible=whole)
+        assert_the_bar_fits(app)
+        app.page.screenshot(path=app.screenshots / f'exporting-{code}-{size[0]}.png')
+        with app.page.expect_download():
+            held.pop().continue_()
+        expect(app.export_button).to_be_enabled()
+        app.wait_until_presses_count()
+
+
+def assert_the_bar_fits(app):
+    assert app.page.evaluate(READ_CUT) == []
+    buttons = [button for button in app.bar.get_by_role('button').all() if button.is_visible()]
+    boxes = [button.bounding_box() for button in buttons]
+    ends = [box['x'] + box['width'] for box in boxes]
+    assert all(end <= box['x'] for end, box in zip(ends, boxes[1:], strict=False)), boxes
+    bar = app.bar.bounding_box()
+    assert boxes[0]['x'] >= bar['x'] and ends[-1] <= bar['x'] + bar['width']
+    assert all(button.evaluate(IS_UNCOVERED) for button in buttons)
+
+
 @pytest.mark.spec('ARC-09', 'ACC-15')
 @pytest.mark.parametrize('size', SIZES)
 def test_a_failure_is_in_view_wherever_the_page_is(sign_in, size):
@@ -322,9 +376,8 @@ def test_a_number_typed_before_changing_the_language_is_not_read_in_another_way(
 def test_a_file_in_spanish_is_imported_with_the_page_in_english(in_spanish, sign_in, format_):
     app = in_spanish('scrip')
     app.open_tab('Operaciones')
-    buttons = buttons_of(app)
-    content = app.downloaded_with(buttons.filter(has_text=format_)).read_bytes()
-    rows = app.downloaded_with(buttons.filter(has_text='CSV')).read_bytes()
+    content = app.export(format_).read_bytes()
+    rows = app.export('CSV').read_bytes()
     assert rows.decode('utf-8-sig').startswith('Fecha;Ticker;Nombre;Tipo;Acciones;Precio;Divisa;Importe')
     app.page.context.clear_cookies()
 
@@ -334,11 +387,7 @@ def test_a_file_in_spanish_is_imported_with_the_page_in_english(in_spanish, sign
     app.confirm_import()
     assert app.export('CSV').read_bytes().splitlines()[0].decode('utf-8-sig').startswith('Date;Ticker')
     choose_spanish(app)
-    assert app.downloaded_with(buttons_of(app).filter(has_text='CSV')).read_bytes() == rows
-
-
-def buttons_of(app):
-    return app.panel.get_by_role('group', name='Exportar').get_by_role('button')
+    assert app.export('CSV').read_bytes() == rows
 
 
 @pytest.mark.spec('IMP-31')
