@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B: app header – StockAnalyst mockup</title>
+<link rel="stylesheet" href="../shared/app.css">
+<link rel="stylesheet" href="../shared/mockup.css">
+<link rel="stylesheet" href="style.css">
+<script src="../../../mockups/shared/data.js"></script>
+<script src="../shared/mockup.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const DESIGN = 'b';
+/** A header across the whole window, with the pages and the account; the sidebar keeps only the figures of the page. */
+function frame() {
+  if (state.page === 'sign-in') return signInPage(languageMenu(languageLabel()));
+  const figures = sideFigures();
+  return `<div class="shell">
+    <header class="site">
+      ${menuButton()}
+      <a href="#" class="brand" data-page="portfolio"><img src="../../../../frontend/src/icon.svg" alt="" width="28" height="28"><span>StockAnalyst</span></a>
+      ${navigation(['portfolio', 'tickers', 'alerts'])}
+      <span class="space"></span>
+      ${exportMenu()}${languageMenu(languageLabel())}${copilotButton()}${accountMenu()}
+    </header>
+    <div class="${appClasses()}${figures ? '' : ' without-figures'}">
+      <aside>${closeMenuButton()}<div class="phone-navigation">${navigation(['portfolio', 'tickers', 'alerts'])}${figures && '<hr>'}</div>${figures}</aside>
+      <div class="content">${exportResult()}<main>${wholePage()}</main></div>
+      ${copilotPanel()}
+    </div></div>`;
+}
+
+function accountMenu() {
+  const initials = DATA.user.split(' ').map(word => word[0]).join('');
+  const content = `<p class="caption">${signedInAs()}</p><hr>
+    <button type="button" data-page="profile">${pageNames().profile}</button><button type="button">${L('Log out', 'Cerrar sesión')}</button>`;
+  return menu('account', `<span class="initials">${initials}</span>`, content, L('Account', 'Cuenta'));
+}
+</script>
+</body>
+</html>

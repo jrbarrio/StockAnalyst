@@ -3,7 +3,7 @@ import {spawn, spawnSync} from 'node:child_process';
 import {availableParallelism} from 'node:os';
 
 const SECRETS = 'gitleaks --no-banner --redact --verbose';
-// Vitest would use every processor, and with those of the other checks some tests would run out of time.
+// Vitest would use every processor, and some tests would run out of time.
 const CLIENT_WORKERS = Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2)));
 const CHECKS = {
   Prettier: 'npm --prefix frontend run format:check',
@@ -15,8 +15,9 @@ const CHECKS = {
   'gitleaks, history': `${SECRETS} git .`,
   'gitleaks, folder': `${SECRETS} dir . --config ops/gitleaks-folder.toml`,
   'Backend tests': 'npm run test:backend',
-  'Frontend tests': `npm run test:frontend -- -- --maxWorkers=${CLIENT_WORKERS}`,
 };
+// After the others: with four processors, beside them its slowest tests run out of time.
+const CLIENT = {'Frontend tests': `npm run test:frontend -- -- --maxWorkers=${CLIENT_WORKERS}`};
 const END_TO_END = {'End-to-end tests': 'make test-ui'};
 
 function run([name, command]) {
@@ -38,6 +39,7 @@ const packages = spawnSync('make', ['--silent', 'frontend/node_modules/.package-
 if (packages.status !== 0) process.exit(1);
 
 const results = await Promise.all(Object.entries(CHECKS).map(run));
+results.push(...(await Promise.all(Object.entries(CLIENT).map(run))));
 // On their own, because they wait for a browser and the other checks would slow it down.
 if (!process.argv.includes('--quick')) results.push(...(await Promise.all(Object.entries(END_TO_END).map(run))));
 

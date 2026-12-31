@@ -1,0 +1,120 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+.shell .app {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+.site {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 4rem;
+  padding: 0 1.9rem;
+  border-bottom: 1px solid var(--border);
+  background: #2c3049;
+  --surface: var(--background);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: 1.5rem;
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+}
+.brand img {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.site .navigation {
+  flex-direction: row;
+}
+.site .navigation a {
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+.space {
+  flex: 1;
+}
+aside {
+  padding-top: 2rem;
+}
+.content main {
+  padding-top: 2rem;
+}
+.content:has(.export-result) {
+  padding-top: 0.75rem;
+}
+.phone-navigation {
+  display: none;
+}
+.without-figures {
+  grid-template-columns: minmax(0, 1fr);
+}
+.without-figures aside {
+  display: none;
+}
+.language-menu .label,
+.account-menu > .button .icon {
+  display: none;
+}
+.account-menu > .button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  padding: 0;
+  border-radius: 50%;
+  font-weight: 600;
+}
+.top-bar .language-menu .label {
+  display: inline;
+}
+.top-bar .language-menu .code {
+  display: none;
+}
+@media (min-width: 1280px) {
+  .app.copilot-open.without-figures {
+    grid-template-columns: minmax(0, 1fr) 400px;
+  }
+}
+@media (max-width: 1100px) {
+  .site .label,
+  .brand span,
+  .export-menu .icon.small {
+    display: none;
+  }
+  .brand {
+    margin-right: 0;
+  }
+}
+@media (max-width: 768px) {
+  .site {
+    gap: 6px;
+    height: 3.5rem;
+    padding: 0 12px;
+  }
+  .site > .navigation,
+  .language-menu > .button > .icon:first-child {
+    display: none;
+  }
+  .phone-navigation,
+  .without-figures aside {
+    display: block;
+  }
+  .content main {
+    padding-top: 1.25rem;
+  }
+  aside {
+    padding-top: 4rem;
+  }
+  .menu-list {
+    position: fixed;
+    top: 3.5rem;
+    right: 12px;
+  }
+}

@@ -8,6 +8,8 @@ import {setLanguage} from '../language';
 import {importing} from '../pages/portfolio/importing';
 import {unrecorded} from '../pages/portfolio/unrecorded';
 
+// In jsdom every press is at the same place, so any other just after choosing would be ignored.
+vi.mock('../components/doubleClick', () => ({ignoreSecondClick: vi.fn()}));
 vi.mock('plotly.js-finance-dist-min', () => ({default: {react: vi.fn(), purge: vi.fn()}}));
 
 const MAP = {clientWidth: 800, clientHeight: 400};

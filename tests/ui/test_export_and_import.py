@@ -3,9 +3,11 @@
 import pytest
 from playwright.sync_api import expect
 
+from tests.ui.files import readable
 from tests.ui.market import TODAY, trading_day
 
 PHONE = {'width': 390, 'height': 844}
+COMPUTER = {'width': 1280, 'height': 900}
 TITLES = 'Date;Ticker;Name;Type;Shares;Price;Currency;Amount'
 
 
@@ -30,14 +32,72 @@ def test_export_to_csv(transactions):
     assert lines[0] == 'Date;Ticker;Name;Type;Shares;Price;Currency;Amount'
     assert f'{trading_day(95)};FLAT.MC;Flat Iberia;Scrip dividend;5;10;EUR;50' in lines
     assert f'{trading_day(500)};DIVI.MC;Dividend Iberia;Buy;2;20;EUR;40' in lines
-    expect(app.panel).to_contain_text("aren't protected")
+
+
+@pytest.mark.spec('EXP-01', 'EXP-12', 'EXP-16')
+def test_the_same_files_from_every_tab_and_from_no_other_page(sign_in, subtests):
+    app = sign_in('scrip')
+    files = {}
+    for tab in ['Value', 'Transactions', 'Dividends']:
+        app.open_tab(tab)
+        for format_ in ['CSV', 'Excel', 'PDF']:
+            with subtests.test(tab=tab, format=format_):
+                file = app.export(format_)
+                assert (file.name, readable(file)) == files.setdefault(format_, (file.name, readable(file)))
+    assert [name for name, _ in files.values()] == [
+        f'stockanalyst-{TODAY}.{ending}' for ending in ('csv', 'xlsx', 'pdf')
+    ]
+    for page in ['My tickers', 'Alerts', 'My profile']:
+        with subtests.test(page=page):
+            app.go_to_link(page)
+            app.settle()
+            expect(app.language_button).to_be_visible()
+            expect(app.export_button).to_have_count(0)
+
+
+@pytest.mark.spec('EXP-01')
+@pytest.mark.parametrize('size', [PHONE, COMPUTER], ids=['phone', 'computer'])
+def test_the_notice_is_read_before_choosing(sign_in, size):
+    app = sign_in('investor')
+    app.page.set_viewport_size(size)
+    app.open_export_menu()
+    notice = app.export_menu.get_by_text("aren't protected")
+    expect(notice).to_be_in_viewport(ratio=1)
+
+
+@pytest.mark.spec('EXP-01', 'EXP-06', 'ARC-09')
+@pytest.mark.parametrize('size', [PHONE, COMPUTER], ids=['phone', 'computer'])
+def test_a_failure_is_in_view_at_the_end_of_a_long_history(transactions, size):
+    app = transactions('longbonus')
+    app.page.set_viewport_size(size)
+    app.main.evaluate('main => main.scrollTo(0, main.scrollHeight)')
+    scrolled = app.main.evaluate('main => main.scrollTop')
+    assert scrolled > size['height']
+    busy = {'code': 'files_busy', 'reason': 'files_busy', 'values': {}}
+    app.page.route('**/api/export/xlsx?*', lambda route: route.fulfill(status=503, json=busy), times=1)
+    app.export_option('Excel').click()
+    expect(app.bar_problem).to_contain_text('The Excel file was not downloaded.')
+    expect(app.bar_problem).to_be_in_viewport(ratio=1)
+    app.settle()
+    assert app.main.evaluate('main => main.scrollTop') == scrolled
+    app.page.screenshot(path=app.screenshots / f'not-exported-{size["width"]}.png')
+    app.wait_until_presses_count()
+    assert app.export('Excel').suffix == '.xlsx'
+    expect(app.bar_problem).to_have_count(0)
 
 
 @pytest.mark.spec('EXP-06')
 def test_there_is_nothing_to_export_without_transactions(transactions):
     app = transactions('watcher')
     expect(app.panel).to_contain_text('No transactions yet')
-    expect(app.export_buttons).to_have_count(0)
+    app.open_export_menu()
+    expect(app.export_menu).to_have_text('There is nothing to export yet.')
+    expect(app.export_menu.get_by_role('button')).to_have_count(0)
+    app.page.screenshot(path=app.screenshots / 'nothing-to-export.png')
+    app.page.keyboard.press('Escape')
+    app.record('FLAT.MC', 'Buy', 3, 5)
+    app.export_button.click()
+    expect(app.export_menu.get_by_role('button')).to_have_count(3)
 
 
 @pytest.mark.spec('EXP-06')
@@ -47,16 +107,18 @@ def test_transactions_deleted_in_another_tab_cannot_be_exported(transactions):
         const [{id}] = await (await fetch('/api/transactions')).json();
         await fetch(`/api/transactions/${id}`, {method: 'DELETE'});
     }""")
-    app.export_buttons.first.click()
+    app.export_option('CSV').click()
     expect(app.panel).to_contain_text('No transactions yet')
-    expect(app.panel.get_by_role('alert')).to_contain_text('no transactions to export')
+    expect(app.bar_problem).to_contain_text('no transactions to export')
+    app.open_export_menu()
+    expect(app.export_menu).to_have_text('There is nothing to export yet.')
 
 
 @pytest.mark.spec('EXP-11', 'EXP-15', 'CUR-05')
 def test_only_the_csv_does_not_need_the_exchange_rates(transactions):
     app = transactions('rateless')
-    app.export_buttons.filter(has_text='Excel').click()
-    expect(app.panel.get_by_role('alert')).to_contain_text('make load TICKERS=')
+    app.export_option('Excel').click()
+    expect(app.bar_problem).to_contain_text('make load TICKERS=')
     lines = app.export('CSV').read_text('utf-8-sig').splitlines()
     assert lines[1].endswith(';SWISS.SW;Rateless AG;Buy;10;90;CHF;900')
 
@@ -99,7 +161,7 @@ def shown_figures(app):
     app.open_tab('Dividends')
     dividends = app.panel.inner_text()
     app.open_tab('Value')
-    return dividends, app.sidebar.inner_text().partition('Log out')[2], app.panel.inner_text()
+    return dividends, app.sidebar.inner_text().partition('Alerts')[2], app.panel.inner_text()
 
 
 @pytest.mark.spec('IMP-02', 'IMP-11', 'IMP-23')

@@ -5,6 +5,7 @@ import {SPANISH} from './spanish';
 
 type Properties = Record<string, unknown>;
 
+/** With its texts already written: who keeps one has to make it again when the language changes. */
 export interface Figure {
   title?: string;
   height: number;

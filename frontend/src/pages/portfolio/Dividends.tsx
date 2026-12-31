@@ -12,6 +12,7 @@ import {money, percent} from '../../format';
 import {useRemembered} from '../../remembered';
 import {DividendHistory} from './DividendHistory';
 import {FutureDividends} from './FutureDividends';
+import {inLanguage, useLanguage} from '../../language';
 import {t} from '../../texts';
 
 export function Dividends({hasTransactions}: {hasTransactions: boolean}) {
@@ -71,7 +72,11 @@ type View = keyof typeof VIEWS;
 
 function YearlyChart({byYear, currency}: {byYear: Schemas['YearlyDividends']; currency: string}) {
   const [view, setView] = useRemembered<View>('dividends chart', 'stock');
-  const figure = useMemo(() => VIEWS[view](byYear, currency), [byYear, currency, view]);
+  const language = useLanguage();
+  const figure = useMemo(
+    () => inLanguage(language, () => VIEWS[view](byYear, currency)),
+    [language, byYear, currency, view],
+  );
   return (
     <>
       <Choice

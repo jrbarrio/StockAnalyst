@@ -91,7 +91,7 @@ def test_a_session_that_ends_goes_back_to_the_sign_in_page(sign_in):
     app = sign_in('watcher')
     app.page.context.clear_cookies()
     app.go_to_link('My tickers')
-    expect(app.main.get_by_role('button', name='Sign in with Google')).to_be_visible()
+    expect(app.bar.get_by_role('button', name='Sign in with Google')).to_be_visible()
 
 
 @pytest.mark.spec('TX-15')
@@ -227,14 +227,14 @@ def test_a_page_of_the_previous_customer_changes_nothing(sign_in, context, in_me
     new = AppPage(context.new_page(), in_memory_app.url, old.screenshots)
     new.open()
     new.page.get_by_role('button', name='Sign in with Google').click()
-    expect(new.sidebar).to_contain_text('Signed in as Newcomer Example')
+    expect(new.account_button).to_have_accessible_name('Account: Newcomer Example')
 
     old.panel.get_by_role('button', name='Record', exact=True).click()
     expect(old.alert).to_contain_text('Another account has signed in')
     new.open_tab('Transactions')
     expect(new.panel).to_contain_text('No transactions yet')
     old.main.get_by_role('button', name='Reload').click()
-    expect(old.sidebar).to_contain_text('Signed in as Newcomer Example')
+    expect(old.account_button).to_have_accessible_name('Account: Newcomer Example')
     expect(old.panel).to_contain_text('Your portfolio is empty')
 
 
@@ -242,12 +242,13 @@ def test_a_page_of_the_previous_customer_changes_nothing(sign_in, context, in_me
 def test_a_log_out_that_fails_says_so(sign_in):
     app = sign_in('investor')
     app.page.route('**/logout', lambda route: route.abort())
-    app.sidebar.get_by_role('button', name='Log out').click()
+    app.log_out()
     expect(app.alert).to_contain_text('The app does not answer')
     app.page.unroute('**/logout')
     app.main.get_by_role('button', name='Try again').click()
-    app.sidebar.get_by_role('button', name='Log out').click()
-    expect(app.main.get_by_role('button', name='Sign in with Google')).to_be_visible()
+    app.wait_until_presses_count()
+    app.log_out()
+    expect(app.bar.get_by_role('button', name='Sign in with Google')).to_be_visible()
 
 
 @pytest.mark.spec('TX-15')

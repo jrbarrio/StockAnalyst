@@ -1,0 +1,124 @@
+/* What the three designs share, on top of the styles of the app. */
+.menu {
+  position: relative;
+}
+.menu > .button,
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.menu > .button[aria-expanded='true'] {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.menu-list {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 24px));
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #1c1e30;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+.menu-list[hidden] {
+  display: none;
+}
+.menu-list button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 1.5rem;
+  min-height: 40px;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: 0.875rem;
+  text-align: left;
+  align-items: center;
+  cursor: pointer;
+}
+.menu-list button:hover {
+  background: rgb(174 178 204 / 0.14);
+}
+.menu-list button:disabled {
+  opacity: 0.6;
+  background: none;
+  cursor: default;
+}
+.menu-list [aria-checked='true'] {
+  color: var(--primary);
+}
+.menu-list small {
+  grid-column: 1;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.menu-list .caption {
+  padding: 0.45rem 0.6rem;
+  line-height: 1.45;
+}
+.menu-list hr {
+  margin: 0.3rem 0;
+}
+.export-result {
+  padding: 0 2rem 0.75rem;
+}
+.export-result .message {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 1rem;
+  font-size: 0.875rem;
+}
+.not-drawn {
+  padding: 2rem 0;
+  color: var(--muted);
+}
+.line-chart svg {
+  display: block;
+  width: 100%;
+}
+.icon.small {
+  width: 0.85em;
+  height: 0.85em;
+}
+
+/* For whoever reviews the mockup: it isn't part of the design. */
+.review {
+  position: fixed;
+  z-index: 9;
+  bottom: 12px;
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 6px 14px;
+  border: 1px dashed #8b90b3;
+  border-radius: 8px;
+  background: #15172a;
+  font-size: 0.8125rem;
+}
+.review a[aria-current] {
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+}
+@media (max-width: 768px) {
+  .export-result {
+    padding-inline: 12px;
+  }
+}

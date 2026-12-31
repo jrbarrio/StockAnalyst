@@ -1,14 +1,10 @@
-import {type Schemas, textOf} from '../api/client';
-import {useChooseLanguage} from '../api/queries';
-import {LanguageChoice} from '../components/LanguageChoice';
-import {Message} from '../components/Message';
+import type {Schemas} from '../api/client';
 import {localDate, localTime, NOTHING} from '../format';
 import {t} from '../texts';
 
 export function Profile({customer}: {customer: Schemas['Account']}) {
   const {name, email, created_at: since, last_login_at: login} = customer;
   const texts = t().profile;
-  const choose = useChooseLanguage();
   const account = {
     [texts.name]: name || NOTHING,
     [texts.email]: email,
@@ -27,11 +23,6 @@ export function Profile({customer}: {customer: Schemas['Account']}) {
         ))}
       </dl>
       <p className="caption">{texts.fromGoogle}</p>
-      <LanguageChoice
-        value={choose.isPending ? choose.variables : undefined}
-        onChange={language => choose.mutate(language)}
-      />
-      {choose.isError && <Message kind="error">{textOf(choose.error)(t())}</Message>}
     </div>
   );
 }

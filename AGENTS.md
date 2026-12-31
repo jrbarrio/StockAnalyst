@@ -22,7 +22,9 @@ request settles what the documentation doesn't, write the result in the plan.
 For anything that takes time or can fail, test past the error: press the button that it offers, and check what is left on
 the page, also while it is still reading the data again. Test also what else the customer can do then, such as asking something new instead, and that nothing already done
 is forgotten. For each thing that can be waiting, a request or a question to the customer, test Stop, an answer that
-arrives late, and a change made elsewhere on the page that makes it out of date. A fix that adds a request adds its
+arrives late, and a change made elsewhere on the page that makes it out of date. What arrives late can also find another page, the
+sign-in page or another account. If it gives the focus back, the customer can be reading or scrolling by then: use
+`hasMovedOn` and add it to `WAITS` in `tests/ui/test_late_answers.py`. A fix that adds a request adds its
 failures too. The stand-in has to change as the server would: if it still has transactions after the error that says there
 are none, the test doesn't see the message go away. Try it also with a list much longer than the screen, on a computer and on a phone: what the customer
 has to read next has to be in view, and `to_be_in_viewport` checks it, as a text that exists can be out of sight. A message says only what was tried, not that something could not be
@@ -62,6 +64,11 @@ compared byte by byte, or a test of dates, run the tests also in a fresh clone o
 
 Times differ too. Before saying what something will take on GitHub, run the command of `ci.yml` with all its options and
 variables, limited to two cores of two threads (`taskset -c 0,1,8,9` on the owner's computer), next to the code of before in the same
-conditions. Its own runs vary by tens of seconds: compare several. A step that runs only when something fails is tried in a copy with each kind of failure.
+conditions. Its own runs vary by tens of seconds: compare several.
+A test that something isn't there, or isn't pressed, has to show also that it could be: check first that it is there in the
+other case, or that something can be pressed at that place, and see the test fail in a copy without the protection, in each of its cases.
+
+Don't run two suites at once, nor more than 8 browsers in all (4 of Firefox, 2 if other programs are open): the memory runs out, and tests fail that have nothing wrong. The hook that runs when you finish is a suite too: don't end a turn while a check is running.
+If `kswapd0` is working, use `UI_PROCESSES=4 npm run check`, and look at why each test failed before blaming the computer. A step that runs only when something fails is tried in a copy with each kind of failure.
 
 At Deploy, after the review fixes and before the merge, follow `docs/IMPROVE.md`.

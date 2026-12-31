@@ -9,15 +9,19 @@ const SHAPES = {
   close: 'M6 6l12 12M18 6L6 18',
   menu: 'M4 7h16M4 12h16M4 17h16',
   copilot: 'M12 3l1.9 5.6 5.6 1.9-5.6 1.9L12 18l-1.9-5.6-5.6-1.9 5.6-1.9zM19 16v5M16.5 18.5h5',
+  export: 'M12 4v11M7 10.5l5 5 5-5M4 20h16',
+  language: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',
+  open: 'M5 9l7 7 7-7',
+  check: 'M5 13l5 5 9-11',
   edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
 };
 
 export type IconName = keyof typeof SHAPES;
 
-export function Icon({name}: {name: IconName}) {
+export function Icon({name, small = false}: {name: IconName; small?: boolean}) {
   return (
     <svg
-      className="icon"
+      className={small ? 'icon small' : 'icon'}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

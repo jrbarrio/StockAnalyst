@@ -1,6 +1,6 @@
 # Status
 
-Where each change stands, as of 2026-12-29. Update it when a change is started, finished or merged. The details are in
+Where each change stands, as of 2026-12-30. Update it when a change is started, finished or merged. The details are in
 the intent and plan of each one.
 
 ## Changes
@@ -18,6 +18,7 @@ the intent and plan of each one.
 | 09 Export through the Copilot | Implemented | Merged into `main` | [intent](changes/09-copilot-export/intent.md), [plan](changes/09-copilot-export/plan.md) |
 | 10 The app in several languages | Implemented | Merged into `main` | [intent](changes/10-multi-language/intent.md), [plan](changes/10-multi-language/plan.md) |
 | 11 Simpler and faster tests | Implemented | Merged into `main` | [intent](changes/11-faster-tests/intent.md), [plan](changes/11-faster-tests/plan.md) |
+| 12 Language, export and account in the top bar | Implemented. Not merged: the checks on GitHub have to pass first | `top-bar-redesign` | [intent](changes/12-top-bar/intent.md), [plan](changes/12-top-bar/plan.md), [mockups](redesign/mockups/README.md) |
 
 ## Pending
 

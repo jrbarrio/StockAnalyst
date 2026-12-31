@@ -4,19 +4,25 @@ import {useChange} from '../../api/queries';
 import {Field} from '../../components/Field';
 import {Message} from '../../components/Message';
 import {general, number} from '../../format';
-import {t} from '../../texts';
+import {currentLanguage} from '../../language';
+import {t, type Text} from '../../texts';
 import {readTyped, type Typed} from './typedNumber';
 import {emptyForm, unrecorded} from './unrecorded';
 
 export function TransactionForm() {
   const [form, setForm] = useState(() => unrecorded.form ?? emptyForm());
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{text: Text} | null>(null);
   const isShown = useShown();
   const record = useChange((body: Schemas['NewTransaction']) => request('post', '/api/transactions', {body}));
-  const change = (name: keyof typeof form) => ({
+  const change = (name: Exclude<keyof typeof form, 'typedIn'>) => ({
     value: form[name],
     onChange: (event: {target: {value: string}}) => {
-      const changed = {...form, [name]: event.target.value};
+      const changed = {
+        ...form,
+        [name]: event.target.value,
+        // What is left of a number typed in another language is still of that one.
+        ...(name in form.typedIn && !form[name] && {typedIn: {...form.typedIn, [name]: currentLanguage()}}),
+      };
       unrecorded.form = changed;
       setForm(changed);
     },
@@ -27,25 +33,33 @@ export function TransactionForm() {
     if (record.isPending) return;
     record.reset();
     const symbol = form.symbol.trim().toUpperCase();
-    const {words, form: texts} = t();
-    const [shares, price] = [readTyped(form.shares), readTyped(form.price)];
-    const wrong = [
-      hasBadDate(event.currentTarget) && words.date,
-      shares === 'unreadable' && words.shares,
-      price === 'unreadable' && words.pricePerShare,
-    ].filter(name => name !== false);
-    const rejected = wrong.length
-      ? texts.checkValues(wrong.join(', ').toLowerCase())
+    const {typedIn, type, date} = form;
+    const [shares, price] = [readTyped(form.shares, typedIn.shares), readTyped(form.price, typedIn.price)];
+    const wrong = (
+      [
+        hasBadDate(event.currentTarget) && 'date',
+        shares === 'unreadable' && 'shares',
+        price === 'unreadable' && 'pricePerShare',
+      ] as const
+    ).filter(name => name !== false);
+    const rejected: Text | null = wrong.length
+      ? ({form: texts, words}) =>
+          texts.checkValues(
+            wrong
+              .map(name => words[name])
+              .join(', ')
+              .toLowerCase(),
+          )
       : !symbol
-        ? texts.enterTicker
-        : !form.date
-          ? texts.enterDate
-          : (twoWays(words.shares, form.shares, shares) ?? twoWays(words.pricePerShare, form.price, price));
-    setProblem(rejected);
+        ? texts => texts.form.enterTicker
+        : !date
+          ? texts => texts.form.enterDate
+          : (twoWays('shares', form.shares, shares) ?? twoWays('pricePerShare', form.price, price));
+    setProblem(rejected && {text: rejected});
     if (rejected) return;
     unrecorded.form = null; // while it is being recorded, another page that goes back to this one doesn't offer to record it again
     try {
-      await record.mutateAsync({...form, symbol, shares: numberOf(shares), price: numberOf(price)});
+      await record.mutateAsync({symbol, type, date, shares: numberOf(shares), price: numberOf(price)});
       setForm(emptyForm());
       if (isShown.current) unrecorded.form = null; // what was typed meanwhile goes too
     } catch {
@@ -53,7 +67,7 @@ export function TransactionForm() {
     }
   }
 
-  const error = problem ?? (record.isError ? textOf(record.error)(t()) : null);
+  const error = problem?.text ?? (record.isError ? textOf(record.error) : null);
   const {form: texts, words} = t();
   return (
     <>
@@ -88,7 +102,7 @@ export function TransactionForm() {
           {t().common.loadingTicker(record.variables.symbol)}
         </p>
       )}
-      {error && <Message kind="error">{error}</Message>}
+      {error && <Message kind="error">{error(t())}</Message>}
       {record.isSuccess && !problem && <Message kind="success">{confirmation(record.data)}</Message>}
     </>
   );
@@ -102,9 +116,9 @@ function hasBadDate(form: HTMLFormElement) {
 }
 
 /** What to say of a number that can be two. */
-function twoWays(name: string, written: string, typed: Typed) {
+function twoWays(name: 'shares' | 'pricePerShare', written: string, typed: Typed): Text | null {
   if (typeof typed === 'string' || 'number' in typed) return null;
-  return t().form.twoWays(name, written.trim(), typed.withDecimals, typed.without);
+  return ({form, words}) => form.twoWays(words[name], written.trim(), typed.withDecimals, typed.without);
 }
 
 function numberOf(typed: Typed) {

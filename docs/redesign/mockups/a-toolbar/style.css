@@ -1,0 +1,25 @@
+.top-bar {
+  gap: 8px;
+}
+.space {
+  flex: 1;
+}
+.language-menu .code {
+  display: none;
+}
+@media (max-width: 768px) {
+  .export-menu .label,
+  .language-menu .label,
+  .language-menu > .button > .icon:first-child,
+  .export-menu .icon.small {
+    display: none;
+  }
+  .language-menu .code {
+    display: inline;
+  }
+  .menu-list {
+    position: fixed;
+    top: 3.5rem;
+    right: 12px;
+  }
+}

@@ -27,7 +27,7 @@ function keysOf(value: unknown): string[] {
 }
 
 // The same in every language.
-const NAMES = 'StockAnalyst Copilot SMA RSI EMA ADX Bollinger CSV Excel PDF EUR FLAT MC English Español';
+const NAMES = 'StockAnalyst Copilot SMA RSI EMA ADX Bollinger CSV Excel PDF EUR FLAT MC English Español EN ES';
 const DATE = /\b(\d{2} )?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)( \d{4})?\b/g;
 const TEXT_ATTRIBUTES = ['aria-label', 'title', 'placeholder'];
 const CHART_TEXTS = ['name', 'hovertemplate', 'text'];
@@ -125,6 +125,23 @@ test.each([
   },
   20_000,
 ); // it draws dozens of pages, and the other checks run at the same time
+
+test('the menu of Export', async () => {
+  const {user} = openApp('/');
+  await loaded();
+  const button = screen.getByRole('button', {name: '⟦Export⟧'});
+  await user.click(button);
+  expect(screen.getByRole('group', {name: '⟦Export⟧'})).toBeVisible();
+  expectEverythingMarked();
+});
+
+test('the menu of the account', async () => {
+  const {user} = openApp('/');
+  await loaded();
+  await user.click(screen.getByRole('button', {name: /Account: /}));
+  expect(screen.getByRole('group', {name: '⟦Account⟧'})).toBeVisible();
+  expectEverythingMarked();
+});
 
 test.each(['no_email', 'no_database', 'failed'])('signing in, rejected because of %s', async reason => {
   openApp(`/?sign_in=${reason}`, {

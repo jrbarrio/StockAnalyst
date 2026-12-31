@@ -32,7 +32,8 @@ Transactions are the only source of a customer's holdings. Shares, cost, gains a
 - **TX-26** Shares and prices are read as they are written, also in a browser of another language. A point or a comma can be
   the decimal mark if the number can be read in only one way: `10.35` and `10,35` are the same, and so are `1,234.56` and
   `1.234,56`. When both ways are possible, the decimal mark of the page's language is taken as such (`1.234` in English,
-  `1,234` in Spanish), and the other is rejected with the two ways to write it: `1.2340` or `1234`.
+  `1,234` in Spanish), and the other is rejected with the two ways to write it: `1.2340` or `1234`. So is any of the two if
+  the language of the page has changed since they began to write it, even if they have corrected it later.
 - **TX-27** What is entered and not recorded yet stays in the form while the customer visits other pages. It is forgotten
   when it is recorded, or when the page is loaded again.
 - **TX-08** On the same day, splits apply first, then purchases, then sales.
@@ -119,7 +120,7 @@ Yahoo reports some scrip issues as splits. The customer may have recorded those 
 
 ## Files
 
-The history can be [exported](export-and-import.md) with the buttons above it, and transactions can also be recorded by
+The history can be [exported](export-and-import.md) from the bar at the top, and transactions can also be recorded by
 importing a file, which checks them with the same rules.
 
 ## History

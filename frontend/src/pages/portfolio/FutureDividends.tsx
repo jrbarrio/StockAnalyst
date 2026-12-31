@@ -13,6 +13,7 @@ import {Section} from '../../components/Section';
 import {day, general, money, monthAndYear, number, percent} from '../../format';
 import {useRemembered} from '../../remembered';
 import {PerShare} from './DividendHistory';
+import {inLanguage, useLanguage} from '../../language';
 import {t} from '../../texts';
 
 type Projection = Schemas['ProjectedDividends'];
@@ -44,7 +45,8 @@ export function FutureDividends() {
 
 function Expected({projection}: {projection: Projection}) {
   const {base_currency: currency, end, next_payment: next, payments} = projection;
-  const figure = useMemo(() => projectionFigure(projection), [projection]);
+  const language = useLanguage();
+  const figure = useMemo(() => inLanguage(language, () => projectionFigure(projection)), [language, projection]);
   const texts = t().futureDividends;
   return (
     <>

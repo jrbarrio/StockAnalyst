@@ -247,10 +247,15 @@ export const en = {
     closeMenu: 'Close menu',
     signedInAs: (name: string) => `Signed in as ${name}`,
     logOut: 'Log out',
+    account: 'Account',
+    accountOf: (name: string) => `Account: ${name}`,
+    stillSignedIn: 'You are still signed in.',
+    languageNotChanged: 'The language was not changed.',
   },
   language: 'Language',
   signIn: {
     introduction: 'Sign in to keep your own list of stocks and browse their prices, financials, dividends and news.',
+    where: 'The button to sign in is at the top right of the page.',
     withGoogle: 'Sign in with Google',
     withAnother: 'Sign in with another account',
     notConfigured:
@@ -855,7 +860,15 @@ export const en = {
   exporting: {
     title: 'Export',
     unprotected: "The files have your financial data and aren't protected: keep them somewhere safe.",
+    formats: {
+      csv: 'Transactions and marked dividends',
+      xlsx: 'Overview, holdings and transactions',
+      pdf: "A report to read. It can't be imported",
+    },
+    nothing: 'There is nothing to export yet.',
+    busy: 'Preparing…',
     preparing: (format: string) => `Preparing the ${format} file…`,
+    notDownloaded: (format: string) => `The ${format} file was not downloaded.`,
   },
   importing: {
     button: 'Import',

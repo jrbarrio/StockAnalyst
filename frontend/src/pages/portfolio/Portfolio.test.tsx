@@ -152,7 +152,7 @@ test('what is being recorded is not offered again on coming back, but is there i
   await user.type(await screen.findByLabelText('Ticker'), 'TEF.MC');
   await user.click(screen.getByRole('button', {name: 'Record'}));
   const visitAnotherPage = async () => {
-    await user.click(screen.getByRole('link', {name: 'My profile'}));
+    await user.click(screen.getByRole('link', {name: 'Alerts'}));
     await user.click(screen.getByRole('link', {name: 'My portfolio'}));
   };
   await visitAnotherPage();

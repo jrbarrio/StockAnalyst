@@ -10,6 +10,7 @@ import {Loaded} from '../../components/Loaded';
 import {Message} from '../../components/Message';
 import {big} from '../../format';
 import {useRemembered} from '../../remembered';
+import {inLanguage, useLanguage} from '../../language';
 import {t} from '../../texts';
 
 type Statement = Schemas['Statement'];
@@ -52,7 +53,11 @@ export function Financials({symbol}: {symbol: string}) {
 }
 
 function StatementTable({data, statement}: {data: Schemas['FinancialStatement']; statement: Statement}) {
-  const figure = useMemo(() => statementFigure(data, statement), [data, statement]);
+  const language = useLanguage();
+  const figure = useMemo(
+    () => inLanguage(language, () => statementFigure(data, statement)),
+    [language, data, statement],
+  );
   return (
     <>
       {figure && <Chart {...figure} />}

@@ -268,11 +268,16 @@ export const es: Texts = {
     closeMenu: 'Cerrar el menú',
     signedInAs: name => `Sesión iniciada como ${name}`,
     logOut: 'Cerrar sesión',
+    account: 'Cuenta',
+    accountOf: name => `Cuenta: ${name}`,
+    stillSignedIn: 'Tu sesión sigue abierta.',
+    languageNotChanged: 'No se ha cambiado el idioma.',
   },
   language: 'Idioma',
   signIn: {
     introduction:
       'Inicia sesión para tener tu propia lista de acciones y consultar sus precios, cuentas, dividendos y noticias.',
+    where: 'El botón para iniciar sesión está arriba a la derecha.',
     withGoogle: 'Iniciar sesión con Google',
     withAnother: 'Iniciar sesión con otra cuenta',
     notConfigured:
@@ -892,7 +897,15 @@ export const es: Texts = {
   exporting: {
     title: 'Exportar',
     unprotected: 'Los archivos tienen tus datos financieros y no están protegidos: guárdalos en un lugar seguro.',
+    formats: {
+      csv: 'Operaciones y dividendos marcados',
+      xlsx: 'Resumen, posiciones y operaciones',
+      pdf: 'Un informe para leer. No se puede importar',
+    },
+    nothing: 'Todavía no hay nada que exportar.',
+    busy: 'Preparando…',
     preparing: format => `Preparando el archivo ${format}…`,
+    notDownloaded: format => `No se ha descargado el archivo ${format}.`,
   },
   importing: {
     button: 'Importar',

@@ -9,6 +9,9 @@ import './styles.css';
 
 setLanguage(visitorsChoice.read() ?? browserLanguage()); // until it is known who has signed in
 
+// The browser can keep a page as it was, to show it again with Back: also after logging out, to whoever comes next.
+window.addEventListener('pageshow', ({persisted}) => persisted && window.location.reload());
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

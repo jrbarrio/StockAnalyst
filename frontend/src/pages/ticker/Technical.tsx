@@ -8,6 +8,7 @@ import {Choice} from '../../components/Choice';
 import {Loaded} from '../../components/Loaded';
 import {Message} from '../../components/Message';
 import {Metric, Metrics} from '../../components/Metric';
+import {inLanguage, useLanguage} from '../../language';
 import {type Period, PERIODS} from '../../components/periods';
 import {Screen} from '../../components/Screen';
 import {day, money, NOTHING, number, percent, signedPercent} from '../../format';
@@ -105,7 +106,8 @@ function Indicators({symbol}: {symbol: string}) {
 }
 
 function IndicatorsChart({indicators}: {indicators: Schemas['Indicators']}) {
-  return <Chart {...useMemo(() => indicatorsFigure(indicators), [indicators])} />;
+  const language = useLanguage();
+  return <Chart {...useMemo(() => inLanguage(language, () => indicatorsFigure(indicators)), [language, indicators])} />;
 }
 
 function Risk({risk}: {risk: Schemas['Risk']}) {

@@ -61,6 +61,8 @@ class AppPage:
         self.settle()
 
     def go_to_link(self, title):
+        if title == 'My profile':
+            return self.account_option(title).click()
         self.sidebar.get_by_role('link', name=title).click()
 
     def open_tab(self, name):
@@ -93,6 +95,56 @@ class AppPage:
     def ticker_url(self, symbol):
         """The address of the page after opening a ticker."""
         return f'{self.url}/stock?symbol={symbol}'
+
+    # --- The bar at the top -------------------------------------------------------
+
+    @property
+    def bar(self):
+        return self.page.get_by_role('banner')
+
+    @property
+    def bar_problem(self):
+        """What the bar says that couldn't be done."""
+        return self.page.locator('.bar-problem')
+
+    @property
+    def language_button(self):
+        return self.bar.get_by_role('button', name=re.compile('^(Language|Idioma): '))
+
+    def language_option(self, name):
+        """Opens the menu of languages if it is closed."""
+        if self.language_button.get_attribute('aria-expanded') == 'false':
+            self.language_button.click()
+        return self.bar.get_by_role('group').get_by_role('button', name=name, exact=True)
+
+    def choose_language(self, name):
+        self.language_option(name).click()
+
+    @property
+    def account_button(self):
+        """There is one only if somebody is signed in."""
+        return self.bar.get_by_role('button', name=re.compile('^(Account|Cuenta): '))
+
+    @property
+    def account_menu(self):
+        return self.bar.get_by_role('group', name=re.compile('^(Account|Cuenta)$'))
+
+    def account_option(self, name):
+        """Opens the menu if it is closed."""
+        if not self.account_menu.is_visible():
+            self.account_button.click()
+        return self.account_menu.get_by_role('button', name=name, exact=True)
+
+    def log_out(self):
+        self.account_option(re.compile('^(Log out|Cerrar sesión)$')).click()
+
+    @property
+    def sign_in_button(self):
+        return self.bar.get_by_role('button', name=re.compile('^(Sign in|Iniciar sesión) '))
+
+    def wait_until_presses_count(self):
+        """Those at the place where something was just chosen are ignored for a moment (ARC-17)."""
+        self.page.wait_for_timeout(500)
 
     # --- Figures and messages -----------------------------------------------------
 
@@ -203,12 +255,28 @@ class AppPage:
     # --- Files --------------------------------------------------------------------
 
     @property
-    def export_buttons(self):
-        return self.panel.get_by_role('group', name='Export').get_by_role('button')
+    def export_button(self):
+        return self.bar.get_by_role('button', name=re.compile('^(Export|Preparing|Preparando)'))
+
+    @property
+    def export_menu(self):
+        return self.bar.get_by_role('group', name=re.compile('^Export'))
+
+    def open_export_menu(self):
+        if not self.export_menu.is_visible():
+            self.export_button.click()
+        expect(self.export_menu).to_be_visible()
+
+    def export_option(self, format_):
+        """Opens the menu if it is closed."""
+        self.open_export_menu()
+        return self.export_menu.get_by_role('button', name=re.compile(f'^{format_}'))
 
     def export(self, format_):
         """The path of the file downloaded, which keeps its name."""
-        return self.downloaded_with(self.export_buttons.filter(has_text=format_))
+        file = self.downloaded_with(self.export_option(format_))
+        self.wait_until_presses_count()  # the next one can be of the same format
+        return file
 
     def downloaded_with(self, button):
         with self.page.expect_download() as downloading:

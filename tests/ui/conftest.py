@@ -104,7 +104,7 @@ def sign_in(page, app_page, in_memory_app, new_customer):
         app = app_page(server or in_memory_app)
         assert page.context.request.get(f'{app.url}/login').ok
         app.open(path)
-        expect(app.sidebar.get_by_role('button', name='Log out')).to_be_visible(timeout=20_000)
+        expect(app.account_button).to_be_visible(timeout=20_000)
         return app
 
     return signed_in

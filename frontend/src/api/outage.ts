@@ -5,7 +5,9 @@ import type {ApiError} from './client';
 let outage: ApiError | null = null;
 const listeners = new Set<() => void>();
 
+/** That another account has signed in is never replaced by another error: only loading the page again solves it. */
 export function setOutage(error: ApiError | null) {
+  if (error && outage?.code === 'customer_changed') return;
   outage = error;
   listeners.forEach(notify => notify());
 }

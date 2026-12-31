@@ -23,7 +23,7 @@ def test_one_dark_theme_with_the_apps_own_font(visit, in_memory_app, page, color
 
 @pytest.mark.spec('ARC-08')
 def test_text_on_the_primary_colour_is_dark(visit, in_memory_app):
-    button = visit(in_memory_app).main.get_by_role('button', name='Sign in with Google')
+    button = visit(in_memory_app).sign_in_button
     assert hex_color(button, 'backgroundColor') == PRIMARY
     assert hex_color(button.get_by_text('Sign in with Google'), 'color') == BACKGROUND
 

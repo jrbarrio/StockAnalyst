@@ -163,20 +163,64 @@ main {
   padding-top: 3.5rem;
 }
 .top-bar {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: end;
+  gap: 8px;
   height: 3.5rem;
   padding: 0 2rem;
+  container-type: inline-size;
 }
-.copilot-button {
+.top-bar :is(.button, .whole) {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
 }
-.copilot-button[aria-expanded='true'] {
+.top-bar .button[aria-expanded='true'] {
   border-color: var(--primary);
   color: var(--primary);
+}
+.top-bar .short {
+  display: none;
+}
+@container (max-width: 499.98px) {
+  .top-bar .whole {
+    display: none;
+  }
+  .top-bar .short {
+    display: inline;
+  }
+  .preparing .icon {
+    animation: pulse 0.8s infinite alternate;
+  }
+}
+@keyframes pulse {
+  to {
+    opacity: 0.3;
+  }
+}
+.page-slot {
+  display: contents;
+}
+.bar-problem {
+  flex: none;
+  position: relative;
+  padding: 0 2rem 0.75rem;
+  font-size: 0.875rem;
+}
+.bar-problem .message {
+  padding: 0.6rem 3.5rem 0.6rem 1rem;
+}
+.bar-problem .button {
+  position: absolute;
+  top: 0;
+  right: 2rem;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  padding: 0;
 }
 .navigation {
   display: flex;
@@ -205,6 +249,16 @@ main {
   flex: none;
   width: 1.15em;
   height: 1.15em;
+}
+.icon.small {
+  width: 0.85em;
+  height: 0.85em;
+}
+/* For screen readers. */
+.only-heard {
+  position: absolute;
+  left: 0;
+  clip-path: inset(100%);
 }
 .menu-button,
 .close-button {
@@ -410,8 +464,16 @@ aside .metric-value {
     padding-top: 1rem;
   }
   .top-bar {
-    justify-content: space-between;
     padding: 0 12px;
+  }
+  .top-bar .menu-button {
+    margin-right: auto;
+  }
+  .bar-problem {
+    padding-inline: 12px;
+  }
+  .bar-problem .button {
+    right: 12px;
   }
   aside {
     position: fixed;
@@ -929,9 +991,12 @@ dialog::backdrop {
   display: flex;
   gap: 0.5rem;
 }
-.type-list {
+.menu-list {
   position: fixed;
   inset: auto;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
   margin: 0;
   padding: 0.6rem;
   border: 1px solid var(--border);
@@ -939,12 +1004,52 @@ dialog::backdrop {
   background: #1c1e30;
   color: var(--text);
 }
-.type-list:popover-open {
+.menu-list:popover-open {
   display: grid;
   gap: 0.4rem;
 }
-.type-list .button {
+.menu-list .button {
   text-align: left;
+}
+.top-bar .menu-list {
+  gap: 2px;
+  max-width: min(20rem, calc(100vw - 16px));
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+.top-bar .menu-list .button {
+  justify-content: space-between;
+  gap: 1.5rem;
+  border-color: transparent;
+  background: none;
+}
+.top-bar .menu-list .button:hover {
+  background: rgb(174 178 204 / 0.14);
+}
+.top-bar .menu-list [aria-current] {
+  color: var(--primary);
+}
+.top-bar .menu-list .caption {
+  margin: 0;
+  padding: 0.45rem 0.8rem;
+}
+.top-bar .menu-list hr {
+  margin: 0.3rem 0;
+}
+.menu-list .caption {
+  overflow-wrap: anywhere;
+}
+.top-bar .menu-list .button + .caption {
+  margin-top: 0.3rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+.format {
+  display: grid;
+  white-space: normal;
+}
+.format small {
+  color: var(--muted);
+  font-size: 0.8125rem;
 }
 .split-question {
   display: grid;
@@ -965,10 +1070,6 @@ dialog::backdrop {
 }
 .history-title h4 {
   margin-inline-end: auto;
-}
-.history-title > :is(.caption, .message) {
-  order: 1;
-  flex-basis: 100%;
 }
 .file-actions {
   display: flex;

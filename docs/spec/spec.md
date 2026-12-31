@@ -42,7 +42,7 @@ the spec states what it does and links to [known gaps](known-gaps.md).
 | My portfolio (default) | `/` | Tabs: Value, Transactions, Dividends |
 | My tickers | `/stock` | Followed tickers in the sidebar, details of the selected one |
 | Alerts | `/alerts` | Followed tickers in a grid and ranked by the dividend value criteria, and the criteria of the selected one |
-| My profile | `/profile` | Account data and the language of the app |
+| My profile | `/profile` | Account data. Opened from the account menu, not from the sidebar |
 
 ## Conventions
 

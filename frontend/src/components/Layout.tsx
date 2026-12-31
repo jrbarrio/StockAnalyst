@@ -1,11 +1,11 @@
-import {useMutation} from '@tanstack/react-query';
 import {createContext, type ReactNode, useContext, useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {NavLink, useLocation} from 'react-router';
-import {type ApiError, logOut, type Schemas} from '../api/client';
-import {setOutage} from '../api/outage';
+import type {Schemas} from '../api/client';
+import {useChooseLanguage, useExport, useLogOut} from '../api/queries';
 import {CopilotPanel} from '../copilot/CopilotPanel';
 import {Icon, type IconName} from './Icon';
+import {TopBar} from './TopBar';
 import {t} from '../texts';
 
 const SidebarSlot = createContext<HTMLElement | null>(null);
@@ -16,6 +16,19 @@ export function InSidebar({children}: {children: ReactNode}) {
   return slot && createPortal(children, slot);
 }
 
+const TopBarSlot = createContext<HTMLElement | null>(null);
+
+/** What a page adds to the bar at the top. */
+export function InTopBar({children}: {children: ReactNode}) {
+  const slot = useContext(TopBarSlot);
+  return slot && createPortal(children, slot);
+}
+
+const Exporting = createContext<ReturnType<typeof useExport> | null>(null);
+
+/** The export that is under way, or the last one, whatever the page was. */
+export const useExporting = () => useContext(Exporting)!;
+
 interface Props {
   customer: Schemas['Account'];
   copilotConfigured: boolean;
@@ -23,10 +36,15 @@ interface Props {
 }
 
 export function Layout({customer, copilotConfigured, children}: Props) {
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [sidebarSlot, setSidebarSlot] = useState<HTMLElement | null>(null);
+  const [topBarSlot, setTopBarSlot] = useState<HTMLElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false); // only matters on a phone, where the menu covers the page
   const [copilotOpen, setCopilotOpen] = useState(false);
   const copilotButton = useRef<HTMLButtonElement>(null);
+  // Here, so that they stay when the page changes.
+  const exporting = useExport();
+  const choosing = useChooseLanguage();
+  const leaving = useLogOut();
   const location = useLocation();
   const [shownLocation, setShownLocation] = useState(location);
   if (location !== shownLocation) {
@@ -44,7 +62,7 @@ export function Layout({customer, copilotConfigured, children}: Props) {
   }
 
   return (
-    <SidebarSlot value={slot}>
+    <SidebarSlot value={sidebarSlot}>
       <div className={`app${menuOpen ? ' menu-open' : ''}${copilotOpen ? ' copilot-open' : ''}`}>
         <aside>
           <button
@@ -56,38 +74,26 @@ export function Layout({customer, copilotConfigured, children}: Props) {
             <Icon name="close" />
           </button>
           <Navigation />
-          <hr />
-          <div className="stack">
-            <p className="caption">{t().layout.signedInAs(customer.display_name)}</p>
-            <div>
-              <LogOutButton />
-            </div>
-          </div>
-          <div ref={setSlot} />
+          <div ref={setSidebarSlot} />
         </aside>
         <div className="content">
-          <header className="top-bar">
-            <button
-              type="button"
-              className="menu-button"
-              aria-label={t().layout.openMenu}
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen(true)}
-            >
-              <Icon name="menu" />
-            </button>
-            <button
-              ref={copilotButton}
-              type="button"
-              className="button copilot-button"
-              aria-expanded={copilotOpen}
-              onClick={() => setCopilotOpen(!copilotOpen)}
-            >
-              <Icon name="copilot" />
-              Copilot
-            </button>
-          </header>
-          <main ref={main}>{children}</main>
+          <TopBar
+            sidebarOpen={menuOpen}
+            onOpenSidebar={() => setMenuOpen(true)}
+            copilotOpen={copilotOpen}
+            onToggleCopilot={() => setCopilotOpen(!copilotOpen)}
+            copilotButton={copilotButton}
+            pageSlot={setTopBarSlot}
+            exporting={exporting}
+            choosing={choosing}
+            customerName={customer.display_name}
+            leaving={leaving}
+          />
+          <main ref={main}>
+            <TopBarSlot value={topBarSlot}>
+              <Exporting value={exporting}>{children}</Exporting>
+            </TopBarSlot>
+          </main>
         </div>
         <CopilotPanel open={copilotOpen} configured={copilotConfigured} onClose={closeCopilot} />
       </div>
@@ -104,7 +110,6 @@ function Navigation() {
     ['/', names.portfolio, 'portfolio'],
     [`/stock${lastTicker}`, names.tickers, 'tickers'],
     ['/alerts', names.alerts, 'alerts'],
-    ['/profile', names.profile, 'profile'],
   ];
   return (
     <nav className="navigation" aria-label={t().layout.navigation}>
@@ -115,18 +120,5 @@ function Navigation() {
         </NavLink>
       ))}
     </nav>
-  );
-}
-
-function LogOutButton() {
-  const leave = useMutation({
-    mutationFn: logOut,
-    onSuccess: () => window.location.assign('/'), // a new page, so that nothing of this customer stays in memory
-    onError: (error: ApiError) => setOutage(error),
-  });
-  return (
-    <button type="button" className="button" disabled={leave.isPending} onClick={() => leave.mutate()}>
-      {t().layout.logOut}
-    </button>
   );
 }

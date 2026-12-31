@@ -1,5 +1,6 @@
 import type {Schemas} from '../../api/client';
 import {localDate} from '../../format';
+import {currentLanguage} from '../../language';
 
 export function emptyForm() {
   return {
@@ -8,6 +9,7 @@ export function emptyForm() {
     date: localDate(new Date()),
     shares: '',
     price: '',
+    typedIn: {shares: currentLanguage(), price: currentLanguage()}, // the languages in which the numbers were typed
   };
 }
 
