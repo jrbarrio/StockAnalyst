@@ -146,6 +146,8 @@ BRING_TO = """(main, [selector, x, y]) => {
     main.style.translate = `${x - box.x - box.width / 2}px ${y - box.y - box.height / 2}px`;
     return element.contains(document.elementFromPoint(x, y));
 }"""
+# The time that the page reads in the presses: a busy computer can take longer than a double click to send the second one.
+PRESS_AT = """time => Object.defineProperty(Event.prototype, 'timeStamp', {configurable: true, get: () => time})"""
 
 
 @pytest.mark.parametrize('phone', [False, True], ids=['computer', 'phone'])
@@ -185,14 +187,17 @@ def test_a_double_click_does_not_press_what_was_beneath(sign_in, button_of, requ
 
     app.page.on('request', notice)
     app.page.route(re.compile('/api/export/|/api/session/language|/logout'), receive)
+    now = app.page.evaluate('performance.now()')
+    app.page.evaluate(PRESS_AT, now)
     app.page.mouse.click(x, y)
     app.page.wait_for_timeout(150)
     asks_for_a_file = [request for request in requests if request.startswith('GET')]
-    for _ in range(5):  # a busy computer takes longer, but the second click has to come within half a second
+    for _ in range(100):  # a busy computer takes longer
         if answered and len(files) < len(asks_for_a_file):
             app.page.wait_for_timeout(50)
     assert len(files) == (len(asks_for_a_file) if answered else 0)
     assert app.main.evaluate(BRING_TO, [beneath, x, y]), 'nothing to press, and this would prove nothing'
+    app.page.evaluate(PRESS_AT, now + 300)
     app.page.mouse.click(x, y)
     app.page.wait_for_timeout(300)
     for route in held:

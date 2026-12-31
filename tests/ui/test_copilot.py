@@ -311,11 +311,18 @@ def test_a_double_click_answers_only_what_was_read(sign_in, size, question):
         busy = {'code': 'files_busy', 'reason': 'files_busy', 'values': {}}
         app.page.route('**/api/export/csv?*', lambda route: route.fulfill(status=503, json=busy))
     app.ask_copilot(question)
-    app.proposal.get_by_role('button', name='Download').click(click_count=2, delay=20)
+    download = app.proposal.get_by_role('button', name='Download')
+    expect(download).to_be_enabled()
+    # The time of the page stops: a busy computer can take longer than a double click to send the last one.
+    app.page.clock.install()
+    app.page.clock.pause_at(app.page.evaluate('Date.now()') / 1000 + 1)
+    download.click(click_count=2, delay=20)
     app.page.wait_for_timeout(150)
     box = app.proposal.get_by_role('button').first.bounding_box()
+    app.page.clock.run_for(150)
     app.page.mouse.click(box['x'] + 10, box['y'] + 10)
-    app.page.wait_for_timeout(700)
+    app.page.wait_for_timeout(300)
+    app.page.clock.run_for(700)
     assert [request for request in sent if 'export' in request or 'transactions' in request and 'POST' in request] == [
         'GET /api/export/csv?language=en'
     ]
