@@ -119,7 +119,7 @@ Made by the owner on 2026-12-25:
 6. **Importing only adds** to the portfolio. Replacing it would delete data that can't be downloaded again.
 7. **The files include the cash or scrip choices.** Without them, the dividends and the cost can differ after importing.
 
-The designs are in the [file mockups](../../file-mockups/README.md).
+The designs are in the [file mockups](../../mockups/06-export-import/README.md).
 
 ## For the plan to settle
 

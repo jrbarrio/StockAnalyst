@@ -26,7 +26,7 @@ from tests.portfolios import (
     store_sample_stocks,
 )
 
-MOCKUP = PROJECT / 'docs' / 'file-mockups' / 'csv' / 'c-spreadsheet.csv'
+MOCKUP = PROJECT / 'docs' / 'mockups' / '06-export-import' / 'csv' / 'c-spreadsheet.csv'
 BEFORE = Path(__file__).parent / 'exported_before_languages'
 SPANISH_TITLES = 'Fecha;Ticker;Nombre;Tipo;Acciones;Precio;Divisa;Importe'
 FILES = ['csv', 'xlsx']

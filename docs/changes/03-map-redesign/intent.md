@@ -18,9 +18,9 @@ Redesign My portfolio, My tickers and Alerts after mockup C, chosen from three. 
 
 | Page | Mockup | Screenshot |
 |---|---|---|
-| My portfolio | [portfolio.html](../../mockups/c-map/portfolio.html) | [portfolio.png](../../mockups/c-map/portfolio.png) |
-| My tickers | [tickers.html](../../mockups/c-map/tickers.html) | [tickers.png](../../mockups/c-map/tickers.png) |
-| Alerts | [alerts.html](../../mockups/c-map/alerts.html) | [alerts.png](../../mockups/c-map/alerts.png) |
+| My portfolio | [portfolio.html](../../mockups/03-map-redesign/c-map/portfolio.html) | [portfolio.png](../../mockups/03-map-redesign/c-map/portfolio.png) |
+| My tickers | [tickers.html](../../mockups/03-map-redesign/c-map/tickers.html) | [tickers.png](../../mockups/03-map-redesign/c-map/tickers.png) |
+| Alerts | [alerts.html](../../mockups/03-map-redesign/c-map/alerts.html) | [alerts.png](../../mockups/03-map-redesign/c-map/alerts.png) |
 
 The mockups define the look and layout. Where they differ from this document or from the [specs](../../spec/spec.md), the
 documents win.
