@@ -50,7 +50,8 @@ def test_on_a_phone_legends_do_not_cover_the_charts(sign_in, scenario, path, tab
     app.chart()
     for chart in app.panel.locator('.js-plotly-plot').all():
         legend = chart.locator('.legend .bg').bounding_box()
-        axis_labels = [label.bounding_box() for label in chart.locator('[class^="x"][class$="tick"] text').all()]
+        shown = chart.locator('[class^="x"][class$="tick"] text:visible')  # Plotly hides those that don't fit
+        axis_labels = [label.bounding_box() for label in shown.all()]
         assert max(box['y'] + box['height'] for box in axis_labels) <= legend['y'] + 2
         assert legend['x'] + legend['width'] <= PHONE['width']
         assert chart.locator('.gtitle').count() == 0  # it is above, as text
