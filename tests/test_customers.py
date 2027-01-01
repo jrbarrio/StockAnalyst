@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -13,14 +13,15 @@ from tests.portfolios import in_memory_services, stock
 
 ANA = VerifiedIdentity('google', 'sub-ana', 'ana@example.com', 'Ana')
 LUIS = VerifiedIdentity('google', 'sub-luis', 'luis@example.com', 'Luis')
+NOW = datetime(2026, 12, 31, tzinfo=UTC)
 
 
 @pytest.fixture
 def setup():
-    repository = FakeRepository()
+    repository = FakeRepository(clock=lambda: NOW)
     for symbol in ['TEF.MC', 'SAN.MC', 'AAPL']:  # loaded beforehand by the loader
         repository.save(snapshot(symbol))
-    return CustomerService(FakeCustomerRepository(), TickerService(repository)), repository
+    return CustomerService(FakeCustomerRepository(), TickerService(repository, clock=lambda: NOW)), repository
 
 
 def test_first_sign_in_registers_and_later_sign_ins_find_the_same_customer(setup):
