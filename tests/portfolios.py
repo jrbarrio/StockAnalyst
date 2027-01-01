@@ -1,4 +1,4 @@
-"""The services over in-memory adapters, and the portfolio of the file mockups (docs/file-mockups)."""
+"""The services over in-memory adapters, and the portfolio of the file mockups (docs/mockups/06-export-import)."""
 
 from dataclasses import replace
 from datetime import UTC, date, datetime

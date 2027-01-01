@@ -270,9 +270,12 @@ def test_dividend_ranges(acme, subtests):
                 since = (timestamp(TODAY) - pd.DateOffset(years=years)).date()
                 assert sorted(dates(bars['x'])) == sorted(d for d in payments if d > since)
             else:
-                assert [int(x) for x in bars['x']] == list(range(TODAY.year - years + 1, TODAY.year + 1))
-                *full, current = bars['color']
-                assert len(set(full)) == 1 and current not in full  # the incomplete year is grey
+                shown = [int(x) for x in bars['x']]  # the current year has no bar until its first payment
+                assert shown == sorted({d.year for d in payments if d.year > TODAY.year - years})
+                colours = dict(zip(shown, bars['color'], strict=True))
+                current = colours.pop(TODAY.year, None)
+                assert len(set(colours.values())) == 1
+                assert current not in colours.values()  # the incomplete year is grey
 
 
 @pytest.mark.spec('TKD-15', 'FUT-11')

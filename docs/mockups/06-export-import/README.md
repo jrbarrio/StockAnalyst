@@ -1,8 +1,8 @@
 # File mockups
 
-Three designs of each file for [change 06, export and import](../changes/06-export-import/intent.md), to choose one CSV,
+Three designs of each file for [change 06, export and import](../../changes/06-export-import/intent.md), to choose one CSV,
 one Excel and one PDF. **Chosen on 2026-12-25: design C for the three.** They all hold the same data: the 14
-transactions behind the sample portfolio of the [page mockups](../mockups/), and two dividends marked as cash or scrip.
+transactions behind the sample portfolio of the [page mockups](../03-map-redesign/), and two dividends marked as cash or scrip.
 The companies are invented.
 
 ## CSV

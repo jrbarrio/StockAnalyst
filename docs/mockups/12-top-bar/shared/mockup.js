@@ -1,5 +1,5 @@
 // The pages, texts and behaviour shared by the three mockups. Each index.html brings its own frame(), which places the
-// controls. The companies and prices are the invented ones of docs/mockups. Nothing is sent or downloaded.
+// controls. The companies and prices are the invented ones of docs/mockups/03-map-redesign. Nothing is sent or downloaded.
 const parameters = new URLSearchParams(location.search);
 const state = {
   language: parameters.get('language') === 'es' ? 'es' : 'en',

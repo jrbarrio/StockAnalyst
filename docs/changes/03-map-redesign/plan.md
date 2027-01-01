@@ -46,7 +46,7 @@ primary buttons and the sign-in page.
 
 - [x] `adapters/components/holdings_map.py`, `.js` and `.css`. The Python function receives plain tiles (symbol, name,
       value, weight, return, text and colour) and returns the symbol opened, if any. The files are read as text, as the
-      project isn't an installed package. The layout is `treemap()` of `docs/mockups/shared/lib.js`.
+      project isn't an installed package. The layout is `treemap()` of `docs/mockups/03-map-redesign/shared/lib.js`.
   - Text is set with `textContent`: names come from Yahoo.
   - The tiles are laid out again when the width changes.
   - A tile shows as many lines as fit, whole: symbol, then return, name, and value with weight. Its accessible name

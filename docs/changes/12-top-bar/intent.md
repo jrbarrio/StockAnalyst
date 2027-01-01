@@ -23,13 +23,13 @@ sidebar (ARC-09).
 The bar has a language menu on every page, an Export menu in My portfolio, the Copilot button and, at its right end, an account menu. On the
 sign-in page, the button to sign in with Google is in that place. The rest of the app stays where it is.
 
-The design is [mockup A](../../redesign/mockups/a-toolbar/index.html), chosen from [three](../../redesign/mockups/README.md):
+The design is [mockup A](../../mockups/12-top-bar/a-toolbar/index.html), chosen from [three](../../mockups/12-top-bar/README.md):
 
 | Computer | Phone |
 |---|---|
-| ![Computer](../../redesign/mockups/a-toolbar/portfolio.png) | ![Phone](../../redesign/mockups/a-toolbar/phone.png) |
+| ![Computer](../../mockups/12-top-bar/a-toolbar/portfolio.png) | ![Phone](../../mockups/12-top-bar/a-toolbar/phone.png) |
 
-The mockup doesn't have the account, which comes from [mockup B](../../redesign/mockups/b-header/index.html), in the bar of A.
+The mockup doesn't have the account, which comes from [mockup B](../../mockups/12-top-bar/b-header/index.html), in the bar of A.
 
 The mockup defines the look and the place of things. Where it differs from this document or from the
 [specs](../../spec/spec.md), the documents win.
